@@ -1,30 +1,110 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { MotionConfig, motion } from 'framer-motion';
 import {
+  fetchConversationMessages,
+  fetchConversations,
+  fetchDocuments,
   fetchHealth,
   sendChatQuestion,
+  sendMessageFeedback,
+  streamChatQuestion,
   uploadHandoutFile,
   uploadPastedNotes,
 } from './api';
 import ChatPanel from './components/ChatPanel';
 import HeaderBar from './components/HeaderBar';
 import PasteNotesModal from './components/PasteNotesModal';
+import SidebarNav from './components/SidebarNav';
 import SourcePanel from './components/SourcePanel';
+
+const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
+const LandingView = lazy(() => import('./components/LandingView'));
+const DocumentsView = lazy(() => import('./components/DocumentsView'));
+const RecoveryView = lazy(() => import('./components/RecoveryView'));
+const QuizLabView = lazy(() => import('./components/QuizLabView'));
+const FlashcardsView = lazy(() => import('./components/FlashcardsView'));
+const MindMapView = lazy(() => import('./components/MindMapView'));
+const TutorNotesView = lazy(() => import('./components/TutorNotesView'));
+const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
+const EvalLabView = lazy(() => import('./components/EvalLabView'));
 
 function makeId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function ViewLoader() {
+  return (
+    <div className="view-skeleton" role="status" aria-live="polite">
+      <div className="skeleton-line wide" />
+      <div className="skeleton-line" />
+      <div className="skeleton-grid">
+        <div className="skeleton-box" />
+        <div className="skeleton-box" />
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const [activeView, setActiveView] = useState('chat');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sourceCollapsed, setSourceCollapsed] = useState(false);
+
+  const [theme, setTheme] = useState(() => {
+    try {
+      return window.localStorage.getItem('workshop_ai_theme') || 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
   const [activeDoc, setActiveDoc] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [selectedDocIds, setSelectedDocIds] = useState([]);
+  const [conversations, setConversations] = useState([]);
+  const [conversationId, setConversationId] = useState(null);
+
   const [messages, setMessages] = useState([]);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
+  const [streamingDraft, setStreamingDraft] = useState('');
+  const [useStreaming, setUseStreaming] = useState(false);
+  const [retrievalMode, setRetrievalMode] = useState('hybrid_rerank');
+  const [language, setLanguage] = useState('en');
+
   const [uploadError, setUploadError] = useState(null);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [defaultModelId, setDefaultModelId] = useState('openai/gpt-oss-20b');
   const [modelId, setModelId] = useState('openai/gpt-oss-20b');
   const [groqKeyConfigured, setGroqKeyConfigured] = useState(null);
+
+  const abortControllerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    try {
+      window.localStorage.setItem('workshop_ai_theme', theme);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [theme]);
+
+  const refreshLibraryAndConversations = async () => {
+    try {
+      const [docsList, convList] = await Promise.all([
+        fetchDocuments(false).catch(() => []),
+        fetchConversations().catch(() => []),
+      ]);
+      if (Array.isArray(docsList)) setDocuments(docsList);
+      if (Array.isArray(convList)) setConversations(convList);
+    } catch {
+      // Non-fatal background refresh
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +119,7 @@ export default function App() {
         if (data.active_document) {
           setActiveDoc(data.active_document);
         }
+        refreshLibraryAndConversations();
       })
       .catch(() => {
         if (!cancelled) {
@@ -53,6 +134,8 @@ export default function App() {
   const handleDocumentReady = (docMeta) => {
     const wasReplaced = Boolean(activeDoc);
     setActiveDoc(docMeta);
+    setSelectedDocIds([]);
+    setConversationId(null);
     setUploadError(null);
     setMessages((prev) => [
       ...prev,
@@ -66,6 +149,7 @@ export default function App() {
           : `Loaded ${docMeta.filename} (${docMeta.passage_count} passages) — Ready for questions.`,
       },
     ]);
+    refreshLibraryAndConversations();
   };
 
   const handleUploadFile = async (file) => {
@@ -95,17 +179,79 @@ export default function App() {
     }
   };
 
+  const handleDocumentsChanged = async (newActiveDoc) => {
+    setActiveDoc(newActiveDoc);
+    setSelectedDocIds([]);
+    await refreshLibraryAndConversations();
+  };
+
+  const handleToggleSelectedDoc = (docId) => {
+    setSelectedDocIds((prev) => {
+      const base = prev.length > 0 ? prev : activeDoc ? [activeDoc.doc_id] : [];
+      if (base.includes(docId)) {
+        if (base.length === 1) return prev;
+        return base.filter((id) => id !== docId);
+      }
+      return [...base, docId];
+    });
+  };
+
+  const handleLoadConversation = async (convId) => {
+    try {
+      const msgs = await fetchConversationMessages(convId);
+      setConversationId(convId);
+      setMessages(
+        msgs.map((m) => ({
+          id: m.msg_id,
+          serverMessageId: m.msg_id,
+          kind: m.role === 'user' ? 'user' : 'assistant',
+          docId: m.doc_id,
+          filename: m.filename,
+          content: m.content,
+          grounded: m.grounded,
+          evidenceStatus: m.evidence_status,
+          citations: m.citations || [],
+          suggestedFollowups: m.followups || [],
+          feedback: m.feedback,
+        }))
+      );
+      setSelectedCitation(null);
+    } catch {
+      // Ignore load errors
+    }
+  };
+
+  const handleNewConversation = () => {
+    setConversationId(null);
+    setMessages([]);
+    setSelectedCitation(null);
+  };
+
+  const handleFeedback = async (localMsgId, serverMessageId, rating) => {
+    try {
+      await sendMessageFeedback(serverMessageId, rating);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === localMsgId ? { ...m, feedback: rating } : m))
+      );
+    } catch {
+      // Ignore feedback errors
+    }
+  };
+
+  const handleStopGeneration = () => {
+    abortControllerRef.current?.abort();
+  };
+
   const handleAskQuestion = async (rawQuestion, { skipAppendUser = false } = {}) => {
     if (!activeDoc) return;
     const question = rawQuestion.trim();
     if (!question) return;
 
-    // Only send history from the currently active handout so replaced documents never contaminate context.
     const activeHistory = messages
       .filter(
         (m) =>
           (m.kind === 'user' || m.kind === 'assistant') &&
-          m.docId === activeDoc.doc_id
+          (selectedDocIds.length > 0 ? true : m.docId === activeDoc.doc_id)
       )
       .map((m) => ({
         role: m.kind,
@@ -124,29 +270,66 @@ export default function App() {
       ]);
     }
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortControllerRef.current = controller;
     setIsAsking(true);
+    setStreamingDraft('');
+
     try {
-      const resp = await sendChatQuestion({
+      const requestArgs = {
         question,
         history: activeHistory,
         docId: activeDoc.doc_id,
         model: modelId,
-      });
+        selectedDocIds,
+        retrievalMode,
+        language,
+        conversationId,
+        signal: controller?.signal,
+      };
+
+      const resp = useStreaming
+        ? await streamChatQuestion({
+            ...requestArgs,
+            onDelta: (tok) => setStreamingDraft((prev) => prev + tok),
+          })
+        : await sendChatQuestion(requestArgs);
+
+      if (resp.conversation_id) setConversationId(resp.conversation_id);
       const assistantMsgId = makeId('ast');
       setMessages((prev) => [
         ...prev,
         {
           id: assistantMsgId,
+          serverMessageId: resp.message_id || null,
           kind: 'assistant',
           docId: resp.doc_id,
           filename: resp.filename,
           content: resp.answer,
           grounded: resp.grounded,
+          evidenceStatus: resp.evidence_status || (resp.grounded ? 'supported' : 'insufficient'),
           citations: resp.citations || [],
+          suggestedFollowups: resp.suggested_followups || [],
+          latencyMs: resp.latency_ms || null,
+          injectionFlagged: Boolean(resp.injection_flagged),
           model: resp.model,
         },
       ]);
+      refreshLibraryAndConversations();
     } catch (err) {
+      if (err?.name === 'AbortError') {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeId('sys'),
+            kind: 'system',
+            docId: activeDoc.doc_id,
+            content: 'Generation stopped by user.',
+          },
+        ]);
+        return;
+      }
+
       if (err.errorType === 'stale_document') {
         try {
           const health = await fetchHealth();
@@ -173,6 +356,8 @@ export default function App() {
       ]);
     } finally {
       setIsAsking(false);
+      setStreamingDraft('');
+      abortControllerRef.current = null;
     }
   };
 
@@ -191,47 +376,156 @@ export default function App() {
       }
       return { messageId, docId: messageDocId, citation };
     });
+    if (sourceCollapsed) setSourceCollapsed(false);
+  };
+
+  const triggerHeaderUpload = () => {
+    const input = document.querySelector('[data-testid="header-file-input"]');
+    input?.click();
   };
 
   return (
-    <div className="app-shell">
-      <HeaderBar
-        activeDoc={activeDoc}
-        isUploading={isUploading}
-        modelId={modelId}
-        defaultModelId={defaultModelId}
-        onModelChange={setModelId}
-        groqKeyConfigured={groqKeyConfigured}
-        onUploadFile={handleUploadFile}
-        onOpenPasteModal={() => setPasteModalOpen(true)}
-      />
-
-      <main className="workspace-grid">
-        <ChatPanel
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell">
+        <HeaderBar
           activeDoc={activeDoc}
-          messages={messages}
           isUploading={isUploading}
-          isAsking={isAsking}
-          uploadError={uploadError}
-          onDismissUploadError={() => setUploadError(null)}
+          modelId={modelId}
+          defaultModelId={defaultModelId}
+          onModelChange={setModelId}
+          groqKeyConfigured={groqKeyConfigured}
           onUploadFile={handleUploadFile}
           onOpenPasteModal={() => setPasteModalOpen(true)}
-          onAskQuestion={(q) => handleAskQuestion(q)}
-          onRetryQuestion={handleRetryQuestion}
-          selectedCitation={selectedCitation}
-          onSelectCitation={handleSelectCitation}
-          onCloseMobileSource={() => setSelectedCitation(null)}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
+          onOpenLanding={() => setActiveView('landing')}
+          activeView={activeView}
         />
 
-        <SourcePanel activeDoc={activeDoc} selectedCitation={selectedCitation} />
-      </main>
+        <div className="platform-body">
+          <SidebarNav
+            activeView={activeView}
+            onSelectView={setActiveView}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+            docCount={documents.length}
+          />
 
-      <PasteNotesModal
-        isOpen={pasteModalOpen}
-        isSubmitting={isUploading}
-        onClose={() => setPasteModalOpen(false)}
-        onSubmit={handlePasteSubmit}
-      />
-    </div>
+          <div className="platform-content">
+            {activeView === 'chat' ? (
+              <main
+                className={`workspace-grid ${sourceCollapsed ? 'source-collapsed' : ''}`}
+              >
+                <ChatPanel
+                  activeDoc={activeDoc}
+                  documents={documents}
+                  selectedDocIds={selectedDocIds}
+                  onToggleSelectedDoc={handleToggleSelectedDoc}
+                  messages={messages}
+                  isUploading={isUploading}
+                  isAsking={isAsking}
+                  streamingDraft={streamingDraft}
+                  useStreaming={useStreaming}
+                  onToggleStreaming={() => setUseStreaming((s) => !s)}
+                  retrievalMode={retrievalMode}
+                  onChangeRetrievalMode={setRetrievalMode}
+                  language={language}
+                  onChangeLanguage={setLanguage}
+                  conversations={conversations}
+                  onLoadConversation={handleLoadConversation}
+                  onNewConversation={handleNewConversation}
+                  onFeedback={handleFeedback}
+                  uploadError={uploadError}
+                  onDismissUploadError={() => setUploadError(null)}
+                  onUploadFile={handleUploadFile}
+                  onOpenPasteModal={() => setPasteModalOpen(true)}
+                  onAskQuestion={(q) => handleAskQuestion(q)}
+                  onStopGeneration={handleStopGeneration}
+                  onRetryQuestion={handleRetryQuestion}
+                  selectedCitation={selectedCitation}
+                  onSelectCitation={handleSelectCitation}
+                  onCloseMobileSource={() => setSelectedCitation(null)}
+                  sourceCollapsed={sourceCollapsed}
+                  onExpandSource={() => setSourceCollapsed(false)}
+                />
+
+                <SourcePanel
+                  activeDoc={activeDoc}
+                  selectedCitation={selectedCitation}
+                  collapsed={sourceCollapsed}
+                  onToggleCollapse={() => setSourceCollapsed((c) => !c)}
+                />
+              </main>
+            ) : (
+              <motion.div
+                key={activeView}
+                className="lazy-view-wrap"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16 }}
+              >
+                <Suspense fallback={<ViewLoader />}>
+                  {activeView === 'overview' && (
+                    <OverviewDashboard
+                      activeDoc={activeDoc}
+                      documents={documents}
+                      onNavigate={setActiveView}
+                      onTriggerUpload={triggerHeaderUpload}
+                    />
+                  )}
+                  {activeView === 'landing' && (
+                    <LandingView
+                      onStartLearning={() => setActiveView('overview')}
+                      onTriggerUpload={triggerHeaderUpload}
+                    />
+                  )}
+                  {activeView === 'documents' && (
+                    <DocumentsView
+                      documents={documents}
+                      activeDoc={activeDoc}
+                      selectedDocIds={selectedDocIds}
+                      onToggleSelectedDoc={handleToggleSelectedDoc}
+                      onUploadFile={handleUploadFile}
+                      isUploading={isUploading}
+                      onDocumentsChanged={handleDocumentsChanged}
+                      onOpenChat={() => setActiveView('chat')}
+                    />
+                  )}
+                  {activeView === 'recovery' && (
+                    <RecoveryView activeDoc={activeDoc} documents={documents} />
+                  )}
+                  {activeView === 'quiz' && (
+                    <QuizLabView activeDoc={activeDoc} documents={documents} />
+                  )}
+                  {activeView === 'flashcards' && (
+                    <FlashcardsView activeDoc={activeDoc} documents={documents} />
+                  )}
+                  {activeView === 'mindmap' && (
+                    <MindMapView activeDoc={activeDoc} documents={documents} />
+                  )}
+                  {activeView === 'studio' && (
+                    <TutorNotesView activeDoc={activeDoc} documents={documents} />
+                  )}
+                  {activeView === 'analytics' && (
+                    <AnalyticsView activeDoc={activeDoc} />
+                  )}
+                  {activeView === 'eval' && <EvalLabView />}
+                </Suspense>
+              </motion.div>
+            )}
+          </div>
+        </div>
+
+        <PasteNotesModal
+          isOpen={pasteModalOpen}
+          isSubmitting={isUploading}
+          onClose={() => setPasteModalOpen(false)}
+          onSubmit={handlePasteSubmit}
+        />
+      </div>
+    </MotionConfig>
   );
 }

@@ -1,5 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, ClipboardPaste, Cpu, Loader2, Upload, AlertTriangle } from 'lucide-react';
+import {
+  AlertTriangle,
+  Brain,
+  CheckCircle2,
+  ClipboardPaste,
+  Cpu,
+  Loader2,
+  Menu,
+  Moon,
+  Sparkles,
+  Sun,
+  Upload,
+} from 'lucide-react';
 
 export default function HeaderBar({
   activeDoc,
@@ -10,6 +22,11 @@ export default function HeaderBar({
   groqKeyConfigured,
   onUploadFile,
   onOpenPasteModal,
+  theme,
+  onToggleTheme,
+  onToggleMobileMenu,
+  onOpenLanding,
+  activeView,
 }) {
   const fileInputRef = useRef(null);
   const [modelEditorOpen, setModelEditorOpen] = useState(false);
@@ -39,13 +56,29 @@ export default function HeaderBar({
   return (
     <header className="top-bar">
       <div className="brand-block">
-        <div className="brand-icon" aria-hidden="true">
-          <BookOpen size={20} />
-        </div>
-        <div>
-          <h1 className="brand-title">Chat with Your Workshop Notes</h1>
-          <p className="brand-subtitle">Upload a handout, ask in your own words, verify every answer by source.</p>
-        </div>
+        <button
+          type="button"
+          className="icon-btn mobile-only-btn"
+          onClick={onToggleMobileMenu}
+          aria-label="Open navigation menu"
+        >
+          <Menu size={20} />
+        </button>
+
+        <button
+          type="button"
+          className="brand-button"
+          onClick={onOpenLanding}
+          title="View Workshop AI platform overview"
+        >
+          <div className="brand-icon" aria-hidden="true">
+            <Brain size={20} />
+          </div>
+          <div className="brand-copy">
+            <h1 className="brand-title">Workshop AI</h1>
+            <p className="brand-subtitle">Miss a workshop, not the knowledge.</p>
+          </div>
+        </button>
       </div>
 
       <div className="header-controls">
@@ -74,7 +107,10 @@ export default function HeaderBar({
         </div>
 
         {groqKeyConfigured === false && (
-          <div className="key-warning-pill" title="Set GROQ_API_KEY in backend .env to enable live answer generation">
+          <div
+            className="key-warning-pill"
+            title="Set GROQ_API_KEY in backend .env to enable live answer generation"
+          >
             <AlertTriangle size={14} />
             <span>Groq key missing on backend</span>
           </div>
@@ -109,6 +145,26 @@ export default function HeaderBar({
           >
             <ClipboardPaste size={15} />
             <span>Paste Notes</span>
+          </button>
+
+          <button
+            type="button"
+            className={`btn btn-ghost ${activeView === 'landing' ? 'active-pill' : ''}`}
+            onClick={onOpenLanding}
+            title="How Workshop AI works"
+          >
+            <Sparkles size={14} />
+            <span className="hide-xs">Tour</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon-only"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
 
           <div className="model-wrapper">

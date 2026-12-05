@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import io
 import re
-from typing import Literal
+from collections import Counter
+from typing import Literal, Optional
 
 from pypdf import PdfReader
 
@@ -38,11 +39,7 @@ def _split_long_block_preserving_text(block: str, max_chars: int) -> list[str]:
     if len(cleaned) <= max_chars:
         return [cleaned] if cleaned else []
 
-    # Try splitting on sentence boundaries or newlines while keeping exact slices.
     spans = list(re.finditer(r"[^\n.!?]+(?:[.!?]+(?=\s|$)|\n|$)", cleaned))
-    if not spans:
-        spans = []
-
     pieces: list[str] = []
     chunk_start = 0
     last_good_end = 0
@@ -62,7 +59,6 @@ def _split_long_block_preserving_text(block: str, max_chars: int) -> list[str]:
             while chunk_start < len(cleaned) and cleaned[chunk_start].isspace():
                 chunk_start += 1
             last_good_end = end
-            # If single sentence itself exceeds max_chars, hard-split at whitespace boundaries.
             if len(cleaned[chunk_start:end].strip()) > max_chars:
                 sub = cleaned[chunk_start:end].strip()
                 pieces.extend(_hard_split_at_spaces(sub, max_chars))
@@ -71,7 +67,6 @@ def _split_long_block_preserving_text(block: str, max_chars: int) -> list[str]:
                     chunk_start += 1
                 last_good_end = chunk_start
         else:
-            # Single sentence longer than max_chars from chunk_start
             sub = cleaned[chunk_start:end].strip()
             pieces.extend(_hard_split_at_spaces(sub, max_chars))
             chunk_start = end
@@ -112,7 +107,7 @@ def _hard_split_at_spaces(text: str, max_chars: int) -> list[str]:
     return out
 
 
-def _detect_section(block: str, running_section_num: int | None) -> tuple[int | None, str | None]:
+def _detect_section(block: str, running_section_num: Optional[int]) -> tuple[Optional[int], Optional[str]]:
     first_line = block.strip().splitlines()[0].strip()
     m = _SECTION_HEADER_RE.match(first_line)
     if not m:
@@ -125,6 +120,46 @@ def _detect_section(block: str, running_section_num: int | None) -> tuple[int | 
     return sec_num, sec_title
 
 
+def _strip_repeated_pdf_boilerplate(raw_pages: list[str]) -> list[str]:
+    """Remove identical tiny header/footer lines repeated on >= 3 pages (only when >= 4 pages exist)."""
+    if len(raw_pages) < 4:
+        return raw_pages
+    edge_counts: Counter[str] = Counter()
+    for page in raw_pages:
+        lines = [ln.strip() for ln in page.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        for edge in {lines[0], lines[-1]}:
+            if len(edge) <= 80:
+                edge_counts[edge] += 1
+
+    boilerplate = {ln for ln, cnt in edge_counts.items() if cnt >= max(3, len(raw_pages) // 2)}
+    if not boilerplate:
+        return raw_pages
+
+    cleaned_pages: list[str] = []
+    for page in raw_pages:
+        lines = page.splitlines()
+        kept = [ln for ln in lines if ln.strip() not in boilerplate]
+        cleaned_pages.append("\n".join(kept))
+    return cleaned_pages
+
+
+def _try_optional_ocr(raw_bytes: bytes) -> list[str]:
+    """Optional OCR fallback when ENABLE_OCR=true and pytesseract + pdf2image are installed."""
+    try:
+        from pdf2image import convert_from_bytes  # type: ignore
+        import pytesseract  # type: ignore
+    except ImportError:
+        return []
+
+    try:
+        images = convert_from_bytes(raw_bytes)
+        return [pytesseract.image_to_string(img) or "" for img in images]
+    except Exception:
+        return []
+
+
 def parse_text_notes(
     *,
     doc_id: str,
@@ -132,6 +167,7 @@ def parse_text_notes(
     raw_text: str,
     source_type: Literal["txt", "pasted"] = "txt",
     max_chars: int = 550,
+    version: int = 1,
 ) -> tuple[list[Passage], int]:
     """Split TXT or pasted notes into short passages preserving exact text and section/paragraph numbers."""
     normalized = _normalize_newlines(raw_text)
@@ -141,13 +177,12 @@ def parse_text_notes(
         )
 
     blocks = [b.strip() for b in re.split(r"\n\s*\n", normalized.strip()) if b.strip()]
-    # If the file is a single long block separated only by single newlines, split by lines into logical paragraphs
     if len(blocks) == 1 and len(blocks[0]) > max_chars and "\n" in blocks[0]:
         blocks = [line.strip() for line in blocks[0].splitlines() if line.strip()]
 
     passages: list[Passage] = []
-    current_section_num: int | None = None
-    current_section_title: str | None = None
+    current_section_num: Optional[int] = None
+    current_section_title: Optional[str] = None
     paragraph_num = 0
     passage_counter = 0
 
@@ -178,6 +213,8 @@ def parse_text_notes(
                     section_title=current_section_title,
                     paragraph_number=paragraph_num,
                     location_label=location_label,
+                    doc_title=filename,
+                    version=version,
                 )
             )
 
@@ -195,6 +232,8 @@ def parse_pdf_notes(
     filename: str,
     raw_bytes: bytes,
     max_chars: int = 550,
+    version: int = 1,
+    enable_ocr: bool = False,
 ) -> tuple[list[Passage], int]:
     """Extract text page-by-page from a PDF and split into short passages with page numbers."""
     try:
@@ -224,22 +263,34 @@ def parse_pdf_notes(
             "This PDF contains no readable text. Please upload a text-based PDF or paste the notes."
         )
 
-    passages: list[Passage] = []
-    passage_counter = 0
-
-    for page_idx, page in enumerate(reader.pages, start=1):
+    raw_pages: list[str] = []
+    for page in reader.pages:
         try:
             extracted = page.extract_text() or ""
         except Exception:
             extracted = ""
+        raw_pages.append(_normalize_newlines(extracted).strip())
 
-        normalized = _normalize_newlines(extracted).strip()
-        if not normalized:
+    ocr_used = False
+    if not any(raw_pages) and enable_ocr:
+        ocr_pages = _try_optional_ocr(raw_bytes)
+        if any(p.strip() for p in ocr_pages):
+            raw_pages = [_normalize_newlines(p).strip() for p in ocr_pages]
+            ocr_used = True
+
+    cleaned_pages = _strip_repeated_pdf_boilerplate(raw_pages)
+
+    passages: list[Passage] = []
+    passage_counter = 0
+    running_section_num: Optional[int] = None
+    running_section_title: Optional[str] = None
+
+    for page_idx, normalized in enumerate(cleaned_pages, start=1):
+        if not normalized.strip():
             continue
 
         blocks = [b.strip() for b in re.split(r"\n\s*\n", normalized) if b.strip()]
         if len(blocks) == 1 and len(blocks[0]) > max_chars and "\n" in blocks[0]:
-            # Group single-newline lines into short paragraph-sized blocks when pypdf collapses blank lines
             lines = [ln.strip() for ln in blocks[0].splitlines() if ln.strip()]
             grouped: list[str] = []
             buf: list[str] = []
@@ -259,6 +310,11 @@ def parse_pdf_notes(
 
         page_para_num = 0
         for block in blocks:
+            sec_num, sec_title = _detect_section(block, running_section_num)
+            if sec_num is not None:
+                running_section_num = sec_num
+                running_section_title = sec_title
+
             page_para_num += 1
             chunks = _split_long_block_preserving_text(block, max_chars=max_chars)
             for chunk in chunks:
@@ -271,10 +327,13 @@ def parse_pdf_notes(
                         source_type="pdf",
                         text=chunk,
                         page_number=page_idx,
-                        section_number=None,
-                        section_title=None,
+                        section_number=running_section_num,
+                        section_title=running_section_title,
                         paragraph_number=page_para_num,
                         location_label=f"Page {page_idx}",
+                        doc_title=filename,
+                        version=version,
+                        ocr_extracted=ocr_used,
                     )
                 )
 
@@ -301,7 +360,9 @@ def parse_uploaded_file(
     filename: str,
     raw_bytes: bytes,
     max_chars: int = 550,
-) -> tuple[list[Passage], Literal["pdf", "txt"], int | None, int | None]:
+    version: int = 1,
+    enable_ocr: bool = False,
+) -> tuple[list[Passage], Literal["pdf", "txt"], Optional[int], Optional[int]]:
     """Dispatch PDF vs TXT parsing and return (passages, source_type, page_count, paragraph_count)."""
     lower_name = (filename or "").lower().strip()
     if lower_name.endswith(".pdf"):
@@ -310,6 +371,8 @@ def parse_uploaded_file(
             filename=filename,
             raw_bytes=raw_bytes,
             max_chars=max_chars,
+            version=version,
+            enable_ocr=enable_ocr,
         )
         return passages, "pdf", page_count, None
     if lower_name.endswith(".txt"):
@@ -320,6 +383,7 @@ def parse_uploaded_file(
             raw_text=text,
             source_type="txt",
             max_chars=max_chars,
+            version=version,
         )
         return passages, "txt", None, paragraph_count
     raise UnsupportedFileTypeError(

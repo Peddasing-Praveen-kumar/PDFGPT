@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: workshop-notes-api
+    name: workshop-ai-api
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -15,3 +15,17 @@ services:
         value: sentence-transformers/all-MiniLM-L6-v2
       - key: ALLOWED_ORIGINS
         value: http://localhost:5173
+      - key: LIGHTWEIGHT_MODE
+        value: "true"
+      - key: ENABLE_HYBRID_RETRIEVAL
+        value: "true"
+      - key: ENABLE_RERANKER
+        value: "true"
+      - key: ENABLE_CROSS_ENCODER
+        value: "false"
+      - key: MAX_UPLOAD_MB
+        value: "15"
+      - key: RATE_LIMIT_RPM
+        value: "120"
+      - key: SQLITE_DB_PATH
+        value: /tmp/workshop_ai.db

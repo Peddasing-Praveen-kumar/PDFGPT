@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, MapPin, X } from 'lucide-react';
+import { FileText, MapPin, ShieldCheck, X } from 'lucide-react';
 
 export default function SourceCard({ citation, onClose, compact = false }) {
   if (!citation) return null;
@@ -20,6 +20,12 @@ export default function SourceCard({ citation, onClose, compact = false }) {
             <MapPin size={13} />
             <span>{citation.location_label}</span>
           </span>
+          {citation.evidence_verified !== false && (
+            <span className="verified-pill">
+              <ShieldCheck size={12} />
+              <span>Verified Passage</span>
+            </span>
+          )}
         </div>
 
         {onClose && (
@@ -43,7 +49,7 @@ export default function SourceCard({ citation, onClose, compact = false }) {
       </blockquote>
 
       <div className="source-footer">
-        <span>Exact passage {citation.passage_id} from uploaded notes</span>
+        <span>Exact passage {citation.passage_id} read directly from uploaded notes</span>
       </div>
     </div>
   );

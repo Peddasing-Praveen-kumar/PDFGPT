@@ -17,6 +17,23 @@ DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
 @dataclass(frozen=True)
 class Settings:
     groq_api_base_url: str
@@ -26,11 +43,18 @@ class Settings:
     max_passage_chars: int = 550
     top_k: int = 6
     max_history_turns: int = 8
+    max_upload_mb: int = 15
+    lightweight_mode: bool = True
+    enable_hybrid_retrieval: bool = True
+    enable_reranker: bool = True
+    enable_cross_encoder: bool = False
+    enable_ocr: bool = False
+    rate_limit_rpm: int = 120
+    sqlite_path: str = ""
 
 
 def get_groq_api_key() -> str:
     """Read GROQ_API_KEY strictly on the backend environment."""
-    # Re-read .env files without override so updating .env during dev takes effect cleanly if key wasn't set.
     if not os.getenv("GROQ_API_KEY"):
         load_dotenv(BACKEND_DIR / ".env", override=False)
         load_dotenv(PROJECT_ROOT / ".env", override=False)
@@ -43,9 +67,24 @@ def get_settings() -> Settings:
         "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
     )
     allowed_origins = [origin.strip() for origin in origins_raw.split(",") if origin.strip()]
+    default_db = str(BACKEND_DIR / "data" / "workshop_ai.db")
+    lightweight_mode = _env_bool("LIGHTWEIGHT_MODE", True)
+    # In lightweight mode, never force heavyweight cross-encoder unless explicitly overridden.
+    enable_cross_encoder = False if lightweight_mode else _env_bool("ENABLE_CROSS_ENCODER", False)
+    if os.getenv("ENABLE_CROSS_ENCODER") is not None:
+        enable_cross_encoder = _env_bool("ENABLE_CROSS_ENCODER", False)
+
     return Settings(
         groq_api_base_url=os.getenv("GROQ_API_BASE_URL", "https://api.groq.com/openai/v1").strip().rstrip("/"),
         groq_model=os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL).strip() or DEFAULT_GROQ_MODEL,
         embedding_model=os.getenv("EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL).strip() or DEFAULT_EMBEDDING_MODEL,
         allowed_origins=allowed_origins,
+        max_upload_mb=max(1, _env_int("MAX_UPLOAD_MB", 15)),
+        lightweight_mode=lightweight_mode,
+        enable_hybrid_retrieval=_env_bool("ENABLE_HYBRID_RETRIEVAL", True),
+        enable_reranker=_env_bool("ENABLE_RERANKER", True),
+        enable_cross_encoder=enable_cross_encoder,
+        enable_ocr=_env_bool("ENABLE_OCR", False),
+        rate_limit_rpm=max(0, _env_int("RATE_LIMIT_RPM", 120)),
+        sqlite_path=os.getenv("SQLITE_DB_PATH", default_db).strip() or default_db,
     )

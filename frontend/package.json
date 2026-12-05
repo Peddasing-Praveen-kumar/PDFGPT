@@ -10,9 +10,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@xyflow/react": "^13.0.3",
+    "framer-motion": "^15.0.1",
     "lucide-react": "^0.511.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

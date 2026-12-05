@@ -1,80 +1,105 @@
-# Chat with Your Workshop Notes
+# Workshop AI — Intelligent Learning & Knowledge Recovery System
 
-A full-stack RAG web application built for students who missed part of a workshop. Upload a text-based PDF or TXT handout (or paste notes), ask questions in your own words, and verify every answer against clickable verbatim citations from the active handout.
+> **"Miss a workshop, not the knowledge."**
 
-## Tech Stack
+Workshop AI transforms uploaded workshop handouts (text-based PDF or TXT, or pasted notes) into a verified AI learning workspace powered by Hybrid RAG (FAISS + BM25 Reciprocal Rank Fusion), clickable verbatim source citations, Missed Workshop Recovery plans, Smart Quizzes, Spaced-Repetition Flashcards, Interactive Mind Maps, Learning Analytics, and a live RAG Evaluation Lab.
 
-- **Frontend:** React.js (Vite) — deployable to **Vercel**
-- **Backend:** Python (FastAPI + Uvicorn) — deployable to **Render**
+---
+
+## Core Tech Stack
+
+- **Frontend:** React.js 19 + Vite (`frontend/`), deployed on **Vercel** (`vercel.json`)
+- **UI Visualizations:** `@xyflow/react` (Mind Maps), `recharts` (Analytics & RAG Eval Lab), `framer-motion` (transitions), `lucide-react`
+- **Backend:** Python 3.14 + FastAPI + Uvicorn (`backend/`), deployed on **Render** (`render.yaml`)
 - **Embeddings:** Hugging Face `sentence-transformers/all-MiniLM-L6-v2`
-- **Vector Search:** FAISS (`faiss-cpu`, `IndexFlatIP` cosine similarity)
+- **Vector Search + Hybrid Retrieval:** FAISS (`faiss-cpu`) + Pure-Python BM25Okapi + Reciprocal Rank Fusion (`rrf_k=60`) + Zero-RAM Lexical Reranker
 - **Answer Generation:** Groq API (configurable model ID, default `openai/gpt-oss-20b`)
+- **Local Persistence:** SQLite (`sqlite3`, raw `float32` embedding cache keyed by SHA-256 content hash + model ID, no `pickle`)
 
-## Project Structure
+---
 
-- `backend/` — FastAPI app, PDF/TXT passage parser, FAISS vector store, Groq client with strict citation verification, and `pytest` suite
-- `frontend/` — React UI (desktop split view + mobile inline source cards under answers) and Vitest suite
-- `samples/` — Clearly labeled demo handouts (`workshop_handout_v1.txt`, `workshop_handout_v2.txt`, `workshop_handout_v1.pdf`)
-- `.env.example` & `backend/.env.example` — Environment templates with empty `GROQ_API_KEY=`
-- `render.yaml` — Render deployment spec for the Python backend
-- `vercel.json` & `frontend/vercel.json` — Vercel deployment configs for the React frontend
+## Security & Environment Setup
 
-## Environment Setup (`GROQ_API_KEY`)
-
-`GROQ_API_KEY` is read **only on the Python backend** (never in React).
-
-1. Copy `.env.example` to `.env` in the project root (or `backend/.env`):
+1. Copy `.env.example` to `.env` in the repository root (or `backend/.env`):
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Add your Groq API key inside `.env`:
+2. Set `GROQ_API_KEY` **only on the backend** inside `.env` (never expose it to React or commit `.env` to Git):
    ```env
    GROQ_API_KEY=your_groq_api_key_here
    GROQ_MODEL=openai/gpt-oss-20b
    ```
+   *(If a key was ever pasted into logs or chat history, rotate it in the Groq Console before public deployment.)*
+
+---
 
 ## Local Development (Windows PowerShell)
 
-### 1. Start the Python Backend
+### Terminal 1 — Start Python Backend (`http://127.0.0.1:8000`)
 
 ```powershell
-cd backend
+cd c:\Users\pedda\OneDrive\Desktop\Ani\backend
 .\.venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-*(If creating the environment from scratch: `python -m venv .venv`, activate it, and run `pip install -r requirements.txt`.)*
-
-### 2. Start the React Frontend (in a second PowerShell window)
+### Terminal 2 — Start React Frontend (`http://127.0.0.1:5173`)
 
 ```powershell
-cd frontend
-npm install
+cd c:\Users\pedda\OneDrive\Desktop\Ani\frontend
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests to `http://127.0.0.1:8000` automatically.
+Open `http://127.0.0.1:5173` in your browser. Vite automatically proxies `/api/*` to `http://127.0.0.1:8000`.
 
-## Running Automated Tests
+---
 
-**Backend (`pytest`):**
+## Automated Tests & Production Build
+
+**Backend (`17` tests covering parser, FAISS, BM25 hybrid retrieval, security, SQLite persistence, Learning Studio APIs, and real `all-MiniLM-L6-v2` RAG benchmarks):**
 ```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest -v
+cd c:\Users\pedda\OneDrive\Desktop\Ani\backend
+.\.venv\Scripts\python.exe run_tests.py -v
 ```
 
-**Frontend (`vitest`):**
+**Frontend (`4` Vitest UI + XSS safety tests & Vite production build):**
 ```powershell
-cd frontend
+cd c:\Users\pedda\OneDrive\Desktop\Ani\frontend
 npm test
+npm run build
 ```
 
-## Deployment (Render + Vercel)
+---
 
-1. **Render (Python Backend):**
-   - Connect this repository to Render using `render.yaml` (`rootDir: backend`).
-   - Add `GROQ_API_KEY` in the Render dashboard environment variables.
-   - Set `ALLOWED_ORIGINS` to your deployed Vercel frontend URL.
-2. **Vercel (React Frontend):**
-   - Import the repository in Vercel (`vercel.json` builds `frontend/` cleanly, or set Root Directory to `frontend`).
-   - Add `VITE_API_BASE_URL` pointing to your Render backend URL (e.g., `https://workshop-notes-api.onrender.com`). Do **not** add `GROQ_API_KEY` to Vercel.
+## Sample Demo Handouts & Competition Workflow
+
+Sample handouts live in `samples/`:
+- `samples/workshop_handout_v1.txt` (Version 1: `"Submit results.csv after Lab 2."`)
+- `samples/workshop_handout_v2.txt` (Version 2: `"Submit summary.pdf after Lab 2."`)
+- `samples/workshop_handout_v1.pdf` (2-page text-based PDF)
+
+1. Upload `workshop_handout_v1.txt` -> ask `"Which file do I hand in after the second exercise?"` -> verifies `results.csv` with clickable verbatim citation (`Section 2 · Paragraph 3`).
+2. Replace with `workshop_handout_v2.txt` -> repeat identical question -> changes to `summary.pdf` citing Version 2.
+3. Ask follow-up `"When is it due?"` -> resolves `"it"` from conversation context and abstains plainly (`"The uploaded notes do not specify a deadline..."`).
+4. Open **Documents** to select both `v1` and `v2` and ask a multi-document comparison question (detects `conflicting` evidence across handouts).
+5. Launch **Recovery** (`15-minute crash course`) for a grounded catch-up plan, test knowledge in **Quiz Lab**, review **Flashcards**, inspect **Mind Maps**, and open **RAG Eval Lab** to execute live Recall@K & MRR benchmarks.
+
+---
+
+## Deployment Notes & Limitations (Vercel + Render)
+
+- **Vercel (Frontend):** Configured via `vercel.json` / `frontend/vercel.json`. Set `VITE_API_BASE_URL` to your Render backend URL. Never add `GROQ_API_KEY` to Vercel.
+- **Render (Backend):** Configured via `render.yaml` (`LIGHTWEIGHT_MODE=true`, `ENABLE_CROSS_ENCODER=false`).
+  - **Memory caveat:** Measured local process RSS with PyTorch + `sentence-transformers/all-MiniLM-L6-v2` + `faiss-cpu` is ~572–695 MB on Windows. Render's 512 MB Free tier may hit memory limits under PyTorch; a Render Starter instance (1 GB+ RAM) or CPU-trimmed runtime is recommended for production hosting.
+  - **Storage caveat:** Local `/tmp/workshop_ai.db` on Render is ephemeral across redeploys or restarts unless paired with a Render Persistent Disk (`SQLITE_DB_PATH=/var/data/workshop_ai.db`).
+  - **Auth caveat:** `X-Workspace-Id` provides client workspace partitioning for demo convenience, not multi-user authentication. Add proper server-side auth before hosting sensitive shared data publicly.
+
+---
+
+## Rollback Instructions
+
+A clean Git baseline checkpoint of v1.0 was created before Workshop AI 3.0 changes (`7241529`). To inspect or roll back to v1.0:
+```powershell
+git log --oneline
+git checkout 7241529
+```

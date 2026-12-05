@@ -1,9 +1,40 @@
-import React from 'react';
-import { BookOpenCheck, FileSearch } from 'lucide-react';
+import React, { useState } from 'react';
+import { BookOpenCheck, ChevronRight, FileSearch } from 'lucide-react';
 import SourceCard from './SourceCard';
 
-export default function SourcePanel({ activeDoc, selectedCitation }) {
+export default function SourcePanel({
+  activeDoc,
+  selectedCitation,
+  collapsed = false,
+  onToggleCollapse,
+}) {
+  const [passageFilter, setPassageFilter] = useState('');
   const citation = selectedCitation?.citation || null;
+
+  if (collapsed) {
+    return (
+      <aside className="source-panel source-panel-collapsed" aria-label="Cited passage viewer">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onToggleCollapse}
+          aria-label="Expand source verification panel"
+          title="Expand Source Panel"
+        >
+          <BookOpenCheck size={18} />
+        </button>
+      </aside>
+    );
+  }
+
+  const passages = activeDoc?.passages || [];
+  const filteredPassages = passageFilter.trim()
+    ? passages.filter(
+        (p) =>
+          p.text.toLowerCase().includes(passageFilter.toLowerCase()) ||
+          p.location_label.toLowerCase().includes(passageFilter.toLowerCase())
+      )
+    : passages;
 
   return (
     <aside className="source-panel" aria-label="Cited passage viewer">
@@ -12,11 +43,24 @@ export default function SourcePanel({ activeDoc, selectedCitation }) {
           <BookOpenCheck size={18} />
           <h2>Source Verification</h2>
         </div>
-        {activeDoc && (
-          <span className="active-handout-badge" title={activeDoc.filename}>
-            Active: {activeDoc.filename}
-          </span>
-        )}
+        <div className="source-panel-header-right">
+          {activeDoc && (
+            <span className="active-handout-badge" title={activeDoc.filename}>
+              Active: {activeDoc.filename}
+            </span>
+          )}
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onToggleCollapse}
+              aria-label="Collapse source panel"
+              title="Collapse source panel"
+            >
+              <ChevronRight size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="source-panel-body">
@@ -35,13 +79,21 @@ export default function SourcePanel({ activeDoc, selectedCitation }) {
           </div>
         )}
 
-        {activeDoc && activeDoc.passages && activeDoc.passages.length > 0 && (
+        {passages.length > 0 && (
           <div className="indexed-passages-section">
             <div className="indexed-passages-heading">
-              <span>Indexed Passages ({activeDoc.passages.length})</span>
+              <span>Indexed Passages ({filteredPassages.length}/{passages.length})</span>
             </div>
+            <input
+              type="search"
+              className="text-input input-compact"
+              value={passageFilter}
+              onChange={(e) => setPassageFilter(e.target.value)}
+              placeholder="Filter passages..."
+              aria-label="Filter indexed passages"
+            />
             <div className="indexed-passages-list">
-              {activeDoc.passages.map((p) => {
+              {filteredPassages.map((p) => {
                 const isHighlighted =
                   citation &&
                   selectedCitation?.docId === p.doc_id &&

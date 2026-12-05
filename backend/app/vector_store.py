@@ -4,13 +4,21 @@ import threading
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Optional, Protocol
+from typing import Literal, Optional, Protocol
 
 import faiss
 import numpy as np
 
 from .models import DocumentMetadata, Passage
 from .parser import parse_text_notes, parse_uploaded_file
+from .retrieval import (
+    BM25Index,
+    OptionalCrossEncoderReranker,
+    lightweight_rerank,
+    reciprocal_rank_fusion,
+)
+from .security import compute_content_hash, sanitize_filename, validate_upload_content
+from .storage import SQLiteStorage
 
 
 class NoActiveDocumentError(Exception):
@@ -65,16 +73,23 @@ class SentenceTransformerEmbedder:
 @dataclass
 class IndexedDocument:
     doc_id: str
+    workspace_id: str
     filename: str
     source_type: str
     passages: list[Passage]
     passage_by_id: dict[str, Passage]
     index: faiss.IndexFlatIP
+    bm25: BM25Index
     page_count: Optional[int]
     paragraph_count: Optional[int]
     uploaded_at: str
+    content_hash: str
+    size_bytes: int
+    version: int = 1
+    duplicate_of: Optional[str] = None
+    ocr_used: bool = False
 
-    def to_metadata(self, include_passages: bool = True) -> DocumentMetadata:
+    def to_metadata(self, include_passages: bool = True, is_active: bool = True) -> DocumentMetadata:
         return DocumentMetadata(
             doc_id=self.doc_id,
             filename=self.filename,
@@ -85,121 +100,406 @@ class IndexedDocument:
             paragraph_count=self.paragraph_count,
             uploaded_at=self.uploaded_at,
             passages=self.passages if include_passages else [],
+            content_hash=self.content_hash,
+            size_bytes=self.size_bytes,
+            version=self.version,
+            is_active=is_active,
+            duplicate_of=self.duplicate_of,
+            ocr_used=self.ocr_used,
         )
 
 
 class ActiveNoteStore:
-    """Thread-safe in-memory store holding ONLY the student's active workshop notes and FAISS index."""
+    """
+    Thread-safe hybrid FAISS + BM25 document store with SQLite persistence,
+    content-hash embedding caching, atomic replacement, and multi-document search.
+    """
 
-    def __init__(self, embedder: Embedder, max_passage_chars: int = 550) -> None:
+    def __init__(
+        self,
+        embedder: Embedder,
+        max_passage_chars: int = 550,
+        storage: Optional[SQLiteStorage] = None,
+        max_upload_mb: int = 15,
+        enable_cross_encoder: bool = False,
+        enable_ocr: bool = False,
+    ) -> None:
         self._embedder = embedder
         self._max_passage_chars = max_passage_chars
+        self._storage = storage or SQLiteStorage(":memory:")
+        self._max_upload_bytes = max_upload_mb * 1024 * 1024
+        self._enable_cross_encoder = enable_cross_encoder
+        self._enable_ocr = enable_ocr
+        self._cross_encoder: Optional[OptionalCrossEncoderReranker] = (
+            OptionalCrossEncoderReranker() if enable_cross_encoder else None
+        )
         self._lock = threading.RLock()
-        self._active: Optional[IndexedDocument] = None
+        self._docs: dict[str, dict[str, IndexedDocument]] = {}
+        self._active_id: dict[str, str] = {}
+        self._restore_from_storage()
 
-    def _build_index(self, passages: list[Passage]) -> faiss.IndexFlatIP:
-        texts = [p.text for p in passages]
-        embeddings = self._embedder.encode(texts)
-        if embeddings.ndim != 2 or embeddings.shape[0] != len(passages):
-            raise RuntimeError("Embedding shape mismatch while indexing workshop notes.")
-        dim = embeddings.shape[1]
+    def _model_cache_key(self) -> str:
+        return getattr(self._embedder, "model_name", type(self._embedder).__name__)
+
+    def _build_faiss_index(self, vectors: np.ndarray) -> faiss.IndexFlatIP:
+        dim = vectors.shape[1]
         index = faiss.IndexFlatIP(dim)
-        index.add(embeddings)
+        index.add(np.ascontiguousarray(vectors, dtype=np.float32))
         return index
 
-    def replace_with_file(self, *, filename: str, raw_bytes: bytes) -> DocumentMetadata:
+    def _get_or_compute_embeddings(self, content_hash: str, passages: list[Passage]) -> np.ndarray:
+        model_key = self._model_cache_key()
+        cached = self._storage.get_cached_embeddings(content_hash, model_key)
+        if cached is not None and cached.shape[0] == len(passages):
+            return cached
+
+        texts = [p.text for p in passages]
+        vectors = self._embedder.encode(texts)
+        if vectors.ndim != 2 or vectors.shape[0] != len(passages):
+            raise RuntimeError("Embedding shape mismatch while indexing workshop notes.")
+        self._storage.save_cached_embeddings(content_hash, model_key, vectors)
+        return vectors
+
+    def _restore_from_storage(self) -> None:
+        # Load documents persisted in SQLite across workspace partitions if any exist.
+        try:
+            cur = self._storage._conn.execute("SELECT DISTINCT workspace_id FROM documents")
+            workspaces = [r[0] for r in cur.fetchall()]
+        except Exception:
+            return
+
+        for ws in workspaces:
+            docs = self._storage.list_documents(ws, include_passages=True)
+            ws_map: dict[str, IndexedDocument] = {}
+            for doc in docs:
+                if not doc.passages:
+                    continue
+                content_hash = doc.content_hash or ""
+                cached_vecs = self._storage.get_cached_embeddings(content_hash, self._model_cache_key())
+                if cached_vecs is not None and cached_vecs.shape[0] == len(doc.passages):
+                    index = self._build_faiss_index(cached_vecs)
+                else:
+                    # Defer lazy re-embedding if cache miss occurs on startup? Compute safely if small, else cache.
+                    vecs = self._embedder.encode([p.text for p in doc.passages])
+                    if content_hash:
+                        self._storage.save_cached_embeddings(content_hash, self._model_cache_key(), vecs)
+                    index = self._build_faiss_index(vecs)
+
+                ws_map[doc.doc_id] = IndexedDocument(
+                    doc_id=doc.doc_id,
+                    workspace_id=ws,
+                    filename=doc.filename,
+                    source_type=doc.source_type,
+                    passages=doc.passages,
+                    passage_by_id={p.passage_id: p for p in doc.passages},
+                    index=index,
+                    bm25=BM25Index(doc.passages),
+                    page_count=doc.page_count,
+                    paragraph_count=doc.paragraph_count,
+                    uploaded_at=doc.uploaded_at,
+                    content_hash=content_hash,
+                    size_bytes=doc.size_bytes or 0,
+                    version=doc.version,
+                    duplicate_of=doc.duplicate_of,
+                    ocr_used=doc.ocr_used,
+                )
+                if doc.is_active:
+                    self._active_id[ws] = doc.doc_id
+            if ws_map:
+                self._docs[ws] = ws_map
+                if ws not in self._active_id:
+                    self._active_id[ws] = docs[0].doc_id
+
+    def replace_with_file(
+        self,
+        *,
+        filename: str,
+        raw_bytes: bytes,
+        workspace_id: str = "default",
+    ) -> DocumentMetadata:
+        safe_name = sanitize_filename(filename, fallback="workshop_notes.txt")
+        validate_upload_content(safe_name, raw_bytes, self._max_upload_bytes)
+
+        content_hash = compute_content_hash(raw_bytes)
+        existing_dup = self._storage.find_by_hash(workspace_id, content_hash)
+        next_version = self._storage.count_versions_for_filename(workspace_id, safe_name) + 1
+
         doc_id = uuid.uuid4().hex[:12]
         passages, source_type, page_count, paragraph_count = parse_uploaded_file(
             doc_id=doc_id,
-            filename=filename,
+            filename=safe_name,
             raw_bytes=raw_bytes,
             max_chars=self._max_passage_chars,
+            version=next_version,
+            enable_ocr=self._enable_ocr,
         )
-        # Build FAISS index completely before replacing the active document.
-        index = self._build_index(passages)
+
+        # Build FAISS & BM25 completely before mutating active state (atomic replacement guarantee!).
+        vectors = self._get_or_compute_embeddings(content_hash, passages)
+        index = self._build_faiss_index(vectors)
+        bm25 = BM25Index(passages)
+        ocr_used = any(p.ocr_extracted for p in passages)
+
         indexed = IndexedDocument(
             doc_id=doc_id,
-            filename=filename,
+            workspace_id=workspace_id,
+            filename=safe_name,
             source_type=source_type,
             passages=passages,
             passage_by_id={p.passage_id: p for p in passages},
             index=index,
+            bm25=bm25,
             page_count=page_count,
             paragraph_count=paragraph_count,
             uploaded_at=datetime.now(timezone.utc).isoformat(),
+            content_hash=content_hash,
+            size_bytes=len(raw_bytes),
+            version=next_version,
+            duplicate_of=existing_dup.filename if existing_dup else None,
+            ocr_used=ocr_used,
         )
-        with self._lock:
-            self._active = indexed
-        return indexed.to_metadata()
+        meta = indexed.to_metadata(include_passages=True, is_active=True)
 
-    def replace_with_pasted_text(self, *, filename: str, text: str) -> DocumentMetadata:
-        clean_name = (filename or "").strip() or "Pasted Workshop Notes.txt"
+        with self._lock:
+            self._docs.setdefault(workspace_id, {})[doc_id] = indexed
+            self._active_id[workspace_id] = doc_id
+            self._storage.save_document(workspace_id, meta, set_active=True)
+
+        return meta
+
+    def replace_with_pasted_text(
+        self,
+        *,
+        filename: str,
+        text: str,
+        workspace_id: str = "default",
+    ) -> DocumentMetadata:
+        safe_name = sanitize_filename(filename, fallback="Pasted Workshop Notes.txt")
+        raw_bytes = text.encode("utf-8", errors="replace")
+        content_hash = compute_content_hash(raw_bytes)
+        existing_dup = self._storage.find_by_hash(workspace_id, content_hash)
+        next_version = self._storage.count_versions_for_filename(workspace_id, safe_name) + 1
+
         doc_id = uuid.uuid4().hex[:12]
         passages, paragraph_count = parse_text_notes(
             doc_id=doc_id,
-            filename=clean_name,
+            filename=safe_name,
             raw_text=text,
             source_type="pasted",
             max_chars=self._max_passage_chars,
+            version=next_version,
         )
-        index = self._build_index(passages)
+
+        vectors = self._get_or_compute_embeddings(content_hash, passages)
+        index = self._build_faiss_index(vectors)
+        bm25 = BM25Index(passages)
+
         indexed = IndexedDocument(
             doc_id=doc_id,
-            filename=clean_name,
+            workspace_id=workspace_id,
+            filename=safe_name,
             source_type="pasted",
             passages=passages,
             passage_by_id={p.passage_id: p for p in passages},
             index=index,
+            bm25=bm25,
             page_count=None,
             paragraph_count=paragraph_count,
             uploaded_at=datetime.now(timezone.utc).isoformat(),
+            content_hash=content_hash,
+            size_bytes=len(raw_bytes),
+            version=next_version,
+            duplicate_of=existing_dup.filename if existing_dup else None,
+            ocr_used=False,
         )
-        with self._lock:
-            self._active = indexed
-        return indexed.to_metadata()
+        meta = indexed.to_metadata(include_passages=True, is_active=True)
 
-    def get_active_metadata(self, include_passages: bool = True) -> Optional[DocumentMetadata]:
         with self._lock:
-            if self._active is None:
+            self._docs.setdefault(workspace_id, {})[doc_id] = indexed
+            self._active_id[workspace_id] = doc_id
+            self._storage.save_document(workspace_id, meta, set_active=True)
+
+        return meta
+
+    def get_active_metadata(
+        self,
+        include_passages: bool = True,
+        workspace_id: str = "default",
+    ) -> Optional[DocumentMetadata]:
+        with self._lock:
+            active_id = self._active_id.get(workspace_id)
+            if not active_id:
                 return None
-            return self._active.to_metadata(include_passages=include_passages)
+            doc = self._docs.get(workspace_id, {}).get(active_id)
+            if doc is None:
+                return None
+            return doc.to_metadata(include_passages=include_passages, is_active=True)
+
+    def list_documents(
+        self,
+        workspace_id: str = "default",
+        include_passages: bool = False,
+    ) -> list[DocumentMetadata]:
+        with self._lock:
+            active_id = self._active_id.get(workspace_id)
+            ws_docs = list(self._docs.get(workspace_id, {}).values())
+            ws_docs.sort(key=lambda d: d.uploaded_at, reverse=True)
+            return [
+                d.to_metadata(include_passages=include_passages, is_active=(d.doc_id == active_id))
+                for d in ws_docs
+            ]
+
+    def get_document(self, doc_id: str, workspace_id: str = "default") -> Optional[DocumentMetadata]:
+        with self._lock:
+            active_id = self._active_id.get(workspace_id)
+            doc = self._docs.get(workspace_id, {}).get(doc_id)
+            if doc is None:
+                return None
+            return doc.to_metadata(include_passages=True, is_active=(doc.doc_id == active_id))
+
+    def activate_document(self, doc_id: str, workspace_id: str = "default") -> Optional[DocumentMetadata]:
+        with self._lock:
+            doc = self._docs.get(workspace_id, {}).get(doc_id)
+            if doc is None:
+                return None
+            self._active_id[workspace_id] = doc_id
+            self._storage.set_active_document(workspace_id, doc_id)
+            return doc.to_metadata(include_passages=True, is_active=True)
+
+    def rename_document(
+        self,
+        doc_id: str,
+        new_filename: str,
+        workspace_id: str = "default",
+    ) -> Optional[DocumentMetadata]:
+        safe_name = sanitize_filename(new_filename, fallback="workshop_notes.txt")
+        with self._lock:
+            doc = self._docs.get(workspace_id, {}).get(doc_id)
+            if doc is None:
+                return None
+            doc.filename = safe_name
+            for p in doc.passages:
+                p.filename = safe_name
+                p.doc_title = safe_name
+            self._storage.rename_document(workspace_id, doc_id, safe_name)
+            active_id = self._active_id.get(workspace_id)
+            return doc.to_metadata(include_passages=True, is_active=(doc.doc_id == active_id))
+
+    def delete_document(self, doc_id: str, workspace_id: str = "default") -> bool:
+        with self._lock:
+            ws_docs = self._docs.get(workspace_id, {})
+            if doc_id not in ws_docs:
+                return False
+            del ws_docs[doc_id]
+            if self._active_id.get(workspace_id) == doc_id:
+                remaining = sorted(ws_docs.values(), key=lambda d: d.uploaded_at, reverse=True)
+                if remaining:
+                    self._active_id[workspace_id] = remaining[0].doc_id
+                else:
+                    self._active_id.pop(workspace_id, None)
+            self._storage.delete_document(workspace_id, doc_id)
+            return True
+
+    def _resolve_target_docs(
+        self,
+        *,
+        workspace_id: str,
+        expected_doc_id: Optional[str],
+        selected_doc_ids: Optional[list[str]],
+    ) -> list[IndexedDocument]:
+        with self._lock:
+            ws_docs = self._docs.get(workspace_id, {})
+            active_id = self._active_id.get(workspace_id)
+
+            if selected_doc_ids:
+                targets = [ws_docs[did] for did in selected_doc_ids if did in ws_docs]
+                if not targets:
+                    raise NoActiveDocumentError(
+                        "None of the selected workshop documents exist. Please upload or select a handout."
+                    )
+                return targets
+
+            active = ws_docs.get(active_id) if active_id else None
+            if active is None:
+                raise NoActiveDocumentError("Please upload or paste your workshop notes before asking a question.")
+            if expected_doc_id and expected_doc_id != active.doc_id:
+                raise StaleDocumentError(
+                    "Your active handout was replaced. Refreshing to use the latest handout."
+                )
+            return [active]
 
     def search(
         self,
         queries: list[str],
         *,
-        top_k: int = 5,
+        top_k: int = 6,
         expected_doc_id: Optional[str] = None,
+        selected_doc_ids: Optional[list[str]] = None,
+        retrieval_mode: Literal["faiss", "hybrid", "hybrid_rerank"] = "hybrid_rerank",
+        workspace_id: str = "default",
     ) -> tuple[IndexedDocument, list[tuple[Passage, float]]]:
-        with self._lock:
-            active = self._active
-
-        if active is None:
-            raise NoActiveDocumentError("Please upload or paste your workshop notes before asking a question.")
-
-        if expected_doc_id and expected_doc_id != active.doc_id:
-            raise StaleDocumentError(
-                "Your active handout was replaced. Refreshing to use the latest handout."
-            )
+        targets = self._resolve_target_docs(
+            workspace_id=workspace_id,
+            expected_doc_id=expected_doc_id,
+            selected_doc_ids=selected_doc_ids,
+        )
 
         clean_queries = [q.strip() for q in queries if q and q.strip()]
         if not clean_queries:
             raise ValueError("Question must not be empty.")
 
         q_vecs = self._embedder.encode(clean_queries)
-        k = min(max(top_k, 1), len(active.passages))
-        scores_mat, indices_mat = active.index.search(q_vecs, k)
+        primary_doc = targets[0]
+        passage_lookup: dict[str, Passage] = {}
+        semantic_best: dict[str, float] = {}
+        lexical_best: dict[str, float] = {}
 
-        best_by_idx: dict[int, float] = {}
-        for row_idx in range(scores_mat.shape[0]):
-            for col_idx in range(scores_mat.shape[1]):
-                p_idx = int(indices_mat[row_idx, col_idx])
-                if p_idx < 0 or p_idx >= len(active.passages):
-                    continue
-                score = float(scores_mat[row_idx, col_idx])
-                if p_idx not in best_by_idx or score > best_by_idx[p_idx]:
-                    best_by_idx[p_idx] = score
+        # Search each selected document cleanly (isolating passages to target doc_ids only).
+        for doc in targets:
+            k_doc = min(max(top_k * 2, 6), len(doc.passages))
+            scores_mat, indices_mat = doc.index.search(q_vecs, k_doc)
+            for row_idx in range(scores_mat.shape[0]):
+                for col_idx in range(scores_mat.shape[1]):
+                    p_idx = int(indices_mat[row_idx, col_idx])
+                    if p_idx < 0 or p_idx >= len(doc.passages):
+                        continue
+                    passage = doc.passages[p_idx]
+                    key = f"{doc.doc_id}::{passage.passage_id}"
+                    passage_lookup[key] = passage
+                    score = float(scores_mat[row_idx, col_idx])
+                    if key not in semantic_best or score > semantic_best[key]:
+                        semantic_best[key] = score
 
-        ranked = sorted(best_by_idx.items(), key=lambda item: item[1], reverse=True)[:k]
-        results = [(active.passages[p_idx], score) for p_idx, score in ranked]
-        return active, results
+            if retrieval_mode in ("hybrid", "hybrid_rerank"):
+                for q_text in clean_queries:
+                    bm25_hits = doc.bm25.search(q_text, top_k=k_doc)
+                    for p_idx, b_score in bm25_hits:
+                        passage = doc.passages[p_idx]
+                        key = f"{doc.doc_id}::{passage.passage_id}"
+                        passage_lookup[key] = passage
+                        if key not in lexical_best or b_score > lexical_best[key]:
+                            lexical_best[key] = b_score
+
+        semantic_ranked = sorted(semantic_best.items(), key=lambda x: x[1], reverse=True)
+        if retrieval_mode == "faiss":
+            results = [(passage_lookup[k], score) for k, score in semantic_ranked[:top_k]]
+            return primary_doc, results
+
+        lexical_ranked = sorted(lexical_best.items(), key=lambda x: x[1], reverse=True)
+        fused = reciprocal_rank_fusion(
+            [(semantic_ranked, 1.0), (lexical_ranked, 0.9)],
+            rrf_k=60,
+        )
+        fused_ranked = sorted(fused.items(), key=lambda x: x[1], reverse=True)
+        candidates = [(passage_lookup[k], score) for k, score in fused_ranked[: max(top_k * 2, 8)]]
+
+        if retrieval_mode == "hybrid_rerank":
+            if self._cross_encoder is not None:
+                try:
+                    candidates = self._cross_encoder.rerank(clean_queries[0], candidates)
+                except Exception:
+                    candidates = lightweight_rerank(clean_queries[0], candidates)
+            else:
+                candidates = lightweight_rerank(clean_queries[0], candidates)
+
+        return primary_doc, candidates[:top_k]

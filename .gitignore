@@ -11,6 +11,10 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
 
 # Node / React
 frontend/node_modules/

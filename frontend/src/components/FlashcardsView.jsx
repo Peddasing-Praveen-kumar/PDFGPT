@@ -1,0 +1,171 @@
+import React, { useEffect, useState } from 'react';
+import { Layers, Loader2, RotateCw } from 'lucide-react';
+import { fetchFlashcards, generateFlashcards, reviewFlashcard } from '../api';
+import SourceCard from './SourceCard';
+
+export default function FlashcardsView({ activeDoc, documents }) {
+  const [topic, setTopic] = useState('Key Workshop Concepts');
+  const [count, setCount] = useState(6);
+  const [cards, setCards] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [activeCitation, setActiveCitation] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchFlashcards().then(setCards).catch(() => {});
+  }, []);
+
+  const handleGenerate = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const docIds = activeDoc ? [activeDoc.doc_id] : documents.map((d) => d.doc_id).slice(0, 1);
+      const created = await generateFlashcards({ doc_ids: docIds, topic, count: Number(count) });
+      setCards((prev) => [...created, ...prev]);
+      setIdx(0);
+      setFlipped(false);
+    } catch (err) {
+      setError(err.message || 'Could not generate flashcards.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRate = async (rating) => {
+    const card = cards[idx];
+    if (!card) return;
+    try {
+      const updated = await reviewFlashcard(card.card_id, rating);
+      setCards((prev) => prev.map((c) => (c.card_id === updated.card_id ? updated : c)));
+      setFlipped(false);
+      setIdx((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const current = cards[idx] || null;
+
+  return (
+    <div className="view-scroll">
+      <div className="page-container">
+        <div className="page-head">
+          <div>
+            <h2>Flashcards &amp; Spaced Repetition</h2>
+            <p className="muted-sm">
+              Generate document-grounded flashcards and schedule reviews using transparent SM-2 intervals.
+            </p>
+          </div>
+        </div>
+
+        <form className="studio-form-card" onSubmit={handleGenerate}>
+          <div className="form-grid-2">
+            <div>
+              <label className="field-label" htmlFor="fc-topic">Topic</label>
+              <input
+                id="fc-topic"
+                type="text"
+                className="text-input"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="fc-count">Card Count</label>
+              <select
+                id="fc-count"
+                className="text-input"
+                value={count}
+                onChange={(e) => setCount(Number(e.target.value))}
+              >
+                <option value={4}>4 Cards</option>
+                <option value={6}>6 Cards</option>
+                <option value={10}>10 Cards</option>
+              </select>
+            </div>
+          </div>
+
+          {error && <div className="inline-alert-error">{error}</div>}
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={loading || (!activeDoc && documents.length === 0)}
+          >
+            {loading ? <Loader2 size={15} className="spin" /> : <Layers size={15} />}
+            <span>{loading ? 'Generating Flashcards…' : 'Generate Flashcards'}</span>
+          </button>
+        </form>
+
+        {current ? (
+          <div className="flashcard-stage">
+            <div className="flashcard-meta-bar">
+              <span>Card {idx + 1} of {cards.length}</span>
+              <span className="pill-subtle">{current.topic} · {current.difficulty}</span>
+              <span className="pill-subtle">
+                Interval: {current.interval_days}d · Reps: {current.repetitions}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className={`flashcard-surface ${flipped ? 'flipped' : ''}`}
+              onClick={() => setFlipped((f) => !f)}
+            >
+              <div className="flashcard-side-label">{flipped ? 'ANSWER' : 'QUESTION (Click to flip)'}</div>
+              <div className="flashcard-content">{flipped ? current.back : current.front}</div>
+              <div className="flashcard-hint">
+                <RotateCw size={14} />
+                <span>Click to flip</span>
+              </div>
+            </button>
+
+            {current.citations?.length > 0 && (
+              <div className="citation-chips-row">
+                <span className="sources-label">Source:</span>
+                {current.citations.map((cit) => (
+                  <button
+                    key={cit.passage_id}
+                    type="button"
+                    className="citation-chip"
+                    onClick={() => setActiveCitation(cit)}
+                  >
+                    [{cit.citation_number}] {cit.filename} · {cit.location_label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="srs-buttons">
+              <button type="button" className="btn btn-secondary" onClick={() => handleRate('again')}>
+                Again (1d)
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => handleRate('hard')}>
+                Hard
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => handleRate('good')}>
+                Good
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => handleRate('easy')}>
+                Easy
+              </button>
+            </div>
+
+            {activeCitation && (
+              <div className="rec-source-drawer">
+                <SourceCard citation={activeCitation} onClose={() => setActiveCitation(null)} />
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="empty-card">
+            <p>No flashcards yet. Upload a handout and generate your first deck above.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

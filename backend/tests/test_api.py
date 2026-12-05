@@ -73,9 +73,13 @@ def _make_fake_groq_client():
 
 
 def _find_pid(prompt: str, needle: str) -> str:
+    import re
+
     for block in prompt.split("\n\n"):
-        if needle in block and block.startswith("[P"):
-            return block.split("]", 1)[0].lstrip("[")
+        if needle in block:
+            m = re.search(r"\[((?:D\d+-)?P\d+)\]", block)
+            if m:
+                return m.group(1)
     return "P1"
 
 
