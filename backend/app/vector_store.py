@@ -139,7 +139,8 @@ class ActiveNoteStore:
         self._restore_from_storage()
 
     def _model_cache_key(self) -> str:
-        return getattr(self._embedder, "model_name", type(self._embedder).__name__)
+        base = getattr(self._embedder, "model_name", type(self._embedder).__name__)
+        return f"{base}::c{self._max_passage_chars}"
 
     def _build_faiss_index(self, vectors: np.ndarray) -> faiss.IndexFlatIP:
         dim = vectors.shape[1]
@@ -150,21 +151,24 @@ class ActiveNoteStore:
     def _get_or_compute_embeddings(self, content_hash: str, passages: list[Passage]) -> np.ndarray:
         model_key = self._model_cache_key()
         cached = self._storage.get_cached_embeddings(content_hash, model_key)
-        if cached is not None and cached.shape[0] == len(passages):
+        if (
+            cached is not None
+            and cached.shape[0] == len(passages)
+            and np.all(np.isfinite(cached))
+        ):
             return cached
 
         texts = [p.text for p in passages]
         vectors = self._embedder.encode(texts)
-        if vectors.ndim != 2 or vectors.shape[0] != len(passages):
-            raise RuntimeError("Embedding shape mismatch while indexing workshop notes.")
+        if vectors.ndim != 2 or vectors.shape[0] != len(passages) or not np.all(np.isfinite(vectors)):
+            raise RuntimeError("Embedding shape or value mismatch while indexing workshop notes.")
         self._storage.save_cached_embeddings(content_hash, model_key, vectors)
         return vectors
 
     def _restore_from_storage(self) -> None:
         # Load documents persisted in SQLite across workspace partitions if any exist.
         try:
-            cur = self._storage._conn.execute("SELECT DISTINCT workspace_id FROM documents")
-            workspaces = [r[0] for r in cur.fetchall()]
+            workspaces = self._storage.list_workspaces()
         except Exception:
             return
 
@@ -176,12 +180,15 @@ class ActiveNoteStore:
                     continue
                 content_hash = doc.content_hash or ""
                 cached_vecs = self._storage.get_cached_embeddings(content_hash, self._model_cache_key())
-                if cached_vecs is not None and cached_vecs.shape[0] == len(doc.passages):
+                if (
+                    cached_vecs is not None
+                    and cached_vecs.shape[0] == len(doc.passages)
+                    and np.all(np.isfinite(cached_vecs))
+                ):
                     index = self._build_faiss_index(cached_vecs)
                 else:
-                    # Defer lazy re-embedding if cache miss occurs on startup? Compute safely if small, else cache.
                     vecs = self._embedder.encode([p.text for p in doc.passages])
-                    if content_hash:
+                    if content_hash and np.all(np.isfinite(vecs)):
                         self._storage.save_cached_embeddings(content_hash, self._model_cache_key(), vecs)
                     index = self._build_faiss_index(vecs)
 
@@ -494,12 +501,13 @@ class ActiveNoteStore:
         candidates = [(passage_lookup[k], score) for k, score in fused_ranked[: max(top_k * 2, 8)]]
 
         if retrieval_mode == "hybrid_rerank":
+            rerank_query = max(clean_queries, key=len) if clean_queries else clean_queries[0]
             if self._cross_encoder is not None:
                 try:
-                    candidates = self._cross_encoder.rerank(clean_queries[0], candidates)
+                    candidates = self._cross_encoder.rerank(rerank_query, candidates)
                 except Exception:
-                    candidates = lightweight_rerank(clean_queries[0], candidates)
+                    candidates = lightweight_rerank(rerank_query, candidates)
             else:
-                candidates = lightweight_rerank(clean_queries[0], candidates)
+                candidates = lightweight_rerank(rerank_query, candidates)
 
         return primary_doc, candidates[:top_k]

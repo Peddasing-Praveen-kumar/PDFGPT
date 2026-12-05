@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import {
   fetchConversationMessages,
@@ -43,6 +43,58 @@ function ViewLoader() {
       </div>
     </div>
   );
+}
+
+class ViewErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'An unexpected rendering error occurred in this view.',
+    };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, errorMessage: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="view-scroll">
+          <div className="view-error-card" role="alert">
+            <h3>This workspace panel encountered an issue</h3>
+            <p className="muted-sm">{this.state.errorMessage}</p>
+            <div className="banner-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              >
+                Retry Panel
+              </button>
+              {this.props.onReturnToChat && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={this.props.onReturnToChat}
+                >
+                  Return to AI Chat
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
@@ -132,6 +184,7 @@ export default function App() {
   }, []);
 
   const handleDocumentReady = (docMeta) => {
+    abortControllerRef.current?.abort();
     const wasReplaced = Boolean(activeDoc);
     setActiveDoc(docMeta);
     setSelectedDocIds([]);
@@ -180,8 +233,12 @@ export default function App() {
   };
 
   const handleDocumentsChanged = async (newActiveDoc) => {
+    abortControllerRef.current?.abort();
     setActiveDoc(newActiveDoc);
     setSelectedDocIds([]);
+    if (!newActiveDoc) {
+      setSelectedCitation(null);
+    }
     await refreshLibraryAndConversations();
   };
 
@@ -222,6 +279,7 @@ export default function App() {
   };
 
   const handleNewConversation = () => {
+    abortControllerRef.current?.abort();
     setConversationId(null);
     setMessages([]);
     setSelectedCitation(null);
@@ -243,7 +301,7 @@ export default function App() {
   };
 
   const handleAskQuestion = async (rawQuestion, { skipAppendUser = false } = {}) => {
-    if (!activeDoc) return;
+    if (!activeDoc || isAsking || isUploading) return;
     const question = rawQuestion.trim();
     if (!question) return;
 
@@ -467,7 +525,11 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16 }}
               >
-                <Suspense fallback={<ViewLoader />}>
+                <ViewErrorBoundary
+                  resetKey={activeView}
+                  onReturnToChat={() => setActiveView('chat')}
+                >
+                  <Suspense fallback={<ViewLoader />}>
                   {activeView === 'overview' && (
                     <OverviewDashboard
                       activeDoc={activeDoc}
@@ -512,8 +574,9 @@ export default function App() {
                   {activeView === 'analytics' && (
                     <AnalyticsView activeDoc={activeDoc} />
                   )}
-                  {activeView === 'eval' && <EvalLabView />}
-                </Suspense>
+                    {activeView === 'eval' && <EvalLabView />}
+                  </Suspense>
+                </ViewErrorBoundary>
               </motion.div>
             )}
           </div>

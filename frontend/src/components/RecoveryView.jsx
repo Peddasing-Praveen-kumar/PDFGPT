@@ -26,17 +26,23 @@ export default function RecoveryView({ activeDoc, documents }) {
   const [activeSession, setActiveSession] = useState(null);
   const [activeCitation, setActiveCitation] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [updatingStepId, setUpdatingStepId] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     fetchRecoverySessions()
       .then((list) => {
+        if (!active) return;
         setSessions(list);
-        if (list.length > 0 && !activeSession) {
-          setActiveSession(list[0]);
+        if (list.length > 0) {
+          setActiveSession((prev) => prev || list[0]);
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleGenerate = async (e) => {
@@ -71,7 +77,8 @@ export default function RecoveryView({ activeDoc, documents }) {
   };
 
   const handleToggleStep = async (stepId) => {
-    if (!activeSession) return;
+    if (!activeSession || updatingStepId) return;
+    setUpdatingStepId(stepId);
     const current = activeSession.completed_steps || [];
     const next = current.includes(stepId)
       ? current.filter((id) => id !== stepId)
@@ -82,6 +89,8 @@ export default function RecoveryView({ activeDoc, documents }) {
       setSessions((prev) => prev.map((s) => (s.session_id === updated.session_id ? updated : s)));
     } catch (err) {
       setError(err.message);
+    } finally {
+      setUpdatingStepId(null);
     }
   };
 
@@ -292,6 +301,7 @@ export default function RecoveryView({ activeDoc, documents }) {
                             type="button"
                             className="step-check-btn"
                             onClick={() => handleToggleStep(step.step_id)}
+                            disabled={updatingStepId === step.step_id}
                             aria-label={`Mark ${step.title} complete`}
                           >
                             {isDone ? <CheckSquare size={18} /> : <Square size={18} />}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Edit3,
@@ -39,8 +39,20 @@ export default function DocumentsView({
   const [renamingId, setRenamingId] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
+  const [busyDocId, setBusyDocId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!confirmDeleteDoc) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape' && !busyDocId) {
+        setConfirmDeleteDoc(null);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [confirmDeleteDoc, busyDocId]);
 
   const filtered = documents.filter((d) => {
     const matchesSearch = !search.trim() || d.filename.toLowerCase().includes(search.toLowerCase());
@@ -49,27 +61,36 @@ export default function DocumentsView({
   });
 
   const handleActivate = async (docId) => {
+    if (busyDocId) return;
+    setBusyDocId(docId);
     setActionError(null);
     try {
       const updated = await activateDocument(docId);
       await onDocumentsChanged(updated);
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setBusyDocId(null);
     }
   };
 
   const handlePreview = async (docId) => {
+    if (busyDocId) return;
+    setBusyDocId(docId);
     setActionError(null);
     try {
       const full = await fetchDocumentById(docId);
       setPreviewDoc(full);
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setBusyDocId(null);
     }
   };
 
   const handleRenameSubmit = async (docId) => {
-    if (!renameDraft.trim()) return;
+    if (!renameDraft.trim() || busyDocId) return;
+    setBusyDocId(docId);
     setActionError(null);
     try {
       const updated = await renameDocument(docId, renameDraft.trim());
@@ -78,11 +99,14 @@ export default function DocumentsView({
       if (previewDoc?.doc_id === docId) setPreviewDoc(updated);
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setBusyDocId(null);
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!confirmDeleteDoc) return;
+    if (!confirmDeleteDoc || busyDocId) return;
+    setBusyDocId(confirmDeleteDoc.doc_id);
     setActionError(null);
     try {
       const res = await deleteDocument(confirmDeleteDoc.doc_id);
@@ -91,6 +115,8 @@ export default function DocumentsView({
       await onDocumentsChanged(res.active_document || null);
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setBusyDocId(null);
     }
   };
 
@@ -187,6 +213,14 @@ export default function DocumentsView({
                               className="text-input input-compact"
                               value={renameDraft}
                               onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleRenameSubmit(doc.doc_id);
+                                } else if (e.key === 'Escape') {
+                                  setRenamingId(null);
+                                }
+                              }}
                             />
                             <button
                               type="button"
@@ -308,14 +342,26 @@ export default function DocumentsView({
         </div>
 
         {confirmDeleteDoc && (
-          <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !busyDocId) {
+                setConfirmDeleteDoc(null);
+              }
+            }}
+          >
             <div className="modal-card">
               <div className="modal-header">
-                <h3>Delete Handout?</h3>
+                <h3 id="delete-modal-title">Delete Handout?</h3>
                 <button
                   type="button"
                   className="icon-btn"
                   onClick={() => setConfirmDeleteDoc(null)}
+                  disabled={Boolean(busyDocId)}
+                  aria-label="Close confirmation modal"
                 >
                   <X size={16} />
                 </button>
@@ -329,6 +375,7 @@ export default function DocumentsView({
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => setConfirmDeleteDoc(null)}
+                  disabled={Boolean(busyDocId)}
                 >
                   Cancel
                 </button>
@@ -336,8 +383,9 @@ export default function DocumentsView({
                   type="button"
                   className="btn btn-danger"
                   onClick={handleConfirmDelete}
+                  disabled={Boolean(busyDocId)}
                 >
-                  Confirm Delete
+                  {busyDocId === confirmDeleteDoc.doc_id ? 'Deleting…' : 'Confirm Delete'}
                 </button>
               </div>
             </div>

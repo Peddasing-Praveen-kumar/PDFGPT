@@ -11,10 +11,19 @@ export default function FlashcardsView({ activeDoc, documents }) {
   const [flipped, setFlipped] = useState(false);
   const [activeCitation, setActiveCitation] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetchFlashcards().then(setCards).catch(() => {});
+    let active = true;
+    fetchFlashcards()
+      .then((list) => {
+        if (active) setCards(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleGenerate = async (e) => {
@@ -36,7 +45,8 @@ export default function FlashcardsView({ activeDoc, documents }) {
 
   const handleRate = async (rating) => {
     const card = cards[idx];
-    if (!card) return;
+    if (!card || isReviewing) return;
+    setIsReviewing(true);
     try {
       const updated = await reviewFlashcard(card.card_id, rating);
       setCards((prev) => prev.map((c) => (c.card_id === updated.card_id ? updated : c)));
@@ -44,6 +54,8 @@ export default function FlashcardsView({ activeDoc, documents }) {
       setIdx((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
     } catch (err) {
       setError(err.message);
+    } finally {
+      setIsReviewing(false);
     }
   };
 
@@ -140,17 +152,41 @@ export default function FlashcardsView({ activeDoc, documents }) {
             )}
 
             <div className="srs-buttons">
-              <button type="button" className="btn btn-secondary" onClick={() => handleRate('again')}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={cards.length <= 1 || isReviewing}
+                onClick={() => {
+                  setFlipped(false);
+                  setActiveCitation(null);
+                  setIdx((prev) => (prev - 1 + cards.length) % cards.length);
+                }}
+              >
+                Prev
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={isReviewing} onClick={() => handleRate('again')}>
                 Again (1d)
               </button>
-              <button type="button" className="btn btn-secondary" onClick={() => handleRate('hard')}>
+              <button type="button" className="btn btn-secondary" disabled={isReviewing} onClick={() => handleRate('hard')}>
                 Hard
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => handleRate('good')}>
+              <button type="button" className="btn btn-primary" disabled={isReviewing} onClick={() => handleRate('good')}>
                 Good
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => handleRate('easy')}>
+              <button type="button" className="btn btn-primary" disabled={isReviewing} onClick={() => handleRate('easy')}>
                 Easy
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={cards.length <= 1 || isReviewing}
+                onClick={() => {
+                  setFlipped(false);
+                  setActiveCitation(null);
+                  setIdx((prev) => (prev + 1) % cards.length);
+                }}
+              >
+                Next
               </button>
             </div>
 

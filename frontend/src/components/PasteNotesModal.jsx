@@ -1,15 +1,32 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmit }) {
   const [title, setTitle] = useState('Pasted Workshop Notes.txt');
   const [text, setText] = useState('');
+  const bodyInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    setText('');
+    const timer = setTimeout(() => bodyInputRef.current?.focus(), 20);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, isSubmitting, onClose]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || isSubmitting) return;
     onSubmit({
       filename: title.trim() || 'Pasted Workshop Notes.txt',
       text,
@@ -17,11 +34,27 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="paste-modal-title">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="paste-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+    >
       <div className="modal-card">
         <div className="modal-header">
           <h2 id="paste-modal-title">Paste Workshop Notes</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close modal"
+          >
             <X size={18} />
           </button>
         </div>
@@ -43,6 +76,7 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
             Notes Text
           </label>
           <textarea
+            ref={bodyInputRef}
             id="pasted-notes-body"
             rows={8}
             className="textarea-input"

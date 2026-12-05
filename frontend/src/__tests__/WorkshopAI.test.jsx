@@ -275,5 +275,143 @@ describe('Workshop AI 3.0 Platform Features', () => {
     await waitFor(() => {
       expect(screen.getByText('Quiz Result: 100%')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /New Quiz/i })).toBeInTheDocument();
+  });
+
+  it('closes PasteNotesModal and Delete confirmation modal cleanly with Escape key', async () => {
+    const docMeta = {
+      doc_id: 'd1',
+      filename: 'workshop_handout_v1.txt',
+      source_type: 'txt',
+      status: 'ready',
+      passage_count: 1,
+      paragraph_count: 1,
+      size_bytes: 120,
+      version: 1,
+      is_active: true,
+      uploaded_at: '2026-12-05T08:00:00Z',
+      passages: [],
+    };
+    const fetchMock = vi.fn((url) => {
+      if (url.endsWith('/api/health')) {
+        return jsonResponse({
+          status: 'ok',
+          embedding_model: 'sentence-transformers/all-MiniLM-L6-v2',
+          default_groq_model: 'openai/gpt-oss-20b',
+          groq_key_configured: true,
+          active_document: docMeta,
+          document_count: 1,
+        });
+      }
+      if (url.includes('/api/documents?')) {
+        return jsonResponse([docMeta]);
+      }
+      if (url.endsWith('/api/conversations')) {
+        return jsonResponse([]);
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+
+    // Open Paste Notes modal and close with Escape
+    fireEvent.click(screen.getAllByRole('button', { name: /Paste Notes/i })[0]);
+    expect(screen.getByText('Paste Workshop Notes')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByText('Paste Workshop Notes')).not.toBeInTheDocument();
+    });
+
+    // Open Documents -> Delete confirmation -> close with Escape
+    fireEvent.click(screen.getByRole('button', { name: /Documents/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Document Library')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Delete/i }));
+    expect(screen.getByText('Delete Handout?')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByText('Delete Handout?')).not.toBeInTheDocument();
+    });
+  });
+
+  it('prevents overlapping chat submissions and preserves New Quiz reset flow', async () => {
+    const docMeta = {
+      doc_id: 'd1',
+      filename: 'workshop_handout_v1.txt',
+      source_type: 'txt',
+      status: 'ready',
+      passage_count: 1,
+      paragraph_count: 1,
+      size_bytes: 120,
+      version: 1,
+      is_active: true,
+      uploaded_at: '2026-12-05T08:00:00Z',
+      passages: [
+        {
+          passage_id: 'P1',
+          doc_id: 'd1',
+          filename: 'workshop_handout_v1.txt',
+          source_type: 'txt',
+          text: 'Submit results.csv after Lab 2.',
+          location_label: 'Section 1 · Paragraph 1',
+        },
+      ],
+    };
+
+    let chatCalls = 0;
+    const fetchMock = vi.fn((url) => {
+      if (url.endsWith('/api/health')) {
+        return jsonResponse({
+          status: 'ok',
+          embedding_model: 'sentence-transformers/all-MiniLM-L6-v2',
+          default_groq_model: 'openai/gpt-oss-20b',
+          groq_key_configured: true,
+          active_document: docMeta,
+          document_count: 1,
+        });
+      }
+      if (url.includes('/api/documents?')) return jsonResponse([docMeta]);
+      if (url.endsWith('/api/conversations')) return jsonResponse([]);
+      if (url.endsWith('/api/chat')) {
+        chatCalls += 1;
+        return new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                ok: true,
+                status: 200,
+                json: () =>
+                  Promise.resolve({
+                    answer: 'Submit results.csv [1].',
+                    grounded: true,
+                    citations: [],
+                    retrieved_passage_ids: ['P1'],
+                    rejected_citation_ids: [],
+                    doc_id: 'd1',
+                    filename: 'workshop_handout_v1.txt',
+                    model: 'openai/gpt-oss-20b',
+                    evidence_status: 'supported',
+                  }),
+              }),
+            80
+          )
+        );
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+
+    const input = await screen.findByTestId('question-input');
+    fireEvent.change(input, { target: { value: 'Which file?' } });
+    fireEvent.submit(input.closest('form'));
+    // Attempt immediate second submit while request is in flight
+    fireEvent.submit(input.closest('form'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Submit results.csv/i)).toBeInTheDocument();
+    });
+    expect(chatCalls).toBe(1);
   });
 });

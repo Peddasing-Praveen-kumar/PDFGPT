@@ -66,10 +66,13 @@ function CodeBlock({ lang, code }) {
 
   const handleCopy = () => {
     if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(code).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1400);
-      });
+      navigator.clipboard
+        .writeText(code)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1400);
+        })
+        .catch(() => {});
     }
   };
 

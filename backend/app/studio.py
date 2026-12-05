@@ -10,6 +10,7 @@ import httpx
 
 from .config import Settings
 from .llm import (
+    GroqServiceError,
     _LANGUAGE_NAMES,
     _extract_json_payload,
     _format_passages_for_prompt,
@@ -259,31 +260,55 @@ def generate_quiz(
     questions: list[QuizQuestion] = []
     public_questions: list[QuizPublicQuestion] = []
 
-    for idx, q in enumerate(raw_questions[:question_count], start=1):
+    for q in raw_questions[:question_count]:
         if not isinstance(q, dict):
             continue
         q_type = str(q.get("question_type") or "mcq").strip().lower()
         if q_type not in ("mcq", "true_false", "short_answer", "scenario"):
             q_type = "mcq"
-        options = [str(o).strip() for o in q.get("options", []) if str(o).strip()]
-        if q_type == "true_false" and not options:
+        options = list(dict.fromkeys(str(o).strip() for o in q.get("options", []) if str(o).strip()))
+        correct_answer = str(q.get("correct_answer") or "").strip()
+
+        if q_type == "true_false":
             options = ["True", "False"]
+            if correct_answer.lower() in ("true", "t", "yes"):
+                correct_answer = "True"
+            elif correct_answer.lower() in ("false", "f", "no"):
+                correct_answer = "False"
+        elif q_type == "mcq":
+            if len(options) < 2:
+                q_type = "short_answer"
+                options = []
+            elif correct_answer not in options:
+                # Resolve case-insensitive text or letter/number ("A", "Option B", "1") into exact option string
+                ca_lower = correct_answer.lower()
+                matched = next((opt for opt in options if opt.lower() == ca_lower), None)
+                if matched is None:
+                    letter = re.sub(r"^(?:option\s+)?([a-d]|[1-4])[.):]?$", r"\1", ca_lower)
+                    letter_map = {"a": 0, "b": 1, "c": 2, "d": 3, "1": 0, "2": 1, "3": 2, "4": 3}
+                    if letter in letter_map and letter_map[letter] < len(options):
+                        matched = options[letter_map[letter]]
+                if matched is not None:
+                    correct_answer = matched
+
+        prompt_text = str(q.get("prompt") or "").strip()
+        if not prompt_text or not correct_answer:
+            continue
+
         cits = _verify_citations_from_ids(q.get("cited_passage_ids", []), ref_map)
-        qid = f"q_{idx}"
+        qid = f"q_{len(questions) + 1}"
         qq = QuizQuestion(
             question_id=qid,
             question_type=q_type,  # type: ignore[arg-type]
             topic=str(q.get("topic") or topic),
             difficulty=difficulty,
-            prompt=str(q.get("prompt") or "").strip(),
+            prompt=prompt_text,
             options=options,
-            correct_answer=str(q.get("correct_answer") or "").strip(),
+            correct_answer=correct_answer,
             explanation=str(q.get("explanation") or "").strip(),
             cited_passage_ids=[c.passage_id for c in cits],
             citations=cits,
         )
-        if not qq.prompt or not qq.correct_answer:
-            continue
         questions.append(qq)
         public_questions.append(
             QuizPublicQuestion(
@@ -294,6 +319,13 @@ def generate_quiz(
                 prompt=qq.prompt,
                 options=qq.options,
             )
+        )
+
+    if not questions:
+        raise GroqServiceError(
+            error_type="invalid_ai_response",
+            message="The AI model returned no valid quiz questions for these notes. Please try again.",
+            status_code=502,
         )
 
     quiz_id = f"quiz_{uuid.uuid4().hex[:10]}"
@@ -542,6 +574,7 @@ def generate_flashcards(
     raw_cards = parsed.get("cards") if isinstance(parsed.get("cards"), list) else []
     now = _utc_now()
     out: list[FlashcardItem] = []
+    seen_fronts: set[str] = set()
 
     for c in raw_cards[:count]:
         if not isinstance(c, dict):
@@ -550,6 +583,10 @@ def generate_flashcards(
         back = str(c.get("back") or "").strip()
         if not front or not back:
             continue
+        norm_front = re.sub(r"\s+", " ", front.lower())
+        if norm_front in seen_fronts:
+            continue
+        seen_fronts.add(norm_front)
         cits = _verify_citations_from_ids(c.get("cited_passage_ids", []), ref_map)
         out.append(
             FlashcardItem(
@@ -566,6 +603,13 @@ def generate_flashcards(
                 next_review_at=now,
                 last_reviewed_at=None,
             )
+        )
+
+    if not out:
+        raise GroqServiceError(
+            error_type="invalid_ai_response",
+            message="The AI model returned no usable flashcards for these notes. Please try again.",
+            status_code=502,
         )
     return out
 
@@ -650,13 +694,17 @@ def generate_mind_map(
     nodes: list[MindMapNode] = []
     valid_node_ids: set[str] = set()
     raw_nodes = parsed.get("nodes") if isinstance(parsed.get("nodes"), list) else []
-    for idx, n in enumerate(raw_nodes[:12], start=1):
+    for n in raw_nodes[:12]:
         if not isinstance(n, dict):
             continue
-        nid = str(n.get("id") or f"n{idx}").strip()
         label = str(n.get("label") or "").strip()
         if not label:
             continue
+        nid = str(n.get("id") or "").strip()
+        if not nid or nid in valid_node_ids:
+            nid = f"n{len(nodes) + 1}"
+            while nid in valid_node_ids:
+                nid = f"n{len(nodes) + 1}_{uuid.uuid4().hex[:4]}"
         cits = _verify_citations_from_ids(n.get("cited_passage_ids", []), ref_map)
         valid_node_ids.add(nid)
         nodes.append(
@@ -670,20 +718,35 @@ def generate_mind_map(
             )
         )
 
+    if not nodes:
+        raise GroqServiceError(
+            error_type="invalid_ai_response",
+            message="The AI model returned an empty concept map. Please try again.",
+            status_code=502,
+        )
+
     edges: list[MindMapEdge] = []
+    seen_edge_ids: set[str] = set()
+    seen_links: set[tuple[str, str, str]] = set()
     raw_edges = parsed.get("edges") if isinstance(parsed.get("edges"), list) else []
-    for idx, e in enumerate(raw_edges[:20], start=1):
+    for e in raw_edges[:20]:
         if not isinstance(e, dict):
             continue
         src = str(e.get("source") or "").strip()
         tgt = str(e.get("target") or "").strip()
-        if src in valid_node_ids and tgt in valid_node_ids and src != tgt:
+        lbl = str(e.get("label") or "connects").strip() or "connects"
+        if src in valid_node_ids and tgt in valid_node_ids and src != tgt and (src, tgt, lbl) not in seen_links:
+            seen_links.add((src, tgt, lbl))
+            eid = str(e.get("id") or "").strip()
+            if not eid or eid in seen_edge_ids:
+                eid = f"e{len(edges) + 1}"
+            seen_edge_ids.add(eid)
             edges.append(
                 MindMapEdge(
-                    id=str(e.get("id") or f"e{idx}"),
+                    id=eid,
                     source=src,
                     target=tgt,
-                    label=str(e.get("label") or "connects"),
+                    label=lbl,
                     supplementary=False,
                 )
             )

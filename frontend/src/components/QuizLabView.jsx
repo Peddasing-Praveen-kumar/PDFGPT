@@ -20,7 +20,15 @@ export default function QuizLabView({ activeDoc, documents }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetchQuizAttempts().then(setAttempts).catch(() => {});
+    let active = true;
+    fetchQuizAttempts()
+      .then((list) => {
+        if (active) setAttempts(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const toggleType = (t) => {
@@ -219,7 +227,7 @@ export default function QuizLabView({ activeDoc, documents }) {
               </div>
             ))}
 
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
+            <button type="submit" className="btn btn-primary" disabled={submitting || quiz.questions.length === 0}>
               {submitting ? 'Grading…' : 'Submit Quiz Answers'}
             </button>
           </form>
@@ -234,6 +242,18 @@ export default function QuizLabView({ activeDoc, documents }) {
                   {result.correct_count} of {result.total_count} questions met the passing threshold.
                 </p>
               </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setResult(null);
+                  setQuiz(null);
+                  setAnswers({});
+                  setActiveCitation(null);
+                }}
+              >
+                New Quiz
+              </button>
             </div>
 
             {result.results.map((r, idx) => (

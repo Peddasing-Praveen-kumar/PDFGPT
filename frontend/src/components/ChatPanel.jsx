@@ -76,10 +76,29 @@ export default function ChatPanel({
   const dropFileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, isAsking, streamingDraft]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore cleanup errors
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore speech cleanup errors
+        }
+      }
+    };
+  }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -107,10 +126,14 @@ export default function ChatPanel({
 
   const handleCopyAnswer = (msgId, text) => {
     if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        setCopiedId(msgId);
-        setTimeout(() => setCopiedId(null), 1500);
-      });
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          setCopiedId(msgId);
+          if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+          copyTimerRef.current = setTimeout(() => setCopiedId(null), 1500);
+        })
+        .catch(() => {});
     }
   };
 
@@ -192,6 +215,7 @@ export default function ChatPanel({
             type="button"
             className={`btn btn-ghost btn-sm ${historyOpen ? 'active-pill' : ''}`}
             onClick={() => setHistoryOpen((o) => !o)}
+            aria-expanded={historyOpen}
             title="Recent conversations"
           >
             <History size={14} />
@@ -202,6 +226,7 @@ export default function ChatPanel({
             type="button"
             className={`btn btn-ghost btn-sm ${searchOpen ? 'active-pill' : ''}`}
             onClick={() => setSearchOpen((o) => !o)}
+            aria-expanded={searchOpen}
             title="Search conversation"
           >
             <Search size={14} />
@@ -285,6 +310,7 @@ export default function ChatPanel({
                 key={doc.doc_id}
                 type="button"
                 className={`doc-scope-pill ${checked ? 'selected' : ''}`}
+                aria-pressed={checked}
                 onClick={() => onToggleSelectedDoc(doc.doc_id)}
                 title="Toggle document in search scope (select multiple to compare)"
               >

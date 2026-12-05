@@ -69,9 +69,10 @@ def get_settings() -> Settings:
     allowed_origins = [origin.strip() for origin in origins_raw.split(",") if origin.strip()]
     default_db = str(BACKEND_DIR / "data" / "workshop_ai.db")
     lightweight_mode = _env_bool("LIGHTWEIGHT_MODE", True)
-    # In lightweight mode, never force heavyweight cross-encoder unless explicitly overridden.
+    # In lightweight mode, never force heavyweight cross-encoder unless non-empty override is provided.
     enable_cross_encoder = False if lightweight_mode else _env_bool("ENABLE_CROSS_ENCODER", False)
-    if os.getenv("ENABLE_CROSS_ENCODER") is not None:
+    raw_cross_encoder = (os.getenv("ENABLE_CROSS_ENCODER") or "").strip()
+    if raw_cross_encoder:
         enable_cross_encoder = _env_bool("ENABLE_CROSS_ENCODER", False)
 
     return Settings(

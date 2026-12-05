@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Brain,
@@ -29,8 +29,33 @@ export default function HeaderBar({
   activeView,
 }) {
   const fileInputRef = useRef(null);
+  const modelWrapperRef = useRef(null);
   const [modelEditorOpen, setModelEditorOpen] = useState(false);
   const [draftModel, setDraftModel] = useState(modelId);
+
+  useEffect(() => {
+    setDraftModel(modelId);
+  }, [modelId]);
+
+  useEffect(() => {
+    if (!modelEditorOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setModelEditorOpen(false);
+      }
+    };
+    const handleOutsideClick = (e) => {
+      if (modelWrapperRef.current && !modelWrapperRef.current.contains(e.target)) {
+        setModelEditorOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [modelEditorOpen]);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -167,7 +192,7 @@ export default function HeaderBar({
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
 
-          <div className="model-wrapper">
+          <div className="model-wrapper" ref={modelWrapperRef}>
             <button
               type="button"
               className="btn btn-ghost"

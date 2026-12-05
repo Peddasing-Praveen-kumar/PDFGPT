@@ -13,6 +13,7 @@ import httpx
 from fastapi import FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 from .config import Settings, get_groq_api_key, get_settings
 from .evaluation import RAG_EVAL_CASES, run_retrieval_benchmark
@@ -256,7 +257,8 @@ def create_app(
             )
 
         try:
-            return note_store.replace_with_file(
+            return await run_in_threadpool(
+                note_store.replace_with_file,
                 filename=filename,
                 raw_bytes=raw_bytes,
                 workspace_id=_ws(x_workspace_id),

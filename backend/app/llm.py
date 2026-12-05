@@ -473,11 +473,13 @@ def stream_groq_chat(
     try:
         try:
             with client.stream("POST", url, headers=headers, json=payload) as resp:
-                if resp.status_code == 400 and "response_format" in resp.read().decode("utf-8", errors="ignore").lower():
-                    payload.pop("response_format", None)
-                    with client.stream("POST", url, headers=headers, json=payload) as retry_resp:
-                        yield from _consume_sse_stream(retry_resp, chunks)
-                        return
+                if resp.status_code == 400 and "response_format" in payload:
+                    err_lower = resp.read().decode("utf-8", errors="ignore").lower()
+                    if "response_format" in err_lower or "json" in err_lower:
+                        fallback_payload = {k: v for k, v in payload.items() if k != "response_format"}
+                        with client.stream("POST", url, headers=headers, json=fallback_payload) as retry_resp:
+                            yield from _consume_sse_stream(retry_resp, chunks)
+                            return
                 yield from _consume_sse_stream(resp, chunks)
         except httpx.TimeoutException as exc:
             raise GroqServiceError(

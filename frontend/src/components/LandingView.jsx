@@ -42,7 +42,7 @@ export default function LandingView({ onStartLearning, onTriggerUpload }) {
       <div className="landing-container">
         <section className="landing-hero">
           <div className="landing-hero-copy">
-            <span className="landing-badge">Workshop AI 3.0 · Hybrid RAG Learning Platform</span>
+            <span className="landing-badge">Workshop AI · Verified Hybrid RAG Learning Platform</span>
             <h1>Miss a workshop, not the knowledge.</h1>
             <p>
               Upload your workshop PDF or TXT handouts, ask questions in plain words, inspect
@@ -108,7 +108,7 @@ export default function LandingView({ onStartLearning, onTriggerUpload }) {
             <div className="pipeline-step">
               <Search size={20} />
               <h3>2. Hybrid FAISS + BM25 RRF</h3>
-              <p>Fuses dense `all-MiniLM-L6-v2` vectors with BM25 keyword search and exact-identifier reranking.</p>
+              <p>Fuses dense <code>all-MiniLM-L6-v2</code> vectors with BM25 keyword search and exact-identifier reranking.</p>
             </div>
             <div className="pipeline-step">
               <Cpu size={20} />

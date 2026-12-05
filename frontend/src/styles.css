@@ -1880,6 +1880,20 @@ body,
 .rec-source-drawer { margin-top: 14px; }
 
 /* Quiz & Flashcards */
+.quiz-score-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.quiz-score-banner h3 { margin: 0 0 2px; }
+.quiz-score-banner p { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
 .quiz-q-card { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: 12px; }
 .quiz-q-meta { display: flex; gap: 6px; margin-bottom: 6px; }
 .quiz-q-prompt { font-weight: 600; margin: 4px 0 10px; }
@@ -1903,12 +1917,32 @@ body,
 .flashcard-side-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted); }
 .flashcard-content { font-size: 18px; font-weight: 700; margin: 16px 0; }
 .flashcard-hint { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; color: var(--text-muted); }
-.srs-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.srs-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
 
 /* Mind Map */
 .mindmap-split { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; min-height: 480px; }
 .mindmap-canvas { height: 500px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+[data-theme='dark'] .mindmap-canvas .react-flow__controls button {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
 .mindmap-inspector { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+
+/* Error boundary isolation card */
+.view-error-card {
+  max-width: 560px;
+  margin: 24px auto;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.view-error-card h3 { margin: 0; font-size: 17px; }
 
 /* Tutor & Study Notes */
 .tutor-feed { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
@@ -2010,4 +2044,6 @@ body,
   .mobile-source-inline { display: block; }
   .msg-bubble, .api-error-card, .mobile-source-inline { max-width: 100%; }
   .view-scroll { padding: 14px 12px; }
+  .analytics-grid, .skeleton-grid { grid-template-columns: 1fr; }
+  .mindmap-canvas { height: 380px; }
 }

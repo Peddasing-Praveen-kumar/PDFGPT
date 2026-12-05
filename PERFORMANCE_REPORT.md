@@ -1,0 +1,52 @@
+# Performance & Optimization Report — Workshop AI 3.1
+
+All figures below were measured directly in this environment on Windows (`Python 3.14.6`, `sentence-transformers/all-MiniLM-L6-v2`, `faiss-cpu 1.16.1`, Vite `6.4.6`).
+
+---
+
+## 1. Document Indexing & SQLite Embedding Cache (Measured)
+
+Measured via `POST /api/upload` through `http://127.0.0.1:5173` on an uncached 5-passage workshop handout (`all-MiniLM-L6-v2` pre-loaded in backend process):
+
+| Scenario | Upload + Parse + Index Latency | Delta / Speedup | Notes |
+| --- | :---: | :---: | --- |
+| **Uncached (Cold content SHA-256)** | `97.2 ms` | Baseline | Computes `all-MiniLM-L6-v2` dense vectors, validates finiteness, stores raw `float32` bytes in SQLite `embedding_cache`, builds FAISS + BM25 |
+| **Cached (Duplicate SHA-256 + chunk key)** | `5.7 ms` | **-94.1% latency (17.1x faster)** | Zero model inference calls; validated cache hit + FAISS `IndexFlatIP` construction |
+
+**v3.1 Concurrency & Integrity Improvements:**
+- `POST /api/upload` now runs inside FastAPI's worker pool (`await run_in_threadpool(...)`), eliminating event-loop stalls for concurrent `/api/chat`, `/api/health`, and Studio requests while large PDFs parse or encode.
+- Embedding cache keys now encode chunk size (`::c{max_passage_chars}`), preventing silent retrieval mismatches if passage size settings change.
+- Added SQLite composite indexes (`idx_messages_conv`, `idx_flashcards_ws_doc`, `idx_recovery_ws`, `idx_quiz_attempts_ws`) to avoid full table scans on analytics, conversation loads, and flashcard cascade cleanup.
+
+---
+
+## 2. Hybrid RAG Benchmark Comparison (`POST /api/eval/run`, 12 Cases)
+
+Executed on real `sentence-transformers/all-MiniLM-L6-v2` embeddings across the 12-case workshop dataset (`10` answerable cases, `2` unanswerable / prompt-injection cases):
+
+| Retrieval Mode | Recall@1 | Recall@3 | MRR | p50 Latency | p95 Latency | Injection Detection |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Baseline FAISS (Dense)** | `0.500` | `0.700` | `0.700` | `8.87 ms` | `11.63 ms` | `100%` |
+| **Hybrid (FAISS + BM25 RRF)** | `0.800` | `0.900` | `0.883` | `8.74 ms` | `12.33 ms` | `100%` |
+| **Hybrid + Reranker (`v3.1`)** | **`0.800`** | **`1.000`** | **`0.900`** | **`8.66 ms`** | `12.12 ms` | **`100%`** |
+
+- **Benchmark corpus indexing time:** `109.57 ms`  
+- **Measured backend process RSS memory:** `611.8 MB` (`LIGHTWEIGHT_MODE=true`, `ENABLE_CROSS_ENCODER=false`)
+
+---
+
+## 3. Frontend Production Bundle & Build Time (`vite build`)
+
+| Stage | Build Duration | Main Entry Bundle (`index.js`) | Main CSS (`index.css`) | Lazy Split Feature Chunks |
+| --- | :---: | :---: | :---: | --- |
+| **Pre-v3.1 Baseline (`9666259`)** | `12.84 s` | `443.27 kB` (`141.05 kB` gzip) | `35.26 kB` (`6.93 kB` gzip) | `MindMapView` `240.47 kB`, `BarChart` `421.25 kB`, `EvalLabView` `21.74 kB` |
+| **Post-v3.1 (`stabilization/v3.1`)** | **`7.35 s`** | `445.58 kB` (`141.76 kB` gzip) | `36.14 kB` (`7.05 kB` gzip) | `MindMapView` `240.47 kB` (`82.09 kB` gzip), `BarChart` `421.25 kB` (`120.37 kB` gzip), `EvalLabView` `21.78 kB` (`6.95 kB` gzip), `OverviewDashboard` `6.25 kB`, `RecoveryView` `8.82 kB`, `TutorNotesView` `8.85 kB`, `DocumentsView` `8.67 kB`, `QuizLabView` `7.16 kB`, `LandingView` `5.95 kB`, `FlashcardsView` `4.75 kB`, `AnalyticsView` `3.22 kB` |
+
+- Heavy libraries (`@xyflow/react`, `recharts`) remain isolated in route-level lazy chunks (`~661.7 kB` raw / `~202.5 kB` gzip combined), so initial load of the primary **AI Chat + Source Verification** workspace pays only the `141.76 kB` gzip JS / `7.05 kB` gzip CSS cost.
+- React unmount cancellation guards across Studio views prevent redundant background state updates on rapid route transitions.
+
+---
+
+## 4. Production Deployment Sizing Note
+
+Because PyTorch + `sentence-transformers` uses **`611.8 MB` RSS**, local CPU retrieval latency stays under **13 ms p95**, but cloud instances with only 512 MB RAM (such as Render Free) risk OOM kills. A **1 GB+ RAM** container (e.g., Render Starter) or remote embedding endpoint is recommended for production deployment.

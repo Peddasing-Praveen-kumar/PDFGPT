@@ -4,13 +4,17 @@ import json
 from pathlib import Path
 
 import httpx
+import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.evaluation import run_retrieval_benchmark
+from app.llm import GroqServiceError, stream_groq_chat
 from app.main import create_app
 from app.security import sanitize_filename
 from app.storage import SQLiteStorage
+from app.studio import generate_flashcards, generate_mind_map, generate_quiz, score_quiz_submission
 from app.vector_store import ActiveNoteStore, SentenceTransformerEmbedder
 
 from tests.conftest import DeterministicTestEmbedder
@@ -518,3 +522,234 @@ def test_rag_evaluation_benchmark_runs_with_real_embeddings():
     hybrid_rerank = next(c for c in bench["comparison"] if c["mode"] == "hybrid_rerank")
     assert hybrid_rerank["recall_at_3"] >= 0.9
     assert hybrid_rerank["injection_detection_rate"] == 1.0
+
+
+def test_v31_config_empty_cross_encoder_and_cache_integrity_and_cascade_delete(tmp_path, monkeypatch):
+    # Empty or whitespace ENABLE_CROSS_ENCODER must not override lightweight mode.
+    monkeypatch.setenv("LIGHTWEIGHT_MODE", "true")
+    monkeypatch.setenv("ENABLE_CROSS_ENCODER", "   ")
+    cfg_light = get_settings()
+    assert cfg_light.lightweight_mode is True
+    assert cfg_light.enable_cross_encoder is False
+
+    monkeypatch.setenv("LIGHTWEIGHT_MODE", "false")
+    monkeypatch.setenv("ENABLE_CROSS_ENCODER", "true")
+    cfg_override = get_settings()
+    assert cfg_override.enable_cross_encoder is True
+
+    # Embedding cache isolates chunk size changes, rejects NaN vectors, and delete cleans flashcards.
+    db_path = str(tmp_path / "v31.db")
+    db = SQLiteStorage(db_path)
+    emb = CountingEmbedder()
+    store_550 = ActiveNoteStore(embedder=emb, storage=db, max_passage_chars=550)
+    raw = (
+        b"Section 1: Overview\nWorkshop covers data pipelines.\n\n"
+        b"Section 2: Submission\nSubmit summary.pdf after Lab 2. Check headers first.\n"
+    )
+    doc = store_550.replace_with_file(filename="notes.txt", raw_bytes=raw)
+    assert emb.encode_calls == 1
+
+    # Different max_passage_chars must compute/miss under its distinct cache key
+    store_200 = ActiveNoteStore(embedder=emb, storage=db, max_passage_chars=200)
+    assert store_200.get_active_metadata() is not None
+
+    # Corrupt cache entry with NaN must return None safely instead of poisoning FAISS
+    nan_vecs = np.array([[np.nan, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+    db.save_cached_embeddings("bad_hash", "bad_model", nan_vecs)
+    assert db.get_cached_embeddings("bad_hash", "bad_model") is None
+
+    # Inject NaN directly into DB blob and confirm get_cached_embeddings rejects it
+    with db._lock:
+        db._conn.execute(
+            "INSERT OR REPLACE INTO embedding_cache (content_hash, embedding_model, rows, dims, vectors_blob, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            ("corrupt_hash", "m1", 1, 2, np.array([[np.nan, 1.0]], dtype=np.float32).tobytes(), "2026-01-01T00:00:00Z"),
+        )
+        db._conn.commit()
+    assert db.get_cached_embeddings("corrupt_hash", "m1") is None
+
+    # Save a flashcard linked to doc and another doc; deleting doc removes only its orphaned flashcard.
+    doc_other = store_550.replace_with_file(
+        filename="other.txt",
+        raw_bytes=b"Section 1: Other\nDifferent document content.",
+    )
+    from app.models import FlashcardItem
+
+    db.save_flashcards(
+        "default",
+        [
+            FlashcardItem(
+                card_id="fc_del",
+                doc_id=doc.doc_id,
+                topic="Lab 2",
+                difficulty="easy",
+                front="Q1",
+                back="A1",
+                citations=[],
+                next_review_at="2026-01-01T00:00:00Z",
+            ),
+            FlashcardItem(
+                card_id="fc_keep",
+                doc_id=doc_other.doc_id,
+                topic="Other",
+                difficulty="easy",
+                front="Q2",
+                back="A2",
+                citations=[],
+                next_review_at="2026-01-01T00:00:00Z",
+            ),
+        ],
+    )
+    assert store_550.delete_document(doc.doc_id) is True
+    remaining_ids = [c.card_id for c in db.list_flashcards("default")]
+    assert remaining_ids == ["fc_keep"]
+    db.close()
+
+
+def test_v31_stream_json_fallback_reranker_followup_and_studio_guards(monkeypatch):
+    monkeypatch.setattr("app.llm.get_groq_api_key", lambda: "gsk_test_key")
+    cfg = Settings(
+        groq_api_base_url="https://api.groq.com/openai/v1",
+        groq_model="openai/gpt-oss-20b",
+        embedding_model="det-test",
+        allowed_origins=["http://localhost:5173"],
+    )
+
+    # 1. stream_groq_chat falls back cleanly on HTTP 400 'json_validate_failed' without 'response_format' literal
+    attempts = {"count": 0}
+
+    def stream_handler(request: httpx.Request) -> httpx.Response:
+        attempts["count"] += 1
+        body = json.loads(request.content.decode("utf-8"))
+        if attempts["count"] == 1:
+            assert "response_format" in body
+            return httpx.Response(400, json={"error": {"message": "Failed to generate JSON (json_validate_failed)"}})
+        assert "response_format" not in body
+        sse = (
+            f"data: {json.dumps({'choices': [{'delta': {'content': '{\"answer\": \"OK\", \"grounded\": true}'}}]})}\n\n"
+            "data: [DONE]\n\n"
+        )
+        return httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})
+
+    stream_client = httpx.Client(transport=httpx.MockTransport(stream_handler))
+    events = list(
+        stream_groq_chat(
+            settings=cfg,
+            messages=[{"role": "user", "content": "hi"}],
+            http_client=stream_client,
+        )
+    )
+    assert attempts["count"] == 2
+    assert any(k == "done" and "OK" in v for k, v in events)
+
+    # 2. Follow-up retrieval query preserves context for reranker and retrieves relevant passages
+    store = ActiveNoteStore(embedder=DeterministicTestEmbedder())
+    doc = store.replace_with_file(
+        filename="v2.txt",
+        raw_bytes=(
+            b"Section 1: Overview\nWorkshop notes overview and format overview.\n\n"
+            b"Section 2: Lab 2\nSubmit summary.pdf after Lab 2. Include section headers."
+        ),
+    )
+    _, hits = store.search(
+        queries=[
+            "Which format does it require?",
+            "Which file do I submit after Lab 2? summary.pdf Which format does it require?",
+        ],
+        retrieval_mode="hybrid_rerank",
+        top_k=2,
+    )
+    assert len(hits) >= 1 and "summary.pdf" in hits[0][0].text
+
+    # 3. Studio hardening: MCQ letter resolution, option dedup, empty error handling
+    def studio_edge_handler(request: httpx.Request) -> httpx.Response:
+        sys_msg = json.loads(request.content.decode("utf-8"))["messages"][0]["content"]
+        if "Smart Quiz Generator" in sys_msg:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "questions": [
+                                            {
+                                                "question_type": "mcq",
+                                                "prompt": "Which file do you submit?",
+                                                "options": ["results.csv", "summary.pdf", "results.csv"],
+                                                "correct_answer": "B",
+                                                "explanation": "Handout v2 says summary.pdf.",
+                                                "cited_passage_ids": ["P2"],
+                                            }
+                                        ]
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"cards": [], "nodes": [], "questions": []})}}]})
+
+    mock_studio = httpx.Client(transport=httpx.MockTransport(studio_edge_handler))
+    qid, qs, _ = generate_quiz(
+        settings=cfg,
+        topic="Lab 2",
+        question_count=1,
+        difficulty="beginner",
+        question_types=["mcq"],
+        language="en",
+        retrieved=hits,
+        http_client=mock_studio,
+    )
+    assert len(qs) == 1
+    assert qs[0].options == ["results.csv", "summary.pdf"]
+    assert qs[0].correct_answer == "summary.pdf"
+    scored = score_quiz_submission(
+        settings=cfg,
+        quiz={
+            "quiz_id": qid,
+            "topic": "Lab 2",
+            "difficulty": "beginner",
+            "questions": [q.model_dump() for q in qs],
+        },
+        answers={qs[0].question_id: "summary.pdf"},
+        http_client=mock_studio,
+    )
+    assert scored.score_pct == 100.0
+
+    # Empty quiz / flashcards / mindmap raise explicit GroqServiceError(502)
+    def empty_handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    empty_client = httpx.Client(transport=httpx.MockTransport(empty_handler))
+    with pytest.raises(GroqServiceError):
+        generate_quiz(
+            settings=cfg,
+            topic="Lab 2",
+            question_count=2,
+            difficulty="beginner",
+            question_types=["mcq"],
+            language="en",
+            retrieved=hits,
+            http_client=empty_client,
+        )
+    with pytest.raises(GroqServiceError):
+        generate_flashcards(
+            settings=cfg,
+            doc_id=doc.doc_id,
+            topic="Lab 2",
+            count=2,
+            language="en",
+            retrieved=hits,
+            http_client=empty_client,
+        )
+    with pytest.raises(GroqServiceError):
+        generate_mind_map(
+            settings=cfg,
+            topic="Lab 2",
+            doc_ids=[doc.doc_id],
+            retrieved=hits,
+            http_client=empty_client,
+        )

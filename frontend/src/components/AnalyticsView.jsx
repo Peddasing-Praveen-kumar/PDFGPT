@@ -15,9 +15,17 @@ export default function AnalyticsView({ activeDoc }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     fetchAnalytics()
-      .then(setData)
-      .catch((err) => setError(err.message));
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [activeDoc?.doc_id]);
 
   return (

@@ -201,6 +201,30 @@ class SQLiteStorage:
                 )
                 """
             )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_messages_conv
+                ON messages (workspace_id, conv_id, created_at ASC)
+                """
+            )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_flashcards_ws_doc
+                ON flashcards (workspace_id, doc_id, next_review_at ASC)
+                """
+            )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_recovery_ws
+                ON recovery_sessions (workspace_id, updated_at DESC)
+                """
+            )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_quiz_attempts_ws
+                ON quiz_attempts (workspace_id, created_at DESC)
+                """
+            )
             existing_ver = cur.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
             if existing_ver is None:
                 cur.execute(
@@ -213,6 +237,11 @@ class SQLiteStorage:
         with self._lock:
             row = self._conn.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
             return int(row["version"]) if row else 0
+
+    def list_workspaces(self) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute("SELECT DISTINCT workspace_id FROM documents").fetchall()
+            return [str(r[0]) for r in rows if r[0]]
 
     # ---------- Embedding Cache ----------
 
@@ -233,11 +262,13 @@ class SQLiteStorage:
             if len(blob) != expected_bytes or rows <= 0 or dims <= 0:
                 return None
             arr = np.frombuffer(blob, dtype=np.float32).reshape((rows, dims)).copy()
+            if not np.all(np.isfinite(arr)):
+                return None
             return np.ascontiguousarray(arr, dtype=np.float32)
 
     def save_cached_embeddings(self, content_hash: str, embedding_model: str, vectors: np.ndarray) -> None:
         arr = np.ascontiguousarray(vectors, dtype=np.float32)
-        if arr.ndim != 2:
+        if arr.ndim != 2 or arr.shape[0] <= 0 or arr.shape[1] <= 0 or not np.all(np.isfinite(arr)):
             return
         rows, dims = arr.shape
         with self._lock:
@@ -388,6 +419,10 @@ class SQLiteStorage:
             if row is None:
                 return False
             was_active = bool(row["is_active"])
+            self._conn.execute(
+                "DELETE FROM flashcards WHERE workspace_id = ? AND doc_id = ?",
+                (workspace_id, doc_id),
+            )
             self._conn.execute(
                 "DELETE FROM documents WHERE workspace_id = ? AND doc_id = ?",
                 (workspace_id, doc_id),

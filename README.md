@@ -38,7 +38,7 @@ Workshop AI transforms uploaded workshop handouts (text-based PDF or TXT, or pas
 ### Terminal 1 — Start Python Backend (`http://127.0.0.1:8000`)
 
 ```powershell
-cd c:\Users\pedda\OneDrive\Desktop\Ani\backend
+cd backend
 .\.venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
@@ -46,7 +46,7 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ### Terminal 2 — Start React Frontend (`http://127.0.0.1:5173`)
 
 ```powershell
-cd c:\Users\pedda\OneDrive\Desktop\Ani\frontend
+cd frontend
 npm run dev
 ```
 
@@ -56,18 +56,29 @@ Open `http://127.0.0.1:5173` in your browser. Vite automatically proxies `/api/*
 
 ## Automated Tests & Production Build
 
-**Backend (`17` tests covering parser, FAISS, BM25 hybrid retrieval, security, SQLite persistence, Learning Studio APIs, and real `all-MiniLM-L6-v2` RAG benchmarks):**
+**Backend (`19` tests covering parser, FAISS, BM25 hybrid retrieval, security, SQLite persistence & cascade delete, Learning Studio hardening, SSE JSON fallback, and real `all-MiniLM-L6-v2` RAG benchmarks):**
 ```powershell
-cd c:\Users\pedda\OneDrive\Desktop\Ani\backend
+cd backend
 .\.venv\Scripts\python.exe run_tests.py -v
 ```
 
-**Frontend (`4` Vitest UI + XSS safety tests & Vite production build):**
+*(Note: Use `python run_tests.py -v` on Windows Python 3.14 so `faiss` initializes before pytest plugins.)*
+
+**Frontend (`6` Vitest UI, accessibility & XSS safety tests & Vite production build):**
 ```powershell
-cd c:\Users\pedda\OneDrive\Desktop\Ani\frontend
+cd frontend
 npm test
 npm run build
 ```
+
+---
+
+## Audit, Changelog, Testing & Performance Documentation
+
+- [Audit Report](AUDIT_REPORT.md) — 10-pass review findings, fixes, security posture, and residual limitations
+- [Changelog](CHANGELOG.md) — v3.1 stabilization and UI/UX fixes summary
+- [Test Report](TEST_REPORT.md) — automated pytest, Vitest, Vite build, and live Groq E2E verification
+- [Performance Report](PERFORMANCE_REPORT.md) — measured indexing cache speedups, RAG benchmark metrics, and bundle sizes
 
 ---
 
@@ -89,8 +100,8 @@ Sample handouts live in `samples/`:
 ## Deployment Notes & Limitations (Vercel + Render)
 
 - **Vercel (Frontend):** Configured via `vercel.json` / `frontend/vercel.json`. Set `VITE_API_BASE_URL` to your Render backend URL. Never add `GROQ_API_KEY` to Vercel.
-- **Render (Backend):** Configured via `render.yaml` (`LIGHTWEIGHT_MODE=true`, `ENABLE_CROSS_ENCODER=false`).
-  - **Memory caveat:** Measured local process RSS with PyTorch + `sentence-transformers/all-MiniLM-L6-v2` + `faiss-cpu` is ~572–695 MB on Windows. Render's 512 MB Free tier may hit memory limits under PyTorch; a Render Starter instance (1 GB+ RAM) or CPU-trimmed runtime is recommended for production hosting.
+- **Render (Backend):** Configured via `render.yaml` (`LIGHTWEIGHT_MODE=true`, `ENABLE_CROSS_ENCODER=false`). Update `ALLOWED_ORIGINS` to include your deployed Vercel frontend URL.
+  - **Memory caveat:** Measured local process RSS with PyTorch + `sentence-transformers/all-MiniLM-L6-v2` + `faiss-cpu` is ~611.8 MB on Windows. Render's 512 MB Free tier may hit memory limits under PyTorch; a Render Starter instance (1 GB+ RAM) or CPU-trimmed runtime is recommended for production hosting.
   - **Storage caveat:** Local `/tmp/workshop_ai.db` on Render is ephemeral across redeploys or restarts unless paired with a Render Persistent Disk (`SQLITE_DB_PATH=/var/data/workshop_ai.db`).
   - **Auth caveat:** `X-Workspace-Id` provides client workspace partitioning for demo convenience, not multi-user authentication. Add proper server-side auth before hosting sensitive shared data publicly.
 

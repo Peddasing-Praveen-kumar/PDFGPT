@@ -19,9 +19,15 @@ export default function EvalLabView() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     fetchEvalDataset()
-      .then((d) => setDataset(d.cases || []))
+      .then((d) => {
+        if (active) setDataset(d.cases || []);
+      })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleRun = async () => {
