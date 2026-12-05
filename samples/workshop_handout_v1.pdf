@@ -1,0 +1,64 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 455 >>
+stream
+BT
+/F1 11 Tf
+50 750 Td
+15 TL
+(Workshop Handout - Version 1) Tj T*
+(CS 204 Practical Data Analysis Workshop) Tj T*
+() Tj T*
+(Section 1: Environment Setup and Lab 1) Tj T*
+(Before starting the exercises, activate the Python virtual environment and install pandas and matplotlib. In Lab 1, load the raw survey dataset from data/raw_responses.csv, remove duplicate student IDs, and verify that all numeric columns use standard floating-point types.) Tj T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 971 >>
+stream
+BT
+/F1 11 Tf
+50 750 Td
+15 TL
+(Section 2: Cleaning and Lab 2 Submission) Tj T*
+(In the second exercise \(Lab 2\), compute the mean and median completion time per workshop track and filter out incomplete entries with fewer than three responses. Submit results.csv after Lab 2. Double-check that column headers are lowercase snake_case before uploading to the course portal.) Tj T*
+() Tj T*
+(Section 3: Visualization and Lab 3 Notes) Tj T*
+(During Lab 3, create a summary bar chart comparing track scores and save the figure at 300 DPI in PNG format for your team notebook. If your script throws a KeyError on missing track names, verify that whitespace was stripped during the Lab 1 import step.) Tj T*
+() Tj T*
+(Section 4: Help and Team Collaboration) Tj T*
+(Each four-member team should designate one member to verify output files before finishing the session. Instructors will stay in Room 312 for live troubleshooting throughout the afternoon workshop block.) Tj T*
+ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+0000000822 00000 n 
+0000000948 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1969
+%%EOF

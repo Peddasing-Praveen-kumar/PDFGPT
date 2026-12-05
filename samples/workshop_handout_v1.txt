@@ -1,0 +1,14 @@
+Workshop Handout — Version 1
+CS 204 Practical Data Analysis Workshop
+
+Section 1: Environment Setup and Lab 1
+Before starting the exercises, activate the Python virtual environment and install pandas and matplotlib. In Lab 1, load the raw survey dataset from data/raw_responses.csv, remove duplicate student IDs, and verify that all numeric columns use standard floating-point types.
+
+Section 2: Cleaning and Lab 2 Submission
+In the second exercise (Lab 2), compute the mean and median completion time per workshop track and filter out incomplete entries with fewer than three responses. Submit results.csv after Lab 2. Double-check that column headers are lowercase snake_case before uploading to the course portal.
+
+Section 3: Visualization and Lab 3 Notes
+During Lab 3, create a summary bar chart comparing track scores and save the figure at 300 DPI in PNG format for your team notebook. If your script throws a KeyError on missing track names, verify that whitespace was stripped during the Lab 1 import step.
+
+Section 4: Help and Team Collaboration
+Each four-member team should designate one member to verify output files before finishing the session. Instructors will stay in Room 312 for live troubleshooting throughout the afternoon workshop block.
