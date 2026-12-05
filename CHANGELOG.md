@@ -1,5 +1,29 @@
 # Changelog — Workshop AI
 
+## [5.0.0] — Creative Bento Intelligence Redesign (`design/workshop-ai-v5-creative-bento`)
+
+### Added
+- **Creative Bento Design System & Brand Identity (`frontend/src/styles/tokens.css`, `WorkshopLogo.jsx`, `Illustrations.jsx`):**
+  - Introduced periwinkle `#D8E2FA` outer application canvas, rounded white main shell (`--radius-shell: 34px`), ink black `#080808` CTAs, and creative feature accents (`#97B5FA`, `#EFBE50`, `#E995F5`, `#F78D2D`, `#C7EBD7`, `#E8DDFB`) with strict dark ink `#111111` contrast guarantees and dedicated `[data-theme='dark']` semantic tokens.
+  - Added geometric SVG `workshop.` brand mark + favicon and `8` original lightweight SVG illustrations (`Illustrations.jsx`).
+- **Floating Top Navigation & Contextual Studio Switcher (`FloatingNav.jsx`, `StudioSubNav.jsx`):**
+  - Replaced legacy fixed sidebar (`HeaderBar.jsx`, `SidebarNav.jsx`) with floating soft-gray top nav pills (`Overview`, `Documents`, `AI Chat`, keyboard-operable `Learning Studio` menu, `Insights` menu), live status pill, model selector, theme toggle, and conditionally mounted responsive mobile drawer.
+- **Signature Luminous AI Orb (`AIOrb.jsx`):**
+  - Pure SVG + CSS state-driven organic orbital sphere (`idle`, `listening`, `processing`, `responding`, `error`, `disabled`) that pauses offscreen (`IntersectionObserver`), on hidden tabs (`visibilitychange`), and under `prefers-reduced-motion`.
+- **v5.0 Documentation Deliverables:** `UI_REDESIGN_REPORT_V5.md`, `DESIGN_SYSTEM_V5.md`, `VISUAL_AUDIT_REPORT.md`, plus updated `TYPOGRAPHY_GUIDE.md`, `ACCESSIBILITY_REPORT.md`, `TEST_REPORT.md`, `PERFORMANCE_REPORT.md`, and `README.md`.
+
+### Changed
+- **Typography (`frontend/src/main.jsx`, `TYPOGRAPHY_GUIDE.md`):** Switched to self-hosted `@fontsource/outfit` (`600`/`700` Latin display) and `@fontsource/plus-jakarta-sans` (`400`/`500`/`600`/`700` Latin body) alongside `JetBrains Mono` (`400`) and Telugu/Devanagari OS fallbacks (`50,308 B` initial `.woff2` transfer).
+- **Dashboard Bento Grid (`OverviewDashboard.jsx`):** Built 3-column asymmetric desktop Bento grid featuring local-time greeting, 2×2 colorful real-data statistics (`#F3F3F3`, `#EFBE50`, `#97B5FA`, `#E995F5`), lightweight SVG Activity Donut (rendered strictly from real totals), `#080808` Milestone card, 2×2 Learning Tools cards, Signature AI Assistant + Orb panel, and real Recovery Roadmap (reordered by priority on mobile `<768px`).
+- **Editorial Landing, 3-Region Chat & Studio Modules:** Updated `LandingView.jsx`, 3-column `ChatPanel.jsx` + `SourcePanel.jsx` + `SourceCard.jsx`, `DocumentsView.jsx`, milestone timeline `RecoveryView.jsx`, score-ring `QuizLabView.jsx`, `FlashcardsView.jsx`, palette-coded `MindMapView.jsx` with collapsible `<details>` concept outline, `TutorNotesView.jsx`, `AnalyticsView.jsx` (with Recharts flashcard ratio donut), `EvalLabView.jsx`, and focus-trapping `PasteNotesModal.jsx`.
+- **Expanded Automated Coverage:** Added v5.0 unit regression checks in `WorkshopAI.test.jsx` (`7/7` passing) and expanded `frontend/e2e/browser_workflow.mjs` to validate `1366×768` laptop overflow, `Outfit` / `Plus Jakarta Sans` font application, Bento Overview, and AI Orb.
+
+### Fixed
+- Resolved top bar status pill crushing/wrapping at `1440px`, `1366px`, and `320px`, scoped Landing showcase accent classes so `StudioSubNav` inactive pills stay neutral white, wrapped mobile `320px` citation chips cleanly, fixed empty `()` difficulty label on newly submitted quizzes, and rendered `RecoveryView` & `TutorNotesView` sub-blocks through `<MarkdownRenderer />`.
+
+### Preserved
+- Verified `17/17` protected backend & deployment file SHA-256 hashes (`backend/app/*.py`, `vercel.json`, `render.yaml`, `requirements.txt`), OpenAPI contract equality, and SQLite `sqlite_master` schema equality (`19/19` backend tests passing).
+
 ## [3.2.0] — Premium UI/UX, Typography, Accessibility & Regression-Safe Optimization (`polish/v3.2`)
 
 ### Added

@@ -1,0 +1,166 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
+
+/**
+ * Signature luminous organic AI orb inspired by the reference UI.
+ * Pauses motion automatically when offscreen, when the tab is hidden, or under prefers-reduced-motion.
+ */
+export default function AIOrb({
+  state = 'idle',
+  size = 'lg',
+  caption = 'Hi! How can I help you?',
+  modelLabel = '',
+  canListen = true,
+  listening = false,
+  disabled = false,
+  onVoiceClick,
+  onUploadClick,
+  onOpenChatClick,
+}) {
+  const containerRef = useRef(null);
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(
+    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true
+  );
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || !containerRef.current) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]) setInView(entries[0].isIntersecting);
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const handleVisibility = () => setTabVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  const isPaused = !inView || !tabVisible || state === 'disabled';
+  const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`ai-orb-card ai-orb-${size} orb-state-${state} ${isPaused ? 'orb-paused' : ''}`}
+    >
+      {modelLabel && (
+        <div className="ai-orb-top-meta">
+          <span className="orb-model-pill" title={`Configured Groq model: ${modelLabel}`}>
+            {modelLabel}
+          </span>
+        </div>
+      )}
+
+      <div className="ai-orb-stage" aria-hidden="true">
+        <div className="orb-ambient-dots">
+          <span className="orb-dot d1" />
+          <span className="orb-dot d2" />
+          <span className="orb-dot d3" />
+          <span className="orb-dot d4" />
+        </div>
+
+        <div className="orb-core-wrap">
+          <div className="orb-glow" />
+          <svg viewBox="0 0 180 180" className="orb-ribbons-svg" fill="none">
+            <defs>
+              <radialGradient id="orbInnerGrad" cx="42%" cy="38%" r="60%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+                <stop offset="65%" stopColor="#EEF3FE" stopOpacity="0.72" />
+                <stop offset="100%" stopColor="#97B5FA" stopOpacity="0.24" />
+              </radialGradient>
+            </defs>
+            <circle cx="90" cy="90" r="46" fill="url(#orbInnerGrad)" />
+            <ellipse
+              cx="90"
+              cy="90"
+              rx="62"
+              ry="34"
+              transform="rotate(-24 90 90)"
+              stroke="#FFFFFF"
+              strokeOpacity="0.88"
+              strokeWidth="4.2"
+              className="orb-ring ring-a"
+            />
+            <ellipse
+              cx="90"
+              cy="90"
+              rx="58"
+              ry="36"
+              transform="rotate(34 90 90)"
+              stroke="#FFFFFF"
+              strokeOpacity="0.76"
+              strokeWidth="3.6"
+              className="orb-ring ring-b"
+            />
+            <ellipse
+              cx="90"
+              cy="90"
+              rx="50"
+              ry="42"
+              transform="rotate(82 90 90)"
+              stroke="#E8DDFB"
+              strokeOpacity="0.82"
+              strokeWidth="2.6"
+              className="orb-ring ring-c"
+            />
+          </svg>
+        </div>
+      </div>
+
+      {caption && (
+        <div className="ai-orb-caption" role="status" aria-live="polite">
+          <span>{caption}</span>
+        </div>
+      )}
+
+      {showControls && (
+        <div className="ai-orb-controls">
+          {onUploadClick && (
+            <button
+              type="button"
+              className="orb-circle-btn orb-circle-light"
+              onClick={onUploadClick}
+              disabled={disabled}
+              aria-label="Upload workshop notes"
+              title="Upload PDF or TXT notes"
+            >
+              <FileUp size={18} />
+            </button>
+          )}
+
+          {onVoiceClick && (
+            <button
+              type="button"
+              className={`orb-circle-btn ${listening ? 'orb-circle-active' : 'orb-circle-dark'}`}
+              onClick={onVoiceClick}
+              disabled={disabled || !canListen}
+              aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+              title={canListen ? 'Speak a question' : 'Upload notes first to ask by voice'}
+            >
+              {listening ? <MicOff size={19} /> : <Mic size={19} />}
+            </button>
+          )}
+
+          {onOpenChatClick && (
+            <button
+              type="button"
+              className="orb-circle-btn orb-circle-light"
+              onClick={onOpenChatClick}
+              aria-label="Open full AI Chat studio"
+              title="Open AI Chat"
+            >
+              <MessageSquareText size={18} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

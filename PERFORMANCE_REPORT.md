@@ -84,3 +84,37 @@ Because PyTorch + `sentence-transformers` uses **`611.8 MB` RSS**, local CPU ret
 - **Cumulative Layout Shift (CLS):** `0.003`
 - **Paste Notes Modal Interaction Latency (`modalInteractionMs`):** `55 ms`
 - **Console / Page Errors:** `0` console errors, `0` uncaught page errors
+
+
+---
+
+## Workshop AI 5.0 — Creative Bento Production Bundle & Chrome Laboratory Telemetry
+
+> **Measurement Distinction:** All runtime timings below are **local laboratory measurements** collected in headless Google Chrome against a production `vite preview` server (`127.0.0.1:4174`). Real-user field CrUX / RUM telemetry has not been collected.
+
+### 1. Vite Production Build (`cd frontend; npm run build`)
+- **Build Duration:** `12.06s`
+- **Entry Bundles vs Target Budgets:**
+  - `index.html`: `0.96 kB` (`0.56 kB` gzip)
+  - Main JavaScript (`index-Z4QjnaWW.js`): `460.18 kB` raw / **`145.11 kB` gzip** (`<= 150–160 kB` target met)
+  - Main CSS (`index-26bl7bY2.css`): `62.77 kB` raw / **`11.67 kB` gzip** (`<= 15 kB` target met)
+- **Code-Split Lazy Chunks (loaded only when visited):**
+  - `OverviewDashboard` chunk: `16.88 kB` (`5.01 kB` gzip; lightweight SVG donut avoids loading Recharts on Dashboard)
+  - `MindMapView` chunk (`@xyflow/react`): `242.65 kB` (`82.98 kB` gzip)
+  - `BarChart` chunk (`recharts`): `423.93 kB` (`121.21 kB` gzip)
+
+### 2. Self-Hosted WOFF2 Font Transfer (`vite preview`)
+- **BEFORE (v3.2 initial load):** `5` Latin `.woff2` files totaling `110,488 B`
+- **AFTER (v5.0 initial load):** **`4` Latin `.woff2` files totaling `50,308 B`** (~`49.1 KiB`, **-54.5% transfer reduction**):
+  - `plus-jakarta-sans-latin-400-normal-Dhut76fR.woff2`: `11,816 B`
+  - `outfit-latin-700-normal-Cu9v6i1X.woff2`: `14,060 B`
+  - `plus-jakarta-sans-latin-600-normal-DLTa1BUW.woff2`: `12,188 B`
+  - `plus-jakarta-sans-latin-700-normal-CfpNZvy6.woff2`: `12,244 B`
+
+### 3. Headless Chrome Production Lab Web Vitals (`vite preview` @ `127.0.0.1:4174`)
+- **DOMContentLoaded:** `65.1 ms`
+- **First Contentful Paint (FCP):** `956 ms` (budget `<= 2500 ms`)
+- **Largest Contentful Paint (LCP):** `956 ms` (budget `<= 2500 ms`)
+- **Cumulative Layout Shift (CLS):** `0.0062` (budget `<= 0.1`)
+- **Paste Notes Modal Interaction (`modalInteractionMs`):** `67 ms` (budget `<= 200 ms`)
+- **Console / Page Errors:** `0` console errors, `0` uncaught page errors

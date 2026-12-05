@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  CheckCircle2,
   CheckSquare,
   Clock,
   GraduationCap,
   Loader2,
+  Sparkles,
   Square,
 } from 'lucide-react';
 import {
@@ -11,7 +13,16 @@ import {
   fetchRecoverySessions,
   updateRecoveryProgress,
 } from '../api';
+import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
+import { MilestoneStarIllustration, RecoveryJourneyIllustration } from './bento/Illustrations';
+
+const DURATION_OPTIONS = [
+  { minutes: 5, label: '5 min', sub: 'Quick recap' },
+  { minutes: 15, label: '15 min', sub: 'Crash course' },
+  { minutes: 30, label: '30 min', sub: 'Guided recovery' },
+  { minutes: 60, label: '60 min', sub: 'Deep session' },
+];
 
 export default function RecoveryView({ activeDoc, documents }) {
   const [topic, setTopic] = useState('Lab 2 Data Cleaning & Submission');
@@ -103,21 +114,26 @@ export default function RecoveryView({ activeDoc, documents }) {
   const doneCount = activeSession?.completed_steps?.length || 0;
   const totalCount = activeSession?.steps?.length || 0;
   const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+  const completedIds = activeSession?.completed_steps || [];
+  const nextPendingStepId =
+    (activeSession?.steps || []).find((s) => !completedIds.includes(s.step_id))?.step_id || null;
 
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-head">
+        <div className="page-bento-header accent-banner-yellow">
           <div>
+            <span className="page-kicker">Interactive Catch-Up Roadmap</span>
             <h2>Missed Workshop Recovery</h2>
             <p className="muted-sm">
-              Generate a structured, document-grounded catch-up plan tailored to your missed topic and schedule.
+              Turn missed session notes into a milestone roadmap scaled cleanly to your time budget.
             </p>
           </div>
+          <RecoveryJourneyIllustration className="page-banner-art" />
         </div>
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
-          <div className="form-grid-3">
+          <div className="form-grid-2">
             <div>
               <label className="field-label" htmlFor="rec-topic">Missed Workshop Topic</label>
               <input
@@ -131,37 +147,6 @@ export default function RecoveryView({ activeDoc, documents }) {
             </div>
 
             <div>
-              <label className="field-label" htmlFor="rec-level">Prior Knowledge Level</label>
-              <select
-                id="rec-level"
-                className="text-input"
-                value={knowledgeLevel}
-                onChange={(e) => setKnowledgeLevel(e.target.value)}
-              >
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="field-label" htmlFor="rec-duration">Available Time</label>
-              <select
-                id="rec-duration"
-                className="text-input"
-                value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
-              >
-                <option value={5}>5-minute quick recap</option>
-                <option value={15}>15-minute crash course</option>
-                <option value={30}>30-minute guided recovery</option>
-                <option value={60}>60-minute detailed session</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="form-grid-2">
-            <div>
               <label className="field-label" htmlFor="rec-objective">Learning Objective</label>
               <input
                 id="rec-objective"
@@ -171,18 +156,54 @@ export default function RecoveryView({ activeDoc, documents }) {
                 onChange={(e) => setObjective(e.target.value)}
               />
             </div>
-            <div>
-              <label className="field-label" htmlFor="rec-lang">Language</label>
-              <select
-                id="rec-lang"
-                className="text-input"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-              >
-                <option value="en">English</option>
-                <option value="te">Telugu</option>
-                <option value="hi">Hindi</option>
-              </select>
+          </div>
+
+          <div className="bento-config-row">
+            <div className="config-group">
+              <span className="field-label">Available Time</span>
+              <div className="duration-cards-grid">
+                {DURATION_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.minutes}
+                    type="button"
+                    className={`choice-tile-btn ${durationMinutes === opt.minutes ? 'selected' : ''}`}
+                    aria-pressed={durationMinutes === opt.minutes}
+                    onClick={() => setDurationMinutes(opt.minutes)}
+                  >
+                    <strong>{opt.label}</strong>
+                    <small>{opt.sub}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="config-group-narrow">
+              <div>
+                <label className="field-label" htmlFor="rec-level">Prior Knowledge Level</label>
+                <select
+                  id="rec-level"
+                  className="text-input"
+                  value={knowledgeLevel}
+                  onChange={(e) => setKnowledgeLevel(e.target.value)}
+                >
+                  <option value="beginner">Beginner</option>
+                  <option value="intermediate">Intermediate</option>
+                  <option value="advanced">Advanced</option>
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="rec-lang">Language</label>
+                <select
+                  id="rec-lang"
+                  className="text-input"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                >
+                  <option value="en">English</option>
+                  <option value="te">Telugu</option>
+                  <option value="hi">Hindi</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -226,7 +247,7 @@ export default function RecoveryView({ activeDoc, documents }) {
         <div className="recovery-layout">
           {sessions.length > 0 && (
             <aside className="sessions-rail">
-              <h4>Saved Recovery Sessions</h4>
+              <h4>Saved Roadmaps</h4>
               {sessions.map((s) => {
                 const sDone = s.completed_steps?.length || 0;
                 const sTotal = s.steps?.length || 0;
@@ -272,6 +293,18 @@ export default function RecoveryView({ activeDoc, documents }) {
                   <div className="continue-bar-fill" style={{ width: `${pct}%` }} />
                 </div>
 
+                {totalCount > 0 && pct === 100 && (
+                  <div className="recovery-complete-banner" role="status">
+                    <MilestoneStarIllustration className="complete-star-svg" />
+                    <div>
+                      <strong>
+                        <Sparkles size={15} /> All {totalCount} milestones completed
+                      </strong>
+                      <p>You finished every step in your {activeSession.topic} recovery plan. Test recall next in Quiz Lab or Flashcards.</p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="rec-summary-grid">
                   {activeSession.prerequisites?.length > 0 && (
                     <div className="rec-info-box">
@@ -291,12 +324,17 @@ export default function RecoveryView({ activeDoc, documents }) {
                   )}
                 </div>
 
-                <div className="rec-steps-list">
-                  {activeSession.steps.map((step) => {
-                    const isDone = (activeSession.completed_steps || []).includes(step.step_id);
+                <div className="roadmap-timeline">
+                  {activeSession.steps.map((step, idx) => {
+                    const isDone = completedIds.includes(step.step_id);
+                    const isCurrent = !isDone && step.step_id === nextPendingStepId;
+                    const stepStatus = isDone ? 'completed' : isCurrent ? 'current' : 'upcoming';
                     return (
-                      <div key={step.step_id} className={`rec-step-card ${isDone ? 'done' : ''}`}>
+                      <div key={step.step_id} className={`rec-step-card step-${stepStatus} ${isDone ? 'done' : ''}`}>
                         <div className="rec-step-head">
+                          <span className={`roadmap-node-num state-${stepStatus}`}>
+                            {isDone ? <CheckCircle2 size={15} /> : idx + 1}
+                          </span>
                           <button
                             type="button"
                             className="step-check-btn"
@@ -306,26 +344,40 @@ export default function RecoveryView({ activeDoc, documents }) {
                           >
                             {isDone ? <CheckSquare size={18} /> : <Square size={18} />}
                           </button>
-                          <div>
-                            <span className="pill-subtle">{step.category}</span>
+                          <div className="rec-step-title-col">
+                            <div className="rec-step-badges">
+                              <span className="pill-subtle">{step.category}</span>
+                              {step.estimated_minutes && (
+                                <span className="pill-subtle">{step.estimated_minutes} min</span>
+                              )}
+                              <span className="step-state-label">
+                                {isDone ? 'Completed' : isCurrent ? 'Current step' : 'Upcoming'}
+                              </span>
+                            </div>
                             <h4>{step.title}</h4>
                           </div>
                         </div>
 
-                        <p>{step.explanation}</p>
+                        <div className="rec-step-prose" lang={language}>
+                          <MarkdownRenderer text={step.explanation} />
+                        </div>
+
                         {step.practical_example && (
                           <div className="rec-subblock">
-                            <strong>Practical Example:</strong> {step.practical_example}
+                            <strong>Practical Example:</strong>
+                            <MarkdownRenderer text={step.practical_example} />
                           </div>
                         )}
                         {step.exercise && (
                           <div className="rec-subblock">
-                            <strong>Guided Exercise:</strong> {step.exercise}
+                            <strong>Guided Exercise:</strong>
+                            <MarkdownRenderer text={step.exercise} />
                           </div>
                         )}
                         {step.checkpoint_question && (
                           <div className="rec-subblock">
-                            <strong>Checkpoint:</strong> {step.checkpoint_question}
+                            <strong>Checkpoint:</strong>
+                            <MarkdownRenderer text={step.checkpoint_question} />
                           </div>
                         )}
 
@@ -378,8 +430,10 @@ export default function RecoveryView({ activeDoc, documents }) {
                 </div>
               </div>
             ) : (
-              <div className="empty-card">
-                <p>Configure a missed topic above to build your verified workshop recovery plan.</p>
+              <div className="empty-bento-card">
+                <RecoveryJourneyIllustration className="empty-art-lg" />
+                <h3>No recovery roadmap active</h3>
+                <p>Configure your missed topic above to build a structured catch-up plan verified against your notes.</p>
               </div>
             )}
           </div>

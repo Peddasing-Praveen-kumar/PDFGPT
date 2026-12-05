@@ -31,11 +31,11 @@ export default function SourceCard({ citation, onClose, compact = false }) {
         {onClose && (
           <button
             type="button"
-            className="icon-btn"
+            className="icon-pill-btn"
             onClick={onClose}
             aria-label="Close source passage"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         )}
       </div>
@@ -52,7 +52,7 @@ export default function SourceCard({ citation, onClose, compact = false }) {
       </blockquote>
 
       <div className="source-footer">
-        <span>Exact passage {citation.passage_id} read directly from uploaded notes</span>
+        <span>Exact passage {citation.passage_id} read straight from uploaded notes</span>
       </div>
     </div>
   );

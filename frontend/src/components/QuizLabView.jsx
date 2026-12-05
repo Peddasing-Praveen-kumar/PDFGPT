@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BrainCircuit, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { fetchQuizAttempts, generateQuiz, submitQuiz } from '../api';
 import SourceCard from './SourceCard';
+import { QuizTrophyIllustration } from './bento/Illustrations';
 
 export default function QuizLabView({ activeDoc, documents }) {
   const [topic, setTopic] = useState('Workshop Lab Exercises & Rules');
@@ -82,16 +83,25 @@ export default function QuizLabView({ activeDoc, documents }) {
     }
   };
 
+  const answeredCount = quiz
+    ? quiz.questions.filter((q) => String(answers[q.question_id] || '').trim().length > 0).length
+    : 0;
+  const ringRadius = 34;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const scoreStroke = result ? (result.score_pct / 100) * ringCirc : 0;
+
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-head">
+        <div className="page-bento-header accent-banner-orange">
           <div>
+            <span className="page-kicker">Interactive Assessment Studio</span>
             <h2>Smart Quiz Lab</h2>
             <p className="muted-sm">
-              Generate grounded quizzes where answers remain hidden until submission, with deterministic objective grading and verified citations.
+              Practice with note-grounded questions. Reference answers stay locked until submission, with deterministic MCQ grading and verified citations.
             </p>
           </div>
+          <QuizTrophyIllustration className="page-banner-art" />
         </div>
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
@@ -106,6 +116,7 @@ export default function QuizLabView({ activeDoc, documents }) {
                 onChange={(e) => setTopic(e.target.value)}
               />
             </div>
+
             <div>
               <label className="field-label" htmlFor="quiz-diff">Difficulty</label>
               <select
@@ -119,6 +130,7 @@ export default function QuizLabView({ activeDoc, documents }) {
                 <option value="advanced">Advanced</option>
               </select>
             </div>
+
             <div>
               <label className="field-label" htmlFor="quiz-count">Questions</label>
               <select
@@ -148,6 +160,7 @@ export default function QuizLabView({ activeDoc, documents }) {
                   key={id}
                   type="button"
                   className={`doc-scope-pill ${questionTypes.includes(id) ? 'selected' : ''}`}
+                  aria-pressed={questionTypes.includes(id)}
                   onClick={() => toggleType(id)}
                 >
                   {label}
@@ -184,13 +197,29 @@ export default function QuizLabView({ activeDoc, documents }) {
 
         {quiz && !result && (
           <form className="quiz-runner-card" onSubmit={handleSubmit}>
-            <h3>
-              {quiz.topic} ({quiz.questions.length} questions)
-            </h3>
+            <div className="quiz-runner-head">
+              <div>
+                <h3>
+                  {quiz.topic} ({quiz.questions.length} questions)
+                </h3>
+                <span className="muted-sm">
+                  Answered {answeredCount} of {quiz.questions.length}
+                </span>
+              </div>
+              <div className="quiz-progress-track" aria-hidden="true">
+                <div
+                  className="quiz-progress-fill"
+                  style={{
+                    width: `${quiz.questions.length ? Math.round((answeredCount / quiz.questions.length) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+
             {quiz.questions.map((q, idx) => (
               <div key={q.question_id} className="quiz-q-card">
                 <div className="quiz-q-meta">
-                  <span className="pill-subtle">Q{idx + 1}</span>
+                  <span className="pill-subtle">Question {idx + 1}/{quiz.questions.length}</span>
                   <span className="pill-subtle">{q.question_type.replace('_', ' ')}</span>
                   <span className="pill-subtle">{q.difficulty}</span>
                 </div>
@@ -220,7 +249,7 @@ export default function QuizLabView({ activeDoc, documents }) {
                   <textarea
                     rows={2}
                     className="textarea-input"
-                    placeholder="Write your answer..."
+                    placeholder="Write your concise answer..."
                     value={answers[q.question_id] || ''}
                     onChange={(e) =>
                       setAnswers((prev) => ({ ...prev, [q.question_id]: e.target.value }))
@@ -239,15 +268,31 @@ export default function QuizLabView({ activeDoc, documents }) {
         {result && (
           <div className="quiz-results-card">
             <div className="quiz-score-banner">
-              <div>
-                <h3>Quiz Result: {result.score_pct}%</h3>
-                <p>
-                  {result.correct_count} of {result.total_count} questions met the passing threshold.
-                </p>
+              <div className="quiz-score-ring-wrap">
+                <svg viewBox="0 0 88 88" className="quiz-score-svg" aria-hidden="true">
+                  <circle cx="44" cy="44" r={ringRadius} fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="8" />
+                  <circle
+                    cx="44"
+                    cy="44"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#F78D2D"
+                    strokeWidth="8"
+                    strokeDasharray={`${scoreStroke} ${ringCirc}`}
+                    strokeLinecap="round"
+                    transform="rotate(-90 44 44)"
+                  />
+                </svg>
+                <div className="quiz-score-copy">
+                  <h3>Quiz Result: {result.score_pct}%</h3>
+                  <p>
+                    {result.correct_count} of {result.total_count} questions answered correctly.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn hero-btn-light btn-sm"
                 onClick={() => {
                   setResult(null);
                   setQuiz(null);
@@ -265,6 +310,7 @@ export default function QuizLabView({ activeDoc, documents }) {
                   {r.is_correct ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
                   <strong>Q{idx + 1}: {r.prompt}</strong>
                   <span className="pill-subtle">
+                    {r.is_correct ? 'Correct' : 'Incorrect'} ·{' '}
                     {r.scoring_method === 'deterministic' ? 'Deterministic' : 'AI-Assisted Scoring'}
                   </span>
                 </div>
@@ -304,7 +350,10 @@ export default function QuizLabView({ activeDoc, documents }) {
             <div className="attempts-list">
               {attempts.slice(0, 6).map((a) => (
                 <div key={a.attempt_id} className="attempt-row">
-                  <span>{a.topic} ({a.difficulty})</span>
+                  <span>
+                    {a.topic}
+                    {a.difficulty ? ` (${a.difficulty})` : ''}
+                  </span>
                   <strong>{a.score_pct}% ({a.correct_count}/{a.total_count})</strong>
                 </div>
               ))}

@@ -414,4 +414,103 @@ describe('Workshop AI 3.0 Platform Features', () => {
     });
     expect(chatCalls).toBe(1);
   });
+
+  it('supports v5.0 FloatingNav dropdown menus, Landing Bento preview, Overview 2x2 stats, and StudioSubNav switching', async () => {
+    const docMeta = {
+      doc_id: 'd_v5',
+      filename: 'ml_workshop.pdf',
+      source_type: 'pdf',
+      status: 'ready',
+      passage_count: 8,
+      page_count: 3,
+      size_bytes: 2048,
+      version: 1,
+      is_active: true,
+      uploaded_at: '2026-12-05T09:00:00Z',
+      passages: [],
+    };
+    const fetchMock = vi.fn((url) => {
+      if (url.endsWith('/api/health')) {
+        return jsonResponse({
+          status: 'ok',
+          embedding_model: 'sentence-transformers/all-MiniLM-L6-v2',
+          default_groq_model: 'openai/gpt-oss-20b',
+          groq_key_configured: true,
+          active_document: docMeta,
+        });
+      }
+      if (url.includes('/api/documents?')) return jsonResponse([docMeta]);
+      if (url.endsWith('/api/conversations')) return jsonResponse([]);
+      if (url.endsWith('/api/analytics')) {
+        return jsonResponse({
+          documents_count: 1,
+          passages_count: 8,
+          conversations_count: 0,
+          recovery_sessions_count: 0,
+          recovery_completion_pct: 0,
+          quiz_attempts_count: 0,
+          average_quiz_score_pct: null,
+          flashcards_total: 4,
+          flashcards_reviewed: 2,
+          topic_performance: [],
+          recent_topics: [],
+          weak_topics: [],
+          recommendations: [],
+          recent_recovery: [],
+        });
+      }
+      if (url.endsWith('/api/flashcards')) return jsonResponse([]);
+      if (url.endsWith('/api/eval/dataset')) return jsonResponse({ cases: [{ id: 'c1', category: 'factual', question: 'Q1?', expect_answerable: true }] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+
+    // Open Learning Studio menu from FloatingNav -> Escape closes -> reopen and navigate Flashcards
+    const studioTrigger = screen.getByRole('button', { name: /Learning Studio/i });
+    fireEvent.click(studioTrigger);
+    expect(screen.getByRole('menu', { name: /Learning Studio modules/i })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: /Learning Studio modules/i })).not.toBeInTheDocument();
+
+    fireEvent.click(studioTrigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Flashcards/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Flashcards & Spaced Repetition/i)).toBeInTheDocument();
+    });
+
+    // StudioSubNav switches to Study Notes directly
+    fireEvent.click(screen.getByRole('button', { name: /Study Notes/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/AI Tutor & Smart Study Notes/i)).toBeInTheDocument();
+    });
+
+    // Insights dropdown opens RAG Evaluation Lab
+    fireEvent.click(screen.getByRole('button', { name: /Insights/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /RAG Evaluation Lab/i }));
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: /RAG Evaluation Lab/i })).toBeInTheDocument();
+        expect(screen.getByText(/Benchmark Dataset/i)).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
+
+    // Overview dashboard shows real metrics ('—' when no quiz attempts, 2/4 flashcards)
+    fireEvent.click(screen.getByRole('button', { name: /^Overview$/i }));
+    await waitFor(() => {
+      expect(screen.getByText('2/4')).toBeInTheDocument();
+      expect(screen.getByText('—')).toBeInTheDocument();
+      expect(screen.getByText('Flashcard Deck Progress')).toBeInTheDocument();
+    });
+
+    // Clicking brand opens Landing page with interactive v1/v2 preview
+    fireEvent.click(screen.getByTitle('View Workshop AI landing tour'));
+    await waitFor(() => {
+      expect(screen.getByText('Make knowledge your superpower.')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^v2$/i }));
+    expect(screen.getByText(/summary\.pdf after the second exercise/i)).toBeInTheDocument();
+  });
 });

@@ -89,3 +89,29 @@ Executed against running servers (`http://127.0.0.1:5173` -> `http://127.0.0.1:8
 - **`axe-core` WCAG 2.2 AA (`@axe-core/playwright`):** `0` violations across all `14` light & dark scans (`chat_light`, `modal_paste_light`, `landing_light`, `overview_light`, `documents_light`, `recovery_light`, `quiz_light`, `flashcards_light`, `mindmap_light`, `tutor_notes_light`, `analytics_light`, `eval_lab_light`, `overview_dark`, `chat_dark`).
 - **Responsive Viewport Reflow (`10` viewports):** `0px` horizontal overflow and `0` visible clipped elements across `1920`, `1440`, `1280`, `1024`, `768`, `430`, `390`, `360`, `320`, and `640x360` landscape.
 - **Offline WebFont Resilience:** Blocking all `.woff2` font requests preserved `horizontalOverflowPx: 0` and clean system fallback typography.
+
+
+---
+
+## Workshop AI 5.0 — Creative Bento Verification (`design/workshop-ai-v5-creative-bento`)
+
+### 1. Backend Regression & Protection Suite (`.\.venv\Scripts\python.exe run_tests.py -v`)
+- **Status:** `19 passed, 1 warning in 20.22s` (`0` failed, `0` skipped; FastAPI `opentelemetry._logs` deprecation warning).
+- **Protected Integrity Verification:**
+  - `17 / 17` protected backend & deployment files (`backend/app/*.py`, `pyproject.toml`, `requirements.txt`, `render.yaml`, `vercel.json`, `frontend/vercel.json`, `.env.example`, `backend/.env.example`) match baseline SHA-256 checksums (`diffs: []`).
+  - OpenAPI spec (`app.openapi()`) matches 100% (`openApiExactMatch: true`).
+  - SQLite schema (`sqlite_master` `24` objects) matches 100% (`sqliteSchemaExactMatch: true`).
+
+### 2. Frontend Unit & Integration Suite (`cd frontend; npm test`)
+- **Status:** `7 passed (7)` across `2` test files in `12.48s` (`BypassSandbox: true`; `App.test.jsx`: `2`, `WorkshopAI.test.jsx`: `5`). *(Inside standard Windows sandbox, Vitest's dependency check reports `EPERM` reading parent `C:\Users\pedda\package.json`; outside sandbox it completes cleanly with exit code `0`.)*
+- Covers all v1/v2 handover flows, paste notes, model selector, Retry logic, Escape modal dismissal, overlapping submission guard, plus v5.0 `FloatingNav` dropdowns, `StudioSubNav`, `OverviewDashboard` 2×2 real metrics & empty quiz `'—'`, `EvalLabView`, and `LandingView` preview switching.
+
+### 3. Real Chrome End-to-End Core RAG Safety Gate (`cd frontend; npm run test:browser`)
+- **Script:** `frontend/e2e/browser_workflow.mjs` running against live FastAPI (`127.0.0.1:8000`) + Vite (`127.0.0.1:5173`).
+- **Status:** `PASSED` (`consoleErrors: 0`, `pageErrors: 0`, `overflow: 0` at `1366×768`, `mobileOverflowPx: 0` at `320px`).
+- **Verified Flows:** `v1` (`results.csv`) + clickable citation verbatim proof -> corrupted PDF rollback keeping `v1` active -> `v2` (`summary.pdf`) replacement -> `"When is it due?"` explicit abstention -> SSE streaming (`Room 312`) -> multi-document comparison (`results.csv` vs `summary.pdf`) -> `Outfit` wordmark & `Plus Jakarta Sans` body verification -> `200%` text zoom + `320px` mobile reflow + `mobile-source-card`.
+
+### 4. Chrome Visual, Accessibility & Multi-Viewport Sweep (`screenshots/after_v5/audit_metrics_v5.json`)
+- **`axe-core` WCAG 2.2 AA (`15 / 15` light & dark scans):** **`0` violations** across all views (`chat_light`, `modal_paste_light`, `landing_light`, `recovery_light`, `quiz_light`, `flashcards_light`, `mindmap_light`, `tutor_light`, `study_notes_light`, `documents_light`, `analytics_light`, `eval_lab_light`, `overview_light`, `overview_dark`, `chat_dark`).
+- **Responsive Viewport Matrix (`30 / 30` checks):** `0px` horizontal overflow and `0` visible clipped nodes across `1920`, `1440`, `1366`, `1280`, `1024`, `768`, `430`, `390`, `360`, and `320` on AI Chat, Overview Bento Dashboard, and Landing pages.
+- **Offline `.woff2` Resilience:** Blocking all `*.woff2` requests yielded `horizontalOverflowPx: 0` and legible system sans fallback.

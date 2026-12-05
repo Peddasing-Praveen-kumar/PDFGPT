@@ -1,54 +1,41 @@
-# Workshop AI 3.2 — Typography & Design Token Guide
+# Workshop AI 5.0 — Typography & Design Token Guide
 
-Workshop AI 3.2 bundles self-hosted Latin WOFF2 web fonts via `@fontsource` alongside centralized CSS custom properties in `frontend/src/styles/tokens.css`, guaranteeing consistent cross-platform rendering with zero third-party network dependencies.
+Workshop AI 5.0 bundles self-hosted Latin WOFF2 packages (`@fontsource`) paired with centralized semantic design tokens in `frontend/src/styles/tokens.css`, guaranteeing deterministic cross-device rendering with zero third-party CDN calls.
 
 ---
 
-## 1. Font Stack Architecture
+## 1. Typography Architecture
 
-| Role | Primary Family | Bundled Weights | CSS Token / Usage | Fallback Stack |
+| Role | Font Family | Bundled Latin Weights | CSS Variable | Multilingual & System Fallbacks |
 | --- | --- | --- | --- | --- |
-| Display / Headings / KPIs | `Plus Jakarta Sans` | `600`, `700` (Latin) | `--font-display` on `h1`–`h3`, `.kpi-value` | `'Noto Sans Telugu'`, `'Noto Sans Devanagari'`, `'Nirmala UI'`, system sans-serif |
-| Body / Controls / Citations | `Inter` | `400`, `500`, `600`, `700` (Latin) | `--font-sans` on `body` + `button, input, select, textarea { font-family: inherit }` | `'Noto Sans Telugu'`, `'Noto Sans Devanagari'`, `'Nirmala UI'`, system sans-serif |
-| Code / IDs / Telemetry | `JetBrains Mono` | `400` (Latin) | `--font-mono` on `<code>`, `<pre>`, passage IDs | `ui-monospace`, `SFMono-Regular`, `Consolas`, monospace |
-
-### Key Regressions Resolved in v3.2
-- **BEFORE:** `loadedFontsCount: 0` in Chrome audit; native `<button>` controls (`.brand-button h1`, `.citation-chip`) bypassed body CSS rules and defaulted to `Arial`.
-- **AFTER:** Explicit `font-family: inherit` applied across form/button primitives and local `@fontsource` CSS imports placed ahead of `styles.css` in `frontend/src/main.jsx`.
+| Display / Wordmark / Headings / KPIs | `Outfit` | `600`, `700` | `--font-display`, `--font-heading` | `'Plus Jakarta Sans'`, `'Noto Sans Telugu'`, `'Noto Sans Devanagari'`, `'Nirmala UI'`, system-ui |
+| Body / UI / Nav / Buttons / AI Answers / Citations | `Plus Jakarta Sans` | `400`, `500`, `600`, `700` | `--font-sans` (+ `font-family: inherit` on form controls) | `'Noto Sans Telugu'`, `'Noto Sans Devanagari'`, `'Nirmala UI'`, system-ui |
+| Monospace Code / Metrics / IDs | `JetBrains Mono` | `400` | `--font-mono` | `ui-monospace`, `SFMono-Regular`, `Menlo`, `Consolas`, monospace |
 
 ---
 
-## 2. Measured Type Scale & Reading Comfort (Real Chrome Computed Values)
+## 2. Measured Chrome Computed Type Scale (`audit_metrics_v5.json`)
 
-Computed values observed in real headless Chrome against the built styles (`screenshots/after/audit_metrics.json`):
-
-| Element / Selector | Font Family | Computed Size | Weight | Line Height | Ratio | Additional Layout Rules |
-| --- | --- | --- | :---: | --- | :---: | --- |
-| Landing Hero `h1` | `Plus Jakarta Sans` | `51.84px` (`--text-hero`) | `700` | `59.616px` | `1.15` | Tight display tracking for hero prominence |
-| Overview `h2` (`Ready to learn?`) & Hero `h3` | `Plus Jakarta Sans` | `31.68px` | `700` | `38.016px` | `1.20` | Section anchor heading |
-| KPI Numbers | `Plus Jakarta Sans` | `34.56px` | `700` | `39.744px` | `1.15` | `font-variant-numeric: tabular-nums` |
-| Body Default | `Inter` | `16px` | `400` | `25.6px` | `1.60` | `#0F172A` on `#F8FAFC` (light theme) |
-| AI Answer Prose (`.assistant-text`) | `Inter` | `16px` | `400` | `27.2px` | `1.70` | `max-width: 72ch`, explicit `lang={language}` |
-| Citation Chips (`.citation-chip`) | `Inter` | `13px` | `500` / `600` | `17.55px` | `1.35` | Composite identity prevents multi-doc key collisions |
-
----
-
-## 3. WOFF2 Payload Budget & Offline Fallback Behavior
-
-- **Configured Imports (`frontend/src/main.jsx`):** `7` Latin subset CSS files (`inter` 400/500/600/700, `plus-jakarta-sans` 600/700, `jetbrains-mono` 400).
-- **Initial Route Measured Network Payload (`vite preview` Chrome run):** `5` Latin `.woff2` files downloaded on initial paint totaling **`110,488 B`** (~`107.9 KiB`), zero unnecessary non-Latin subset downloads, zero preload bloat, and `@fontsource` default `font-display: swap`:
-  - `plus-jakarta-sans-latin-700-normal.woff2`: `12,544 B`
-  - `inter-latin-400-normal.woff2`: `23,964 B`
-  - `inter-latin-500-normal.woff2`: `24,572 B`
-  - `inter-latin-600-normal.woff2`: `24,752 B`
-  - `inter-latin-700-normal.woff2`: `24,656 B`
-- **Remaining Bundled Weights (`Plus Jakarta Sans 600`, `JetBrains Mono 400`):** Loaded cleanly on demand when subheadings or monospace blocks render.
-- **Offline / Blocked `.woff2` Verification:** Tested in Chrome with all `*.woff2` requests blocked at the network layer; layout maintained **`0px` horizontal overflow** with clean readable system sans-serif fallback (`Noto Sans Telugu` / `Noto Sans Devanagari` / `Nirmala UI`).
+| Element / Selector | Font Family Applied | Computed Size | Weight | Line Height | Additional Properties |
+| --- | --- | --- | :---: | --- | --- |
+| Brand Wordmark (`.workshop-wordmark`) | `Outfit` | `21.6px` | `700` | `1.0` | Geometric lowercase `workshop.` mark |
+| Landing Hero H1 (`.landing-hero-title`) | `Outfit` | `61.92px` (`clamp(2.125rem, 4.3vw, 4.125rem)`) | `700` | `68.112px` (`1.10`) | Tight `-0.02em` tracking |
+| Dashboard Greeting (`.overview-greeting-title`) | `Outfit` | `33.12px` (`clamp(1.625rem, 2.3vw, 2.25rem)`) | `600` | `1.15` | Adapts down cleanly to `26px` on phones |
+| Bento Stat Numerals (`.stat-tile-value`) | `Outfit` | `36px` (`clamp(2rem, 2.5vw, 2.625rem)`) | `700` | `1.05` | `font-variant-numeric: tabular-nums` |
+| Page Titles (`h2`) | `Outfit` | `28–34px` (`clamp(1.75rem, 2vw, 2.125rem)`) | `600` | `1.2` | Consistent across Documents/Studio/Insights |
+| Body Copy | `Plus Jakarta Sans` | `16px` | `400` | `25.6px` (`1.60`) | `#111111` light / `#F9FAFB` dark |
+| AI Answer Prose (`.assistant-text`) | `Plus Jakarta Sans` | `16px` | `400` | `28px` (`1.75`) | `max-width: 72ch`, dynamic `lang` attribute |
+| Citation Chips (`.citation-chip`) | `Plus Jakarta Sans` | `13px` | `600` | `17.55px` (`1.35`) | Wraps gracefully down to `320px` |
 
 ---
 
-## 4. Centralized Design Tokens (`frontend/src/styles/tokens.css`)
+## 3. Production `.woff2` Payload & Offline Fallback Resilience
 
-- **Light Palette:** `#F8FAFC` canvas, `#FFFFFF` elevated cards, `#0F172A` primary ink, `#475569` secondary ink, `#64748B` subtle ink (restricted to large/accent contexts where AA contrast holds), `#4F46E5` indigo primary (`#4338CA` hover), `#7C3AED` violet accent, `#0D9488` teal highlight, `#047857` verified emerald, `#92400E` amber warning, `#B91C1C` danger.
-- **Dark Palette (`[data-theme='dark']`):** Tuned surface hierarchy paired with `--primary-ink: #a5b4fc` and accessible button foreground/background tokens verified at `0` `axe-core` contrast errors.
-- **Scale Tokens:** `--space-1` through `--space-16`, responsive `rem`/`clamp` type scale, z-index layering, focus ring, radii, and elevation shadows.
+- **Configured Imports (`frontend/src/main.jsx`):** `7` lean Latin subset files (`font-display: swap`).
+- **Initial Route Transferred `.woff2` Budget (`vite preview` @ `127.0.0.1:4174`):** Only **`4` Latin `.woff2` files totaling `50,308 B`** (~`49.1 KiB`):
+  - `plus-jakarta-sans-latin-400-normal.woff2`: `11,816 B`
+  - `outfit-latin-700-normal.woff2`: `14,060 B`
+  - `plus-jakarta-sans-latin-600-normal.woff2`: `12,188 B`
+  - `plus-jakarta-sans-latin-700-normal.woff2`: `12,244 B`
+- **On-Demand Weights:** `outfit-latin-600` (`14,140 B`), `plus-jakarta-sans-latin-500` (`12,310 B`), and `jetbrains-mono-latin-400` (`21,168 B`) load only on routes using weight 500/600 or monospace code spans (`6` total loaded across full audit tour).
+- **Offline / Blocked `.woff2` Verification:** Tested in Chrome with `**/*.woff2` aborted (`audit_metrics_v5.json` -> `fallbackAudit`): **`horizontalOverflowPx: 0`**, zero broken icons, readable system sans fallback.

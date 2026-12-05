@@ -3,13 +3,18 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
+  CheckCircle2,
   ClipboardPaste,
   Copy,
+  FileText,
   FileUp,
+  FolderOpen,
   History,
   Loader2,
   Mic,
   MicOff,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightOpen,
   RefreshCw,
   Search,
@@ -19,11 +24,13 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
+  Upload,
   Volume2,
   X,
 } from 'lucide-react';
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
+import AIOrb from './bento/AIOrb';
 
 const EVIDENCE_BADGES = {
   supported: { label: 'Verified from Notes', cls: 'ev-supported' },
@@ -68,12 +75,14 @@ export default function ChatPanel({
   const [isDragging, setIsDragging] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sourcesRailOpen, setSourcesRailOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState(null);
 
   const dropFileInputRef = useRef(null);
+  const composerFileInputRef = useRef(null);
   const messagesScrollRef = useRef(null);
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -210,531 +219,705 @@ export default function ChatPanel({
       )
     : messages;
 
+  const starterQuestions = activeDoc
+    ? [
+        `Summarize key points in ${activeDoc.filename}`,
+        'What exercise deliverables are specified?',
+        'What tools or commands are required?',
+      ]
+    : [];
+
   return (
-    <section
-      className={`chat-panel ${isDragging ? 'dragging' : ''}`}
-      aria-label="Workshop notes chat"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={handleDrop}
-    >
-      {/* Compact Workspace Toolbar */}
-      <div className="chat-toolbar">
-        <div className="chat-toolbar-left">
-          <button
-            type="button"
-            className={`btn btn-ghost btn-sm ${historyOpen ? 'active-pill' : ''}`}
-            onClick={() => setHistoryOpen((o) => !o)}
-            aria-expanded={historyOpen}
-            title="Recent conversations"
-          >
-            <History size={14} />
-            <span>History ({conversations.length})</span>
-          </button>
-
-          <button
-            type="button"
-            className={`btn btn-ghost btn-sm ${searchOpen ? 'active-pill' : ''}`}
-            onClick={() => setSearchOpen((o) => !o)}
-            aria-expanded={searchOpen}
-            title="Search conversation"
-          >
-            <Search size={14} />
-            <span className="hide-xs">Search</span>
-          </button>
-
-          {onNewConversation && (
+    <div className={`chat-knowledge-layout ${sourcesRailOpen ? 'with-sources-rail' : 'rail-collapsed'}`}>
+      {/* Region 1 (Left Desktop Rail): Document Sources & Multi-Doc Selection */}
+      {sourcesRailOpen && (
+        <aside className="chat-sources-rail" aria-label="Handout sources and threads">
+          <div className="rail-head">
+            <div className="rail-title">
+              <FolderOpen size={16} />
+              <span>Notes &amp; Scope</span>
+            </div>
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={onNewConversation}
-              title="Start new conversation thread"
+              className="icon-pill-btn"
+              onClick={() => setSourcesRailOpen(false)}
+              aria-label="Hide sources sidebar"
+              title="Collapse sources list"
             >
-              <span>New Chat</span>
+              <PanelLeftClose size={15} />
             </button>
-          )}
-        </div>
+          </div>
 
-        <div className="chat-toolbar-right">
-          {onChangeRetrievalMode && (
-            <select
-              aria-label="Retrieval mode"
-              className="select-compact"
-              value={retrievalMode}
-              onChange={(e) => onChangeRetrievalMode(e.target.value)}
-            >
-              <option value="hybrid_rerank">Hybrid + Rerank</option>
-              <option value="hybrid">Hybrid (FAISS+BM25)</option>
-              <option value="faiss">FAISS Baseline</option>
-            </select>
-          )}
-
-          {onChangeLanguage && (
-            <select
-              aria-label="Answer language"
-              className="select-compact"
-              value={language}
-              onChange={(e) => onChangeLanguage(e.target.value)}
-            >
-              <option value="en">English</option>
-              <option value="te">Telugu</option>
-              <option value="hi">Hindi</option>
-            </select>
-          )}
-
-          {onToggleStreaming && (
+          <div className="rail-upload-actions">
             <button
               type="button"
-              className={`chip-toggle ${useStreaming ? 'active' : ''}`}
-              onClick={onToggleStreaming}
-              title="Toggle SSE response streaming"
+              className="btn btn-primary btn-sm"
+              onClick={() => dropFileInputRef.current?.click()}
+              disabled={isUploading}
             >
-              Stream
+              <Upload size={13} />
+              <span>{activeDoc ? 'Replace' : 'Add PDF/TXT'}</span>
             </button>
-          )}
-
-          {sourceCollapsed && onExpandSource && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={onExpandSource}
-              title="Show Source Panel"
+              className="btn btn-secondary btn-sm"
+              onClick={onOpenPasteModal}
+              disabled={isUploading}
             >
-              <PanelRightOpen size={14} />
+              <ClipboardPaste size={13} />
+              <span>Paste</span>
             </button>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Multi-doc comparison filter pills when > 1 document exists */}
-      {documents.length > 1 && onToggleSelectedDoc && (
-        <div className="multi-doc-bar">
-          <span className="multi-doc-label">Search scope:</span>
-          {documents.map((doc) => {
-            const checked =
-              selectedDocIds.length > 0
-                ? selectedDocIds.includes(doc.doc_id)
-                : activeDoc?.doc_id === doc.doc_id;
-            return (
+          <div className="rail-docs-list">
+            {documents.length === 0 ? (
+              <div className="rail-empty">
+                <p>No handouts indexed yet. Add notes to enable scoped search.</p>
+              </div>
+            ) : (
+              documents.map((doc) => {
+                const isActive = activeDoc?.doc_id === doc.doc_id;
+                const checked =
+                  selectedDocIds.length > 0 ? selectedDocIds.includes(doc.doc_id) : isActive;
+                return (
+                  <button
+                    key={doc.doc_id}
+                    type="button"
+                    className={`rail-doc-pill ${checked ? 'selected' : ''}`}
+                    aria-pressed={checked}
+                    onClick={() => onToggleSelectedDoc?.(doc.doc_id)}
+                    title="Include/exclude document in chat scope"
+                  >
+                    <span className="rail-doc-icon">
+                      {checked ? <CheckCircle2 size={14} /> : <FileText size={14} />}
+                    </span>
+                    <span className="rail-doc-meta">
+                      <strong>{doc.filename}</strong>
+                      <small>
+                        v{doc.version || 1} · {doc.passage_count} passages
+                      </small>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {conversations.length > 0 && (
+            <div className="rail-history-block">
+              <div className="rail-subhead">
+                <History size={13} />
+                <span>Saved Threads ({conversations.length})</span>
+              </div>
+              <div className="rail-threads-list">
+                {conversations.slice(0, 6).map((c) => (
+                  <button
+                    key={c.conv_id}
+                    type="button"
+                    className="rail-thread-btn"
+                    onClick={() => onLoadConversation?.(c.conv_id)}
+                  >
+                    <span className="thread-title">{c.title}</span>
+                    <small>{c.message_count}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      )}
+
+      {/* Region 2 (Center): AI Conversation */}
+      <section
+        className={`chat-panel ${isDragging ? 'dragging' : ''}`}
+        aria-label="Workshop notes chat"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+      >
+        <input
+          ref={dropFileInputRef}
+          type="file"
+          accept=".pdf,.txt,application/pdf,text/plain"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onUploadFile(file);
+            e.target.value = '';
+          }}
+          className="visually-hidden"
+          aria-label="Choose a text-based PDF or TXT workshop handout"
+          data-testid="dropzone-file-input"
+        />
+
+        {/* Compact Workspace Toolbar */}
+        <div className="chat-toolbar">
+          <div className="chat-toolbar-left">
+            {!sourcesRailOpen && (
               <button
-                key={doc.doc_id}
                 type="button"
-                className={`doc-scope-pill ${checked ? 'selected' : ''}`}
-                aria-pressed={checked}
-                onClick={() => onToggleSelectedDoc(doc.doc_id)}
-                title="Toggle document in search scope (select multiple to compare)"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setSourcesRailOpen(true)}
+                aria-label="Show sources sidebar"
+                title="Show Notes & Scope"
               >
-                {doc.filename} (v{doc.version || 1})
+                <PanelLeftOpen size={14} />
               </button>
-            );
-          })}
-        </div>
-      )}
-
-      {searchOpen && (
-        <div className="chat-search-bar">
-          <Search size={14} />
-          <input
-            type="search"
-            className="text-input input-compact"
-            placeholder="Filter messages in this conversation..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
-            <button type="button" className="icon-btn" onClick={() => setSearchQuery('')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {historyOpen && (
-        <div className="history-drawer">
-          <div className="history-drawer-head">
-            <strong>Recent Conversations</strong>
-            <button type="button" className="icon-btn" onClick={() => setHistoryOpen(false)}>
-              <X size={14} />
-            </button>
-          </div>
-          {conversations.length === 0 ? (
-            <p className="muted-sm">No saved conversations yet.</p>
-          ) : (
-            <div className="history-list">
-              {conversations.map((c) => (
-                <button
-                  key={c.conv_id}
-                  type="button"
-                  className="history-item"
-                  onClick={() => {
-                    onLoadConversation?.(c.conv_id);
-                    setHistoryOpen(false);
-                  }}
-                >
-                  <span className="history-title">{c.title}</span>
-                  <span className="history-meta">{c.message_count} msgs</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {uploadError && (
-        <div className="upload-error-banner" role="alert" data-testid="upload-error-banner">
-          <AlertTriangle size={18} className="banner-icon" />
-          <div className="banner-content">
-            <strong>Upload failed</strong>
-            <p>{uploadError}</p>
-            {activeDoc && (
-              <p className="banner-note">
-                Your previous handout (<strong>{activeDoc.filename}</strong>) is still active and ready for questions.
-              </p>
             )}
-            <div className="banner-actions">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenPasteModal}>
-                <ClipboardPaste size={14} />
-                <span>Paste Notes Instead</span>
+
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm ${historyOpen ? 'active-pill' : ''}`}
+              onClick={() => setHistoryOpen((o) => !o)}
+              aria-expanded={historyOpen}
+              title="Recent conversations"
+            >
+              <History size={14} />
+              <span>History ({conversations.length})</span>
+            </button>
+
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm ${searchOpen ? 'active-pill' : ''}`}
+              onClick={() => setSearchOpen((o) => !o)}
+              aria-expanded={searchOpen}
+              title="Filter conversation"
+            >
+              <Search size={14} />
+              <span className="hide-xs">Filter</span>
+            </button>
+
+            {onNewConversation && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={onNewConversation}
+                title="Start new conversation thread"
+              >
+                <span>New Chat</span>
               </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onDismissUploadError}
-            aria-label="Dismiss upload error"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      <div className="messages-scroll" ref={messagesScrollRef} onScroll={handleScroll}>
-        {!activeDoc && messages.length === 0 ? (
-          <div className="empty-upload-state">
-            <div className="empty-upload-card">
-              <div className="upload-icon-ring">
-                <FileUp size={26} />
-              </div>
-              <h2>Upload your workshop handout</h2>
-              <p>
-                Drop a text-based <strong>.pdf</strong> or <strong>.txt</strong> file here, or paste your notes.
-                Once indexed, ask questions in your own words and click any citation to verify the source passage.
-              </p>
-
-              <input
-                ref={dropFileInputRef}
-                type="file"
-                accept=".pdf,.txt,application/pdf,text/plain"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onUploadFile(file);
-                  e.target.value = '';
-                }}
-                className="visually-hidden"
-                aria-label="Choose a text-based PDF or TXT workshop handout"
-                data-testid="dropzone-file-input"
-              />
-
-              <div className="empty-upload-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => dropFileInputRef.current?.click()}
-                  disabled={isUploading}
-                >
-                  <FileUp size={16} />
-                  <span>Choose PDF or TXT</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={onOpenPasteModal}
-                  disabled={isUploading}
-                >
-                  <ClipboardPaste size={16} />
-                  <span>Paste Notes</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="messages-list">
-            {activeDoc && messages.length === 0 && (
-              <div className="system-divider" data-testid="system-divider">
-                <span>
-                  Loaded {activeDoc.filename} ({activeDoc.passage_count} passages) — Ready for questions.
-                </span>
-              </div>
             )}
-            {visibleMessages.map((msg) => {
-              if (msg.kind === 'system') {
-                return (
-                  <div key={msg.id} className="system-divider" data-testid="system-divider">
-                    <span>{msg.content}</span>
-                  </div>
-                );
-              }
+          </div>
 
-              if (msg.kind === 'user') {
-                return (
-                  <div key={msg.id} className="msg-row msg-row-user">
-                    <div className="msg-bubble msg-user">{msg.content}</div>
-                  </div>
-                );
-              }
+          <div className="chat-toolbar-right">
+            {onChangeRetrievalMode && (
+              <select
+                aria-label="Retrieval mode"
+                className="select-compact"
+                value={retrievalMode}
+                onChange={(e) => onChangeRetrievalMode(e.target.value)}
+              >
+                <option value="hybrid_rerank">Hybrid + Rerank</option>
+                <option value="hybrid">Hybrid (FAISS+BM25)</option>
+                <option value="faiss">FAISS Baseline</option>
+              </select>
+            )}
 
-              if (msg.kind === 'error') {
-                return (
-                  <div key={msg.id} className="msg-row msg-row-assistant">
-                    <div className="api-error-card" role="alert" data-testid="groq-error-card">
-                      <div className="api-error-head">
-                        <AlertCircle size={17} />
-                        <span>Answer Service Error ({msg.errorType || 'unavailable'})</span>
-                      </div>
-                      <p>{msg.content}</p>
-                      {msg.failedQuestion && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => onRetryQuestion(msg.failedQuestion)}
-                          disabled={isAsking || !activeDoc}
-                        >
-                          <RefreshCw size={13} />
-                          <span>Retry Question</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              }
+            {onChangeLanguage && (
+              <select
+                aria-label="Answer language"
+                className="select-compact"
+                value={language}
+                onChange={(e) => onChangeLanguage(e.target.value)}
+              >
+                <option value="en">English</option>
+                <option value="te">Telugu</option>
+                <option value="hi">Hindi</option>
+              </select>
+            )}
 
-              const hasCitations = msg.citations && msg.citations.length > 0;
-              const isSelectedMessage = selectedCitation?.messageId === msg.id;
-              const evBadge =
-                EVIDENCE_BADGES[msg.evidenceStatus] ||
-                (msg.grounded ? EVIDENCE_BADGES.supported : EVIDENCE_BADGES.insufficient);
+            {onToggleStreaming && (
+              <button
+                type="button"
+                className={`chip-toggle ${useStreaming ? 'active' : ''}`}
+                onClick={onToggleStreaming}
+                title="Toggle SSE response streaming"
+              >
+                Stream
+              </button>
+            )}
 
+            {sourceCollapsed && onExpandSource && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={onExpandSource}
+                title="Show Source Panel"
+              >
+                <PanelRightOpen size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Multi-doc comparison bar on compact screens when >1 document exists */}
+        {documents.length > 1 && onToggleSelectedDoc && (
+          <div className="multi-doc-bar">
+            <span className="multi-doc-label">Search scope:</span>
+            {documents.map((doc) => {
+              const checked =
+                selectedDocIds.length > 0
+                  ? selectedDocIds.includes(doc.doc_id)
+                  : activeDoc?.doc_id === doc.doc_id;
               return (
-                <div key={msg.id} className="msg-row msg-row-assistant">
-                  <div className="msg-bubble msg-assistant" data-testid="assistant-message">
-                    <div className="msg-meta-top">
-                      <div className="msg-meta-left">
-                        <span className="assistant-badge">
-                          <Sparkles size={12} />
-                          <span>Workshop AI</span>
-                        </span>
-                        <span className={`evidence-badge ${evBadge.cls}`}>{evBadge.label}</span>
-                        {msg.injectionFlagged && (
-                          <span className="injection-badge" title="Untrusted instruction text ignored">
-                            <ShieldAlert size={12} />
-                            <span>Injection Guarded</span>
-                          </span>
-                        )}
-                      </div>
-                      <span className="assistant-doc-tag">{msg.filename}</span>
-                    </div>
-
-                    <div className="assistant-text" lang={language}>
-                      <MarkdownRenderer
-                        text={msg.content}
-                        citations={msg.citations}
-                        messageId={msg.id}
-                        messageDocId={msg.docId}
-                        selectedCitation={selectedCitation}
-                        onSelectCitation={onSelectCitation}
-                      />
-                    </div>
-
-                    {!msg.grounded && !hasCitations && (
-                      <div className="not-found-tag" data-testid="not-found-tag">
-                        Not specified in the uploaded notes
-                      </div>
-                    )}
-
-                    {hasCitations && (
-                      <div className="citation-chips-row">
-                        <span className="sources-label">Sources:</span>
-                        {msg.citations.map((cit, cIdx) => {
-                          const isSelected =
-                            isSelectedMessage &&
-                            selectedCitation?.citation?.passage_id === cit.passage_id &&
-                            (selectedCitation?.citation?.doc_id || '') === (cit.doc_id || '') &&
-                            selectedCitation?.citation?.citation_number === cit.citation_number;
-                          return (
-                            <button
-                              key={`${msg.id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
-                              type="button"
-                              className={`citation-chip ${isSelected ? 'selected' : ''}`}
-                              onClick={() => onSelectCitation(msg.id, cit, msg.docId)}
-                              data-testid="citation-chip"
-                            >
-                              <span className="chip-index">[{cit.citation_number}]</span>
-                              <span>{cit.filename}</span>
-                              <span className="chip-dot">·</span>
-                              <span>{cit.location_label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <div className="msg-actions-row">
-                      <button
-                        type="button"
-                        className="icon-btn-sm"
-                        onClick={() => handleCopyAnswer(msg.id, msg.content)}
-                        title="Copy response"
-                      >
-                        {copiedId === msg.id ? <Check size={13} /> : <Copy size={13} />}
-                        <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="icon-btn-sm"
-                        onClick={() => handleSpeak(msg.content)}
-                        title="Read answer aloud"
-                      >
-                        <Volume2 size={13} />
-                        <span>Listen</span>
-                      </button>
-
-                      {msg.serverMessageId && onFeedback && (
-                        <>
-                          <button
-                            type="button"
-                            className={`icon-btn-sm ${msg.feedback === 'up' ? 'fb-active' : ''}`}
-                            onClick={() => onFeedback(msg.id, msg.serverMessageId, 'up')}
-                            aria-label="Helpful response"
-                          >
-                            <ThumbsUp size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            className={`icon-btn-sm ${msg.feedback === 'down' ? 'fb-active' : ''}`}
-                            onClick={() => onFeedback(msg.id, msg.serverMessageId, 'down')}
-                            aria-label="Needs improvement"
-                          >
-                            <ThumbsDown size={13} />
-                          </button>
-                        </>
-                      )}
-
-                      {msg.latencyMs && (
-                        <span className="latency-pill">{Math.round(msg.latencyMs)} ms</span>
-                      )}
-                    </div>
-
-                    {msg.suggestedFollowups && msg.suggestedFollowups.length > 0 && (
-                      <div className="followups-row">
-                        {msg.suggestedFollowups.map((fq, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            className="followup-pill"
-                            onClick={() => onAskQuestion(fq)}
-                            disabled={isAsking}
-                          >
-                            {fq}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {isSelectedMessage && selectedCitation?.citation && (
-                    <div className="mobile-source-inline">
-                      <SourceCard
-                        citation={selectedCitation.citation}
-                        compact
-                        onClose={onCloseMobileSource}
-                      />
-                    </div>
-                  )}
-                </div>
+                <button
+                  key={doc.doc_id}
+                  type="button"
+                  className={`doc-scope-pill ${checked ? 'selected' : ''}`}
+                  aria-pressed={checked}
+                  onClick={() => onToggleSelectedDoc(doc.doc_id)}
+                  title="Toggle document in search scope (select multiple to compare)"
+                >
+                  {doc.filename} (v{doc.version || 1})
+                </button>
               );
             })}
-
-            {isAsking && (
-              <div className="msg-row msg-row-assistant">
-                <div className="msg-bubble msg-assistant msg-loading-card">
-                  <div className="msg-loading">
-                    <Loader2 size={16} className="spin" />
-                    <span>
-                      {streamingDraft
-                        ? 'Streaming answer (citations will be verified after completion)…'
-                        : 'Searching notes via Hybrid RAG and verifying citations…'}
-                    </span>
-                  </div>
-                  {streamingDraft && <pre className="stream-preview">{streamingDraft}</pre>}
-                </div>
-              </div>
-            )}
-
-            <div ref={messagesEndRef} />
           </div>
         )}
-      </div>
 
-      <form className="composer" onSubmit={handleSubmit}>
-        {voiceError && <div className="voice-warning">{voiceError}</div>}
-        <div className="composer-box">
-          <button
-            type="button"
-            className={`icon-btn ${listening ? 'mic-active' : ''}`}
-            onClick={handleToggleMic}
-            disabled={!activeDoc || isUploading || isAsking}
-            aria-label={listening ? 'Stop voice input' : 'Start voice input'}
-            title="Optional voice input"
-          >
-            {listening ? <MicOff size={16} /> : <Mic size={16} />}
-          </button>
+        {searchOpen && (
+          <div className="chat-search-bar">
+            <Search size={14} />
+            <input
+              type="search"
+              className="text-input input-compact"
+              placeholder="Filter messages in this conversation..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button type="button" className="icon-pill-btn" onClick={() => setSearchQuery('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        )}
 
-          <textarea
-            rows={1}
-            className="composer-input"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              activeDoc
-                ? `Ask a question about ${activeDoc.filename}...`
-                : 'Upload or paste your workshop notes first to ask a question...'
-            }
-            disabled={!activeDoc || isUploading || isAsking}
-            aria-label="Ask a question about your workshop notes"
-            data-testid="question-input"
-          />
+        {historyOpen && (
+          <div className="history-drawer">
+            <div className="history-drawer-head">
+              <strong>Recent Conversations</strong>
+              <button type="button" className="icon-pill-btn" onClick={() => setHistoryOpen(false)}>
+                <X size={14} />
+              </button>
+            </div>
+            {conversations.length === 0 ? (
+              <p className="muted-sm">No saved conversations yet.</p>
+            ) : (
+              <div className="history-list">
+                {conversations.map((c) => (
+                  <button
+                    key={c.conv_id}
+                    type="button"
+                    className="history-item"
+                    onClick={() => {
+                      onLoadConversation?.(c.conv_id);
+                      setHistoryOpen(false);
+                    }}
+                  >
+                    <span className="history-title">{c.title}</span>
+                    <span className="history-meta">{c.message_count} msgs</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
-          {isAsking && onStopGeneration ? (
+        {uploadError && (
+          <div className="upload-error-banner" role="alert" data-testid="upload-error-banner">
+            <AlertTriangle size={18} className="banner-icon" />
+            <div className="banner-content">
+              <strong>Upload failed</strong>
+              <p>{uploadError}</p>
+              {activeDoc && (
+                <p className="banner-note">
+                  Your previous handout (<strong>{activeDoc.filename}</strong>) is still active and ready for questions.
+                </p>
+              )}
+              <div className="banner-actions">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenPasteModal}>
+                  <ClipboardPaste size={14} />
+                  <span>Paste Notes Instead</span>
+                </button>
+              </div>
+            </div>
             <button
               type="button"
-              className="btn btn-secondary composer-send"
-              onClick={onStopGeneration}
+              className="icon-pill-btn"
+              onClick={onDismissUploadError}
+              aria-label="Dismiss upload error"
             >
-              <Square size={14} />
-              <span>Stop</span>
+              <X size={16} />
             </button>
+          </div>
+        )}
+
+        <div className="messages-scroll" ref={messagesScrollRef} onScroll={handleScroll}>
+          {!activeDoc && messages.length === 0 ? (
+            <div className="empty-upload-state">
+              <div className="empty-upload-bento-card">
+                <div className="welcome-orb-wrap">
+                  <AIOrb
+                    size="sm"
+                    state="idle"
+                    caption="Drop PDF/TXT or paste your workshop notes"
+                  />
+                </div>
+                <h2>What are we learning today?</h2>
+                <p>
+                  Upload a text-based <strong>.pdf</strong> or <strong>.txt</strong> file or paste notes.
+                  Every answer comes with clickable verbatim passages so you can verify facts fast.
+                </p>
+
+                <div className="empty-upload-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => dropFileInputRef.current?.click()}
+                    disabled={isUploading}
+                  >
+                    <FileUp size={16} />
+                    <span>Choose PDF or TXT</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={onOpenPasteModal}
+                    disabled={isUploading}
+                  >
+                    <ClipboardPaste size={16} />
+                    <span>Paste Notes</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : (
-            <button
-              type="submit"
-              className="btn btn-primary composer-send"
-              disabled={!activeDoc || !question.trim() || isUploading || isAsking}
-              data-testid="ask-button"
-            >
-              <Send size={15} />
-              <span>Ask</span>
-            </button>
+            <div className="messages-list">
+              {activeDoc && messages.length === 0 && (
+                <div className="chat-loaded-welcome">
+                  <div className="system-divider" data-testid="system-divider">
+                    <span>
+                      Loaded {activeDoc.filename} ({activeDoc.passage_count} passages) — Ready for questions.
+                    </span>
+                  </div>
+                  <div className="welcome-orb-inline">
+                    <AIOrb
+                      size="sm"
+                      state={isAsking ? 'processing' : listening ? 'listening' : 'idle'}
+                      caption={`What are we learning today from ${activeDoc.filename}?`}
+                    />
+                    <div className="starter-chips-row">
+                      {starterQuestions.map((sq) => (
+                        <button
+                          key={sq}
+                          type="button"
+                          className="followup-pill"
+                          onClick={() => onAskQuestion(sq)}
+                          disabled={isAsking}
+                        >
+                          {sq}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {visibleMessages.map((msg) => {
+                if (msg.kind === 'system') {
+                  return (
+                    <div key={msg.id} className="system-divider" data-testid="system-divider">
+                      <span>{msg.content}</span>
+                    </div>
+                  );
+                }
+
+                if (msg.kind === 'user') {
+                  return (
+                    <div key={msg.id} className="msg-row msg-row-user">
+                      <div className="msg-bubble msg-user">{msg.content}</div>
+                    </div>
+                  );
+                }
+
+                if (msg.kind === 'error') {
+                  return (
+                    <div key={msg.id} className="msg-row msg-row-assistant">
+                      <div className="api-error-card" role="alert" data-testid="groq-error-card">
+                        <div className="api-error-head">
+                          <AlertCircle size={17} />
+                          <span>Answer Service Error ({msg.errorType || 'unavailable'})</span>
+                        </div>
+                        <p>{msg.content}</p>
+                        {msg.failedQuestion && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => onRetryQuestion(msg.failedQuestion)}
+                            disabled={isAsking || !activeDoc}
+                          >
+                            <RefreshCw size={13} />
+                            <span>Retry Question</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const hasCitations = msg.citations && msg.citations.length > 0;
+                const isSelectedMessage = selectedCitation?.messageId === msg.id;
+                const evBadge =
+                  EVIDENCE_BADGES[msg.evidenceStatus] ||
+                  (msg.grounded ? EVIDENCE_BADGES.supported : EVIDENCE_BADGES.insufficient);
+
+                return (
+                  <div key={msg.id} className="msg-row msg-row-assistant">
+                    <div className="msg-bubble msg-assistant" data-testid="assistant-message">
+                      <div className="msg-meta-top">
+                        <div className="msg-meta-left">
+                          <span className="assistant-badge">
+                            <Sparkles size={12} />
+                            <span>workshop. AI</span>
+                          </span>
+                          <span className={`evidence-badge ${evBadge.cls}`}>{evBadge.label}</span>
+                          {msg.injectionFlagged && (
+                            <span className="injection-badge" title="Untrusted instruction text ignored">
+                              <ShieldAlert size={12} />
+                              <span>Injection Guarded</span>
+                            </span>
+                          )}
+                        </div>
+                        <span className="assistant-doc-tag">{msg.filename}</span>
+                      </div>
+
+                      <div className="assistant-text" lang={language}>
+                        <MarkdownRenderer
+                          text={msg.content}
+                          citations={msg.citations}
+                          messageId={msg.id}
+                          messageDocId={msg.docId}
+                          selectedCitation={selectedCitation}
+                          onSelectCitation={onSelectCitation}
+                        />
+                      </div>
+
+                      {!msg.grounded && !hasCitations && (
+                        <div className="not-found-tag" data-testid="not-found-tag">
+                          Not specified in the uploaded notes
+                        </div>
+                      )}
+
+                      {hasCitations && (
+                        <div className="citation-chips-row">
+                          <span className="sources-label">Sources:</span>
+                          {msg.citations.map((cit, cIdx) => {
+                            const isSelected =
+                              isSelectedMessage &&
+                              selectedCitation?.citation?.passage_id === cit.passage_id &&
+                              (selectedCitation?.citation?.doc_id || '') === (cit.doc_id || '') &&
+                              selectedCitation?.citation?.citation_number === cit.citation_number;
+                            return (
+                              <button
+                                key={`${msg.id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
+                                type="button"
+                                className={`citation-chip ${isSelected ? 'selected' : ''}`}
+                                onClick={() => onSelectCitation(msg.id, cit, msg.docId)}
+                                data-testid="citation-chip"
+                              >
+                                <span className="chip-index">[{cit.citation_number}]</span>
+                                <span>{cit.filename}</span>
+                                <span className="chip-dot">·</span>
+                                <span>{cit.location_label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="msg-actions-row">
+                        <button
+                          type="button"
+                          className="icon-btn-sm"
+                          onClick={() => handleCopyAnswer(msg.id, msg.content)}
+                          title="Copy response"
+                        >
+                          {copiedId === msg.id ? <Check size={13} /> : <Copy size={13} />}
+                          <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="icon-btn-sm"
+                          onClick={() => handleSpeak(msg.content)}
+                          title="Read answer aloud"
+                        >
+                          <Volume2 size={13} />
+                          <span>Listen</span>
+                        </button>
+
+                        {msg.serverMessageId && onFeedback && (
+                          <>
+                            <button
+                              type="button"
+                              className={`icon-btn-sm ${msg.feedback === 'up' ? 'fb-active' : ''}`}
+                              onClick={() => onFeedback(msg.id, msg.serverMessageId, 'up')}
+                              aria-label="Helpful response"
+                            >
+                              <ThumbsUp size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className={`icon-btn-sm ${msg.feedback === 'down' ? 'fb-active' : ''}`}
+                              onClick={() => onFeedback(msg.id, msg.serverMessageId, 'down')}
+                              aria-label="Needs improvement"
+                            >
+                              <ThumbsDown size={13} />
+                            </button>
+                          </>
+                        )}
+
+                        {msg.latencyMs && (
+                          <span className="latency-pill">{Math.round(msg.latencyMs)} ms</span>
+                        )}
+                      </div>
+
+                      {msg.suggestedFollowups && msg.suggestedFollowups.length > 0 && (
+                        <div className="followups-row">
+                          {msg.suggestedFollowups.map((fq, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              className="followup-pill"
+                              onClick={() => onAskQuestion(fq)}
+                              disabled={isAsking}
+                            >
+                              {fq}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {isSelectedMessage && selectedCitation?.citation && (
+                      <div className="mobile-source-inline">
+                        <SourceCard
+                          citation={selectedCitation.citation}
+                          compact
+                          onClose={onCloseMobileSource}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {isAsking && (
+                <div className="msg-row msg-row-assistant">
+                  <div className="msg-bubble msg-assistant msg-loading-card">
+                    <div className="msg-loading">
+                      <Loader2 size={16} className="spin" />
+                      <span>
+                        {streamingDraft
+                          ? 'Streaming unverified draft (citations verified once complete)…'
+                          : 'Searching notes via Hybrid RAG and verifying citations…'}
+                      </span>
+                    </div>
+                    {streamingDraft && <pre className="stream-preview">{streamingDraft}</pre>}
+                  </div>
+                </div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
           )}
         </div>
-        <div className="privacy-footnote">
-          Retrieved passages from your selected handouts are sent to Groq ({activeDoc ? 'active notes only' : 'when uploaded'}) solely to answer your request.
-        </div>
-      </form>
-    </section>
+
+        <form className="composer" onSubmit={handleSubmit}>
+          {voiceError && <div className="voice-warning">{voiceError}</div>}
+          <div className="composer-box">
+            <input
+              ref={composerFileInputRef}
+              type="file"
+              accept=".pdf,.txt,application/pdf,text/plain"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUploadFile(file);
+                e.target.value = '';
+              }}
+              className="visually-hidden"
+              aria-label="Upload notes from chat composer"
+            />
+
+            <button
+              type="button"
+              className="icon-pill-btn"
+              onClick={() => composerFileInputRef.current?.click()}
+              disabled={isUploading}
+              aria-label="Upload PDF or TXT notes"
+              title="Upload PDF or TXT notes"
+            >
+              <FileUp size={15} />
+            </button>
+
+            <button
+              type="button"
+              className={`icon-pill-btn ${listening ? 'mic-active' : ''}`}
+              onClick={handleToggleMic}
+              disabled={!activeDoc || isUploading || isAsking}
+              aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+              title="Voice question input"
+            >
+              {listening ? <MicOff size={15} /> : <Mic size={15} />}
+            </button>
+
+            <textarea
+              rows={1}
+              className="composer-input"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                activeDoc
+                  ? `Ask a question about ${activeDoc.filename}...`
+                  : 'Upload or paste your workshop notes first to ask a question...'
+              }
+              disabled={!activeDoc || isUploading || isAsking}
+              aria-label="Ask a question about your workshop notes"
+              data-testid="question-input"
+            />
+
+            {isAsking && onStopGeneration ? (
+              <button
+                type="button"
+                className="btn btn-secondary composer-stop-btn"
+                onClick={onStopGeneration}
+              >
+                <Square size={14} />
+                <span>Stop</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="composer-send-circle"
+                disabled={!activeDoc || !question.trim() || isUploading || isAsking}
+                data-testid="ask-button"
+                aria-label="Ask question"
+                title="Ask question"
+              >
+                <Send size={15} />
+              </button>
+            )}
+          </div>
+          <div className="privacy-footnote">
+            Retrieved passages from your selected handouts are sent to Groq (
+            {activeDoc ? 'active notes only' : 'when uploaded'}) solely to answer your request.
+          </div>
+        </form>
+      </section>
+    </div>
   );
 }

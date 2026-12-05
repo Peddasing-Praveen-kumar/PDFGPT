@@ -3,6 +3,9 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,8 +17,8 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
-  const tickColor = isDark ? '#CBD5E1' : '#475569';
-  const gridColor = isDark ? '#334155' : '#E2E8F0';
+  const tickColor = isDark ? '#D1D5DB' : '#111111';
+  const gridColor = isDark ? '#2C3447' : '#E5E7EB';
 
   useEffect(() => {
     let active = true;
@@ -31,15 +34,29 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
     };
   }, [activeDoc?.doc_id]);
 
+  // Build meaningful part-to-whole flashcard ratio only if cards exist
+  const fcData =
+    data && data.flashcards_total > 0
+      ? [
+          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#F78D2D' },
+          {
+            name: 'Remaining',
+            value: Math.max(0, data.flashcards_total - data.flashcards_reviewed),
+            fill: isDark ? '#2C3447' : '#E5E7EB',
+          },
+        ]
+      : [];
+
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-head">
+        <div className="page-bento-header accent-banner-dark-contrast">
           <div>
-            <h2>Personalized Learning Analytics</h2>
-            <p className="muted-sm">
-              Transparent metrics computed solely from your recorded recovery steps, quiz scores, and flashcard reviews.
-              Quiz scores reflect test accuracy on attempted questions, not guaranteed long-term mastery.
+            <span className="page-kicker kicker-light">Insights &amp; Measured Telemetry</span>
+            <h2>Learning Analytics</h2>
+            <p className="muted-banner">
+              Transparent metrics computed directly from your recorded recovery steps, quiz scores,
+              and flashcard reviews. Quiz scores reflect tested accuracy rather than guaranteed mastery.
             </p>
           </div>
         </div>
@@ -49,21 +66,21 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
         {data ? (
           <>
             <div className="kpi-grid">
-              <div className="kpi-card">
+              <div className="bento-kpi-tile kpi-bg-gray">
                 <div className="kpi-value">{data.documents_count}</div>
                 <div className="kpi-label">Documents ({data.passages_count} passages)</div>
               </div>
-              <div className="kpi-card">
+              <div className="bento-kpi-tile kpi-bg-yellow">
                 <div className="kpi-value">{data.recovery_completion_pct}%</div>
-                <div className="kpi-label">Recovery Steps Completed ({data.recovery_sessions_count} sessions)</div>
+                <div className="kpi-label">Recovery Progress ({data.recovery_sessions_count} sessions)</div>
               </div>
-              <div className="kpi-card">
+              <div className="bento-kpi-tile kpi-bg-periwinkle">
                 <div className="kpi-value">
                   {data.average_quiz_score_pct !== null ? `${data.average_quiz_score_pct}%` : '—'}
                 </div>
                 <div className="kpi-label">Quiz Accuracy ({data.quiz_attempts_count} attempts)</div>
               </div>
-              <div className="kpi-card">
+              <div className="bento-kpi-tile kpi-bg-orange">
                 <div className="kpi-value">
                   {data.flashcards_reviewed}/{data.flashcards_total}
                 </div>
@@ -86,8 +103,8 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
                           <Bar
                             dataKey="quiz_avg_pct"
                             name="Quiz Accuracy (%)"
-                            fill="#4F46E5"
-                            radius={[6, 6, 0, 0]}
+                            fill="#F78D2D"
+                            radius={[8, 8, 0, 0]}
                             isAnimationActive={false}
                           />
                         </BarChart>
@@ -109,7 +126,40 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
               </div>
 
               <div className="chart-card">
-                <h3>Actionable Recommendations</h3>
+                <h3>Flashcard Recall Coverage &amp; Next Actions</h3>
+                {fcData.length > 0 ? (
+                  <div className="analytics-donut-row">
+                    <div className="analytics-donut-box" role="img" aria-label={`Flashcards reviewed ${data.flashcards_reviewed} of ${data.flashcards_total}`}>
+                      <ResponsiveContainer width="100%" height={180}>
+                        <PieChart>
+                          <Pie
+                            data={fcData}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={48}
+                            outerRadius={72}
+                            paddingAngle={3}
+                            isAnimationActive={false}
+                          >
+                            {fcData.map((entry) => (
+                              <Cell key={entry.name} fill={entry.fill} />
+                            ))}
+                          </Pie>
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="chart-sr-summary">
+                      {fcData.map((item) => (
+                        <span key={item.name} className="pill-subtle">
+                          {item.name}: {item.value}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <h4 className="analytics-subhead">Actionable Recommendations</h4>
                 {data.recommendations.length > 0 ? (
                   <ul className="rec-list">
                     {data.recommendations.map((r, i) => (
@@ -117,7 +167,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="muted-sm">No active alerts.</p>
+                  <p className="muted-sm">No active recommendations.</p>
                 )}
 
                 {data.weak_topics.length > 0 && (
@@ -130,7 +180,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
           </>
         ) : (
           <div className="empty-card">
-            <p>Loading analytics…</p>
+            <p>Loading measured analytics…</p>
           </div>
         )}
       </div>

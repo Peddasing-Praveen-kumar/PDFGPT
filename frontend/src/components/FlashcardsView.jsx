@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Layers, Loader2, RotateCw } from 'lucide-react';
 import { fetchFlashcards, generateFlashcards, reviewFlashcard } from '../api';
 import SourceCard from './SourceCard';
+import { FlashcardDeckIllustration } from './bento/Illustrations';
 
 export default function FlashcardsView({ activeDoc, documents }) {
   const [topic, setTopic] = useState('Key Workshop Concepts');
@@ -83,13 +84,15 @@ export default function FlashcardsView({ activeDoc, documents }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-head">
+        <div className="page-bento-header accent-banner-pink">
           <div>
+            <span className="page-kicker">Spaced Active Recall (SM-2)</span>
             <h2>Flashcards &amp; Spaced Repetition</h2>
             <p className="muted-sm">
-              Generate document-grounded flashcards and schedule reviews using transparent SM-2 intervals.
+              Study grounded concepts with transparent SM-2 scheduling intervals and arrow-key navigation.
             </p>
           </div>
+          <FlashcardDeckIllustration className="page-banner-art" />
         </div>
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
@@ -145,12 +148,13 @@ export default function FlashcardsView({ activeDoc, documents }) {
               type="button"
               className={`flashcard-surface ${flipped ? 'flipped' : ''}`}
               onClick={() => setFlipped((f) => !f)}
+              aria-pressed={flipped}
             >
-              <div className="flashcard-side-label">{flipped ? 'ANSWER' : 'QUESTION (Click to flip)'}</div>
+              <div className="flashcard-side-label">{flipped ? 'ANSWER' : 'QUESTION (Click or press Space to flip)'}</div>
               <div className="flashcard-content">{flipped ? current.back : current.front}</div>
               <div className="flashcard-hint">
                 <RotateCw size={14} />
-                <span>Click to flip</span>
+                <span>{flipped ? 'Show question' : 'Reveal answer'}</span>
               </div>
             </button>
 
@@ -216,8 +220,10 @@ export default function FlashcardsView({ activeDoc, documents }) {
             )}
           </div>
         ) : (
-          <div className="empty-card">
-            <p>No flashcards yet. Upload a handout and generate your first deck above.</p>
+          <div className="empty-bento-card">
+            <FlashcardDeckIllustration className="empty-art-lg" />
+            <h3>Your deck is empty</h3>
+            <p>Upload a handout and generate your first SM-2 flashcard deck above.</p>
           </div>
         )}
       </div>

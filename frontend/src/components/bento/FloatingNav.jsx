@@ -1,0 +1,530 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BarChart3,
+  BookMarked,
+  BrainCircuit,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardPaste,
+  Compass,
+  Cpu,
+  FolderOpen,
+  GitBranch,
+  GraduationCap,
+  Layers,
+  Loader2,
+  Menu,
+  MessageSquareText,
+  Moon,
+  Sparkles,
+  Sun,
+  Upload,
+  X,
+} from 'lucide-react';
+import WorkshopLogo from './WorkshopLogo';
+
+const STUDIO_ITEMS = [
+  { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'yellow' },
+  { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'orange' },
+  { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'pink' },
+  { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'lavender' },
+  { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor', icon: Sparkles, accent: 'mint' },
+  { id: 'studio-notes', view: 'studio', studioTab: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'yellow' },
+];
+
+const INSIGHTS_ITEMS = [
+  { id: 'analytics', label: 'Learning Analytics', icon: BarChart3 },
+  { id: 'eval', label: 'RAG Evaluation Lab', icon: Cpu },
+];
+
+export default function FloatingNav({
+  activeView,
+  studioSubTab = 'tutor',
+  onSelectView,
+  onSelectStudioView,
+  onOpenLanding,
+  activeDoc,
+  docCount = 0,
+  isUploading,
+  modelId,
+  defaultModelId,
+  onModelChange,
+  groqKeyConfigured,
+  onUploadFile,
+  onOpenPasteModal,
+  theme,
+  onToggleTheme,
+}) {
+  const fileInputRef = useRef(null);
+  const modelWrapperRef = useRef(null);
+  const studioWrapperRef = useRef(null);
+  const insightsWrapperRef = useRef(null);
+  const mobileToggleRef = useRef(null);
+
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [modelEditorOpen, setModelEditorOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [draftModel, setDraftModel] = useState(modelId);
+
+  useEffect(() => {
+    setDraftModel(modelId);
+  }, [modelId]);
+
+  useEffect(() => {
+    const anyOpen = studioOpen || insightsOpen || modelEditorOpen || mobileMenuOpen;
+    if (!anyOpen) return undefined;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setStudioOpen(false);
+        setInsightsOpen(false);
+        setModelEditorOpen(false);
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          mobileToggleRef.current?.focus();
+        }
+      }
+    };
+    const handleOutside = (e) => {
+      if (studioOpen && studioWrapperRef.current && !studioWrapperRef.current.contains(e.target)) {
+        setStudioOpen(false);
+      }
+      if (insightsOpen && insightsWrapperRef.current && !insightsWrapperRef.current.contains(e.target)) {
+        setInsightsOpen(false);
+      }
+      if (modelEditorOpen && modelWrapperRef.current && !modelWrapperRef.current.contains(e.target)) {
+        setModelEditorOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleOutside);
+    };
+  }, [studioOpen, insightsOpen, modelEditorOpen, mobileMenuOpen]);
+
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      onUploadFile(file);
+    }
+    event.target.value = '';
+  };
+
+  const handleSaveModel = (e) => {
+    e.preventDefault();
+    const trimmed = draftModel.trim();
+    onModelChange(trimmed || defaultModelId);
+    setModelEditorOpen(false);
+  };
+
+  const isStudioActive = ['recovery', 'quiz', 'flashcards', 'mindmap', 'studio'].includes(activeView);
+  const isInsightsActive = ['analytics', 'eval'].includes(activeView);
+
+  const navigateStudioItem = (item) => {
+    setStudioOpen(false);
+    setMobileMenuOpen(false);
+    if (item.view === 'studio' && onSelectStudioView) {
+      onSelectStudioView(item.studioTab || 'tutor');
+    } else {
+      onSelectView(item.id);
+    }
+  };
+
+  return (
+    <header className="floating-topbar">
+      <div className="floating-topbar-inner">
+        {/* Left: Minimal Brand + Live Doc Status */}
+        <div className="topbar-left">
+          <button
+            ref={mobileToggleRef}
+            type="button"
+            className="icon-pill-btn mobile-nav-trigger"
+            onClick={() => setMobileMenuOpen((o) => !o)}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={18} />
+          </button>
+
+          <button
+            type="button"
+            className="brand-lockup-btn"
+            onClick={onOpenLanding}
+            title="View Workshop AI landing tour"
+          >
+            <WorkshopLogo size={32} />
+          </button>
+
+          <div
+            className={`status-pill ${activeDoc ? 'status-ready' : 'status-empty'} ${isUploading ? 'status-loading' : ''}`}
+            data-testid="document-status-pill"
+          >
+            {isUploading ? (
+              <>
+                <Loader2 size={14} className="spin" />
+                <span>Indexing…</span>
+              </>
+            ) : activeDoc ? (
+              <>
+                <CheckCircle2 size={14} className="status-icon" />
+                <span className="status-filename" title={activeDoc.filename}>
+                  {activeDoc.filename}
+                </span>
+                <span className="status-ready-sep visually-hidden-lg" aria-hidden="true">·</span>
+                <span className="status-ready-label visually-hidden-lg">Ready for questions</span>
+              </>
+            ) : (
+              <span className="status-empty-text">No handout</span>
+            )}
+          </div>
+        </div>
+
+        {/* Center: Floating Soft Gray Pill Navigation */}
+        <nav className="floating-pill-nav" aria-label="Primary navigation">
+          <button
+            type="button"
+            className={`nav-pill-btn sidebar-nav-item ${activeView === 'overview' ? 'active' : ''}`}
+            onClick={() => onSelectView('overview')}
+            aria-current={activeView === 'overview' ? 'page' : undefined}
+          >
+            <Compass size={15} />
+            <span>Overview</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-pill-btn sidebar-nav-item ${activeView === 'documents' ? 'active' : ''}`}
+            onClick={() => onSelectView('documents')}
+            aria-current={activeView === 'documents' ? 'page' : undefined}
+          >
+            <FolderOpen size={15} />
+            <span>Documents</span>
+            {docCount > 0 && <span className="nav-pill-badge">{docCount}</span>}
+          </button>
+
+          <button
+            type="button"
+            className={`nav-pill-btn sidebar-nav-item ${activeView === 'chat' ? 'active' : ''}`}
+            onClick={() => onSelectView('chat')}
+            aria-current={activeView === 'chat' ? 'page' : undefined}
+          >
+            <MessageSquareText size={15} />
+            <span>AI Chat</span>
+          </button>
+
+          <div className="nav-dropdown-wrap" ref={studioWrapperRef}>
+            <button
+              type="button"
+              className={`nav-pill-btn ${isStudioActive ? 'active' : ''}`}
+              onClick={() => {
+                setInsightsOpen(false);
+                setStudioOpen((o) => !o);
+              }}
+              aria-expanded={studioOpen}
+              aria-haspopup="menu"
+            >
+              <GraduationCap size={15} />
+              <span>Learning Studio</span>
+              <ChevronDown size={13} className={`chev-rot ${studioOpen ? 'open' : ''}`} />
+            </button>
+
+            {studioOpen && (
+              <div className="nav-dropdown-menu" role="menu" aria-label="Learning Studio modules">
+                {STUDIO_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.view === 'studio'
+                      ? activeView === 'studio' && studioSubTab === item.studioTab
+                      : activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      className={`dropdown-item-btn ${active ? 'active' : ''}`}
+                      onClick={() => navigateStudioItem(item)}
+                    >
+                      <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
+                        <Icon size={14} />
+                      </span>
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="nav-dropdown-wrap" ref={insightsWrapperRef}>
+            <button
+              type="button"
+              className={`nav-pill-btn ${isInsightsActive ? 'active' : ''}`}
+              onClick={() => {
+                setStudioOpen(false);
+                setInsightsOpen((o) => !o);
+              }}
+              aria-expanded={insightsOpen}
+              aria-haspopup="menu"
+            >
+              <BarChart3 size={15} />
+              <span>Insights</span>
+              <ChevronDown size={13} className={`chev-rot ${insightsOpen ? 'open' : ''}`} />
+            </button>
+
+            {insightsOpen && (
+              <div className="nav-dropdown-menu" role="menu" aria-label="Insights modules">
+                {INSIGHTS_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      className={`dropdown-item-btn ${active ? 'active' : ''}`}
+                      onClick={() => {
+                        setInsightsOpen(false);
+                        onSelectView(item.id);
+                      }}
+                    >
+                      <Icon size={15} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </nav>
+
+        {/* Right: Genuine Document Upload, Paste, Theme & Model Settings */}
+        <div className="topbar-right">
+          {groqKeyConfigured === false && (
+            <span
+              className="key-warning-pill"
+              title="Set GROQ_API_KEY in backend .env to enable live answer generation"
+            >
+              <AlertTriangle size={13} />
+              <span className="hide-compact">Key missing</span>
+            </span>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.txt,application/pdf,text/plain"
+            onChange={handleFileChange}
+            className="visually-hidden"
+            aria-label="Upload PDF or TXT workshop notes"
+            data-testid="header-file-input"
+          />
+
+          <button
+            type="button"
+            className="btn btn-primary btn-pill-cta"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            title={activeDoc ? 'Replace active handout' : 'Upload PDF or TXT handout'}
+          >
+            <Upload size={14} />
+            <span className="upload-btn-label">{activeDoc ? 'Replace' : 'Upload'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-pill-soft"
+            onClick={onOpenPasteModal}
+            disabled={isUploading}
+            title="Paste workshop notes"
+          >
+            <ClipboardPaste size={14} />
+            <span className="hide-md-label">Paste Notes</span>
+          </button>
+
+          <button
+            type="button"
+            className="icon-pill-btn"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+
+          <div className="model-wrapper" ref={modelWrapperRef}>
+            <button
+              type="button"
+              className="icon-pill-btn model-pill-btn"
+              onClick={() => {
+                setDraftModel(modelId);
+                setModelEditorOpen((open) => !open);
+              }}
+              title="Configure Groq model ID"
+              aria-label={`Active model ${modelId}`}
+            >
+              <Cpu size={15} />
+              <span className="model-label-short">{modelId.split('/').pop()}</span>
+            </button>
+
+            {modelEditorOpen && (
+              <form className="model-popover" onSubmit={handleSaveModel}>
+                <label htmlFor="model-id-input" className="popover-label">
+                  Groq Model ID
+                </label>
+                <input
+                  id="model-id-input"
+                  type="text"
+                  value={draftModel}
+                  onChange={(e) => setDraftModel(e.target.value)}
+                  placeholder={defaultModelId}
+                  className="text-input"
+                />
+                <div className="popover-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setDraftModel(defaultModelId);
+                      onModelChange(defaultModelId);
+                      setModelEditorOpen(false);
+                    }}
+                  >
+                    Reset default
+                  </button>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Apply
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Tablet & Mobile Accessible Navigation Drawer */}
+      {mobileMenuOpen && (
+        <>
+          <div
+            className="mobile-nav-backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            className="mobile-nav-drawer open"
+            data-mobile-open="true"
+            aria-label="Mobile navigation menu"
+          >
+            <div className="mobile-drawer-head">
+              <WorkshopLogo size={28} />
+              <button
+                type="button"
+                className="icon-pill-btn"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  mobileToggleRef.current?.focus();
+                }}
+                aria-label="Close navigation menu"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="mobile-drawer-grid">
+              <div className="mobile-drawer-group">
+                <span className="mobile-group-label">Core Workspace</span>
+                <button
+                  type="button"
+                  className={`mobile-nav-btn ${activeView === 'overview' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSelectView('overview');
+                  }}
+                >
+                  <Compass size={16} />
+                  <span>Overview</span>
+                </button>
+                <button
+                  type="button"
+                  className={`mobile-nav-btn ${activeView === 'documents' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSelectView('documents');
+                  }}
+                >
+                  <FolderOpen size={16} />
+                  <span>Documents ({docCount})</span>
+                </button>
+                <button
+                  type="button"
+                  className={`mobile-nav-btn ${activeView === 'chat' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSelectView('chat');
+                  }}
+                >
+                  <MessageSquareText size={16} />
+                  <span>AI Chat</span>
+                </button>
+                <button
+                  type="button"
+                  className={`mobile-nav-btn ${activeView === 'landing' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenLanding();
+                  }}
+                >
+                  <Sparkles size={16} />
+                  <span>About workshop.</span>
+                </button>
+              </div>
+
+              <div className="mobile-drawer-group">
+                <span className="mobile-group-label">Learning Studio</span>
+                {STUDIO_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mobile-nav-btn ${activeView === (item.view || item.id) ? 'active' : ''}`}
+                      onClick={() => navigateStudioItem(item)}
+                    >
+                      <Icon size={16} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mobile-drawer-group">
+                <span className="mobile-group-label">Insights</span>
+                {INSIGHTS_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mobile-nav-btn ${activeView === item.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onSelectView(item.id);
+                      }}
+                    >
+                      <Icon size={16} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </header>
+  );
+}

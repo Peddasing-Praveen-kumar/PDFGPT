@@ -1,20 +1,32 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  BookOpen,
+  BrainCircuit,
   CheckCircle2,
-  Cpu,
+  ClipboardPaste,
   FileCheck2,
   GitBranch,
   GraduationCap,
   Layers,
-  Search,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from 'lucide-react';
+import AIOrb from './bento/AIOrb';
+import {
+  ConnectedNetworkIllustration,
+  DocsToKnowledgeIllustration,
+  FlashcardDeckIllustration,
+  QuizTrophyIllustration,
+  RecoveryJourneyIllustration,
+} from './bento/Illustrations';
 
 const SAMPLE_DEMOS = {
   v1: {
-    label: 'Sample: Workshop Handout — Version 1',
+    label: 'Labeled Sample: Version 1 Handout',
     filename: 'workshop_handout_v1.txt',
     question: 'Which file do I hand in after the second exercise?',
     answer: 'Submit results.csv after Lab 2.',
@@ -23,7 +35,7 @@ const SAMPLE_DEMOS = {
       'In the second exercise (Lab 2), compute the mean and median completion time per workshop track and filter out incomplete entries with fewer than three responses. Submit results.csv after Lab 2.',
   },
   v2: {
-    label: 'Sample: Workshop Handout — Version 2 (Replaced)',
+    label: 'Labeled Sample: Version 2 Handout (Replaced)',
     filename: 'workshop_handout_v2.txt',
     question: 'Which file do I hand in after the second exercise?',
     answer: 'You should hand in summary.pdf after the second exercise.',
@@ -33,120 +45,282 @@ const SAMPLE_DEMOS = {
   },
 };
 
-export default function LandingView({ onStartLearning, onTriggerUpload }) {
+export default function LandingView({
+  onStartLearning,
+  onOpenChat,
+  onTriggerUpload,
+  onOpenPasteModal,
+  onNavigate,
+}) {
   const [sampleVersion, setSampleVersion] = useState('v1');
   const demo = SAMPLE_DEMOS[sampleVersion];
 
   return (
     <div className="view-scroll">
-      <div className="landing-container">
-        <section className="landing-hero">
-          <div className="landing-hero-copy">
-            <span className="landing-badge">Workshop AI 3.2 · Verified Hybrid RAG Platform</span>
-            <h1>Miss a workshop, not the knowledge.</h1>
-            <p className="landing-lead">
-              Upload text-based PDF or TXT handouts, ask questions in your own words, verify every
-              claim against clickable verbatim source passages, and catch up fast with recovery
-              plans, quizzes, flashcards, and concept maps.
-            </p>
-            <div className="landing-cta-row">
-              <button type="button" className="btn btn-primary btn-lg" onClick={onStartLearning}>
-                <span>Start Learning</span>
+      <div className="landing-bento-page">
+        {/* Hero Editorial Bento Split */}
+        <section className="landing-hero-bento">
+          <div className="landing-hero-surface">
+            <div className="landing-hero-copy">
+              <span className="bento-eyebrow-pill">
+                <Sparkles size={13} />
+                <span>workshop. · Knowledge without limits.</span>
+              </span>
+
+              <h1 className="landing-hero-title">Make knowledge your superpower.</h1>
+
+              <p className="landing-hero-lead">
+                Missed a workshop? Turn your notes into verified AI answers, interactive lessons,
+                quizzes and a personalized learning journey.
+              </p>
+
+              <div className="landing-cta-group">
+                <button type="button" className="btn btn-primary btn-lg" onClick={onStartLearning}>
+                  <span>Start learning</span>
+                  <ArrowRight size={17} />
+                </button>
+                <button type="button" className="btn btn-secondary btn-lg" onClick={onTriggerUpload}>
+                  <Upload size={17} />
+                  <span>Upload handout</span>
+                </button>
+                {onOpenPasteModal && (
+                  <button type="button" className="btn btn-ghost btn-lg" onClick={onOpenPasteModal}>
+                    <ClipboardPaste size={17} />
+                    <span>Paste notes</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="landing-stack-strip">
+                <span>PDF &amp; TXT parsing</span>
+                <span>FAISS + BM25 RRF</span>
+                <span>Verbatim citations</span>
+                <span>Groq + SQLite</span>
+              </div>
+            </div>
+
+            <div className="landing-hero-visual-col">
+              <div className="landing-art-card">
+                <DocsToKnowledgeIllustration className="landing-hero-svg" />
+                <div className="landing-art-caption">
+                  <strong>Miss a workshop, not the knowledge.</strong>
+                  <span>Raw handouts transform into structured, verifiable recall.</span>
+                </div>
+              </div>
+
+              <div className="landing-preview-bento">
+                <div className="preview-bento-head">
+                  <span>Interactive Citation Preview (Sample Data)</span>
+                  <div className="preview-toggle">
+                    <button
+                      type="button"
+                      className={`chip-toggle ${sampleVersion === 'v1' ? 'active' : ''}`}
+                      onClick={() => setSampleVersion('v1')}
+                    >
+                      v1
+                    </button>
+                    <button
+                      type="button"
+                      className={`chip-toggle ${sampleVersion === 'v2' ? 'active' : ''}`}
+                      onClick={() => setSampleVersion('v2')}
+                    >
+                      v2
+                    </button>
+                  </div>
+                </div>
+                <div className="preview-q">Q: {demo.question}</div>
+                <div className="preview-a">
+                  <strong>A:</strong> {demo.answer} <span className="preview-cit-pill">[1]</span>
+                </div>
+                <div className="preview-source-box">
+                  <div className="preview-source-loc">
+                    <FileCheck2 size={14} />
+                    <span>{demo.citation}</span>
+                  </div>
+                  <blockquote>{demo.quote}</blockquote>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works — 4 Step Pipeline */}
+        <section className="landing-process-section" aria-label="How workshop works">
+          <div className="landing-section-head">
+            <h2>Upload → Ask → Verify → Learn</h2>
+            <p>Every step keeps your uploaded handouts as the single source of truth.</p>
+          </div>
+          <div className="process-bento-row">
+            <div className="process-tile tile-gray">
+              <span className="process-step-num">01</span>
+              <h3>Upload</h3>
+              <p>Index text-based PDFs, TXT files, or pasted notes with page &amp; paragraph tracking.</p>
+            </div>
+            <div className="process-tile tile-periwinkle">
+              <span className="process-step-num">02</span>
+              <h3>Ask</h3>
+              <p>Hybrid FAISS vector + BM25 keyword RRF retrieval fetches exact relevant context.</p>
+            </div>
+            <div className="process-tile tile-yellow">
+              <span className="process-step-num">03</span>
+              <h3>Verify</h3>
+              <p>Strict backend validation rejects hallucinated IDs and reads verbatim quotations.</p>
+            </div>
+            <div className="process-tile tile-mint">
+              <span className="process-step-num">04</span>
+              <h3>Learn</h3>
+              <p>Generate 5–60 min recovery plans, quizzes, SM-2 flashcards, and concept maps.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Asymmetric Creative Bento Feature Showcase */}
+        <section className="landing-showcase-section" aria-label="Platform capabilities">
+          <div className="landing-section-head">
+            <h2>Every learning mode in one workspace</h2>
+            <p>Jump straight into the capability you need — powered by the same grounded note index.</p>
+          </div>
+
+          <div className="landing-asymmetric-bento">
+            <div className="bento-showcase-card bento-span-2 accent-periwinkle">
+              <div className="showcase-split">
+                <div>
+                  <span className="bento-chip-dark">AI Assistant &amp; Knowledge Studio</span>
+                  <h3>Conversational Q&amp;A with clickable proof</h3>
+                  <p>
+                    Ask follow-up questions in English, Telugu, or Hindi, switch between FAISS and
+                    Hybrid + Reranker modes, or stream cited responses in real time.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={onOpenChat || onStartLearning}
+                  >
+                    <span>Open AI Chat</span>
+                    <ArrowUpRight size={15} />
+                  </button>
+                </div>
+                <div className="showcase-orb-mini">
+                  <AIOrb size="sm" state="idle" caption="Grounded on your active notes" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bento-showcase-card accent-white">
+              <ShieldCheck size={22} className="showcase-icon" />
+              <h3>Verified Citations</h3>
+              <p>
+                Every bracketed badge links directly to stored passage text, document filename,
+                page or paragraph number, and abstains plainly when absent.
+              </p>
+            </div>
+
+            <div className="bento-showcase-card accent-peach">
+              <div className="showcase-head-row">
+                <GraduationCap size={20} />
+                <span>5–60 min</span>
+              </div>
+              <RecoveryJourneyIllustration className="showcase-art-sm" />
+              <h3>Workshop Recovery</h3>
+              <p>Step-by-step prerequisites, exercises, checkpoints, and saved progress.</p>
+            </div>
+
+            <div className="bento-showcase-card accent-orange">
+              <div className="showcase-head-row">
+                <BrainCircuit size={20} />
+                <span>Deterministic + AI</span>
+              </div>
+              <QuizTrophyIllustration className="showcase-art-sm" />
+              <h3>Smart Quiz Lab</h3>
+              <p>MCQ, True/False, Short Answer, and Scenario assessments with cited rationales.</p>
+            </div>
+
+            <div className="bento-showcase-card accent-pink">
+              <div className="showcase-head-row">
+                <Layers size={20} />
+                <span>SM-2 Spaced Recall</span>
+              </div>
+              <FlashcardDeckIllustration className="showcase-art-sm" />
+              <h3>Flashcards</h3>
+              <p>Interactive flip cards with transparent interval scheduling and citations.</p>
+            </div>
+
+            <div className="bento-showcase-card accent-lavender">
+              <div className="showcase-head-row">
+                <GitBranch size={20} />
+                <span>React Flow</span>
+              </div>
+              <ConnectedNetworkIllustration className="showcase-art-sm" />
+              <h3>Mind Maps</h3>
+              <p>Visual concept hierarchy with clickable nodes wired to passage evidence.</p>
+            </div>
+
+            <div className="bento-showcase-card bento-span-2 accent-black">
+              <div className="showcase-split">
+                <div>
+                  <span className="bento-chip-light">Technical Transparency</span>
+                  <h3>Learning Analytics &amp; Live RAG Eval Lab</h3>
+                  <p>
+                    Inspect recorded quiz topic scores alongside live Recall@1, Recall@3, MRR,
+                    latency percentiles, and injection-guard checks.
+                  </p>
+                  <div className="showcase-black-actions">
+                    <button
+                      type="button"
+                      className="btn hero-btn-light btn-sm"
+                      onClick={() => onNavigate?.('analytics')}
+                    >
+                      <BarChart3 size={15} />
+                      <span>Analytics</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn hero-btn-outline-light btn-sm"
+                      onClick={() => onNavigate?.('eval')}
+                    >
+                      <BookOpen size={15} />
+                      <span>RAG Eval Lab</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="showcase-eval-badges">
+                  <div className="eval-badge-pill">
+                    <CheckCircle2 size={14} />
+                    <span>Recall@K &amp; MRR</span>
+                  </div>
+                  <div className="eval-badge-pill">
+                    <ShieldCheck size={14} />
+                    <span>Untrusted Prompt Boundaries</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className="landing-final-cta">
+          <div className="final-cta-inner">
+            <div>
+              <h2>Ready to recover your missed workshop?</h2>
+              <p>Start with your own PDF/TXT notes or explore the Bento Workspace dashboard.</p>
+            </div>
+            <div className="landing-cta-group">
+              <button type="button" className="btn hero-btn-light btn-lg" onClick={onStartLearning}>
+                <span>Explore workspace</span>
                 <ArrowRight size={17} />
               </button>
-              <button type="button" className="btn btn-secondary btn-lg" onClick={onTriggerUpload}>
+              <button type="button" className="btn hero-btn-outline-light btn-lg" onClick={onTriggerUpload}>
                 <Upload size={17} />
-                <span>Upload Handout</span>
+                <span>Upload notes</span>
               </button>
             </div>
           </div>
-
-          <div className="landing-preview-card">
-            <div className="preview-header">
-              <span>Interactive Sample Preview (Labeled Demo Data)</span>
-              <div className="preview-toggle">
-                <button
-                  type="button"
-                  className={`chip-toggle ${sampleVersion === 'v1' ? 'active' : ''}`}
-                  onClick={() => setSampleVersion('v1')}
-                >
-                  Version 1
-                </button>
-                <button
-                  type="button"
-                  className={`chip-toggle ${sampleVersion === 'v2' ? 'active' : ''}`}
-                  onClick={() => setSampleVersion('v2')}
-                >
-                  Version 2
-                </button>
-              </div>
-            </div>
-
-            <div className="preview-meta">{demo.label}</div>
-            <div className="preview-q">Q: {demo.question}</div>
-            <div className="preview-a">
-              <strong>A:</strong> {demo.answer} <span className="preview-cit-pill">[1]</span>
-            </div>
-            <div className="preview-source-box">
-              <div className="preview-source-loc">
-                <FileCheck2 size={14} />
-                <span>{demo.citation}</span>
-              </div>
-              <blockquote>{demo.quote}</blockquote>
-            </div>
-          </div>
         </section>
 
-        <section className="landing-section">
-          <h2>How Hybrid RAG &amp; Citation Verification Works</h2>
-          <div className="pipeline-grid">
-            <div className="pipeline-step">
-              <span className="step-icon-well kpi-indigo"><Layers size={20} /></span>
-              <h3>1. Structure-Aware Chunking</h3>
-              <p>Splits PDFs by page and TXT notes by section &amp; paragraph while preserving verbatim text.</p>
-            </div>
-            <div className="pipeline-step">
-              <span className="step-icon-well kpi-teal"><Search size={20} /></span>
-              <h3>2. Hybrid FAISS + BM25 RRF</h3>
-              <p>Fuses dense <code>all-MiniLM-L6-v2</code> vectors with BM25 keyword search and exact-identifier reranking.</p>
-            </div>
-            <div className="pipeline-step">
-              <span className="step-icon-well kpi-violet"><Cpu size={20} /></span>
-              <h3>3. Grounded Groq Generation</h3>
-              <p>Frames passages inside untrusted-data boundaries to resist prompt injection and abstains when absent.</p>
-            </div>
-            <div className="pipeline-step">
-              <span className="step-icon-well kpi-emerald"><ShieldCheck size={20} /></span>
-              <h3>4. Strict Backend Verification</h3>
-              <p>Rejects unretrieved passage IDs and reads every quotation straight from your stored document.</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-section">
-          <h2>Built for Missed Workshop Recovery</h2>
-          <div className="feature-showcase-grid">
-            <div className="feature-card">
-              <span className="step-icon-well kpi-indigo"><GraduationCap size={20} /></span>
-              <h3>5 to 60 Minute Recovery Plans</h3>
-              <p>Generate tailored catch-up plans with prerequisites, examples, exercises, and checkpoints.</p>
-            </div>
-            <div className="feature-card">
-              <span className="step-icon-well kpi-emerald"><CheckCircle2 size={20} /></span>
-              <h3>Smart Quizzes &amp; Spaced Repetition</h3>
-              <p>Deterministic objective grading, labeled AI short-answer feedback, and SM-2 flashcards.</p>
-            </div>
-            <div className="feature-card">
-              <span className="step-icon-well kpi-violet"><GitBranch size={20} /></span>
-              <h3>Concept Mind Maps &amp; Eval Lab</h3>
-              <p>Interactive React Flow concept graphs and real Recall@K / MRR retrieval benchmarks.</p>
-            </div>
-          </div>
-        </section>
-
-        <footer className="landing-footer">
-          <span>Workshop AI — Intelligent Learning &amp; Knowledge Recovery System</span>
-          <span>React · FastAPI · FAISS · Hugging Face all-MiniLM-L6-v2 · Groq</span>
+        <footer className="landing-footer-bar">
+          <span>workshop. — Intelligent Learning &amp; Knowledge Recovery System</span>
+          <span>React · FastAPI · FAISS · all-MiniLM-L6-v2 · Groq · SQLite</span>
         </footer>
       </div>
     </div>

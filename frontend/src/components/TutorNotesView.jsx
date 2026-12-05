@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookMarked, Download, Loader2, Printer, Sparkles } from 'lucide-react';
 import { askTutor, generateStudyNotes } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
+import { OpenNotebookIllustration } from './bento/Illustrations';
 
-export default function TutorNotesView({ activeDoc, documents }) {
-  const [subTab, setSubTab] = useState('tutor');
+export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tutor' }) {
+  const [subTab, setSubTab] = useState(defaultTab || 'tutor');
+
+  useEffect(() => {
+    if (defaultTab) {
+      setSubTab(defaultTab);
+    }
+  }, [defaultTab]);
 
   // AI Tutor state
   const [tutorQuestion, setTutorQuestion] = useState('');
@@ -108,29 +115,37 @@ export default function TutorNotesView({ activeDoc, documents }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-head">
+        <div
+          className={`page-bento-header ${
+            subTab === 'tutor' ? 'accent-banner-mint' : 'accent-banner-yellow'
+          }`}
+        >
           <div>
+            <span className="page-kicker">
+              {subTab === 'tutor' ? 'Guided Personal Tutor' : 'Editorial Study Sheets'}
+            </span>
             <h2>AI Tutor &amp; Smart Study Notes</h2>
             <p className="muted-sm">
-              Adaptive teaching modes with labeled supplementary examples, plus exportable one-page study guides.
+              Adaptive step-by-step tutoring with clearly labeled supplementary notes, plus exportable editorial summaries.
             </p>
+            <div className="preview-toggle header-tab-toggle">
+              <button
+                type="button"
+                className={`chip-toggle ${subTab === 'tutor' ? 'active' : ''}`}
+                onClick={() => setSubTab('tutor')}
+              >
+                AI Tutor
+              </button>
+              <button
+                type="button"
+                className={`chip-toggle ${subTab === 'notes' ? 'active' : ''}`}
+                onClick={() => setSubTab('notes')}
+              >
+                Smart Study Notes
+              </button>
+            </div>
           </div>
-          <div className="preview-toggle">
-            <button
-              type="button"
-              className={`chip-toggle ${subTab === 'tutor' ? 'active' : ''}`}
-              onClick={() => setSubTab('tutor')}
-            >
-              AI Tutor
-            </button>
-            <button
-              type="button"
-              className={`chip-toggle ${subTab === 'notes' ? 'active' : ''}`}
-              onClick={() => setSubTab('notes')}
-            >
-              Smart Study Notes
-            </button>
-          </div>
+          <OpenNotebookIllustration className="page-banner-art" />
         </div>
 
         {error && <div className="inline-alert-error">{error}</div>}
@@ -205,7 +220,9 @@ export default function TutorNotesView({ activeDoc, documents }) {
                       {t.supplementaryNote && (
                         <div className="supplementary-box">
                           <strong>Supplementary Analogy / Example (Not directly in source notes):</strong>
-                          <p>{t.supplementaryNote}</p>
+                          <div className="assistant-text">
+                            <MarkdownRenderer text={t.supplementaryNote} />
+                          </div>
                         </div>
                       )}
                       {t.citations?.length > 0 && (
@@ -282,13 +299,16 @@ export default function TutorNotesView({ activeDoc, documents }) {
             </form>
 
             {studyNotes && (
-              <div className="study-notes-sheet">
-                <h3>{studyNotes.topic}</h3>
-                <p className="muted-sm">Sources: {(studyNotes.filenames || []).join(', ')}</p>
+              <article className="study-notes-sheet editorial-reading-sheet" lang={notesLang}>
+                <header className="editorial-sheet-head">
+                  <span className="notes-highlight-pill">Study Sheet</span>
+                  <h3>{studyNotes.topic}</h3>
+                  <p className="muted-sm">Sources: {(studyNotes.filenames || []).join(', ')}</p>
+                </header>
 
                 <div className="notes-block">
                   <h4>One-Page Summary</h4>
-                  <p>{studyNotes.one_page_summary}</p>
+                  <MarkdownRenderer text={studyNotes.one_page_summary} />
                 </div>
 
                 {studyNotes.topic_explanations?.length > 0 && (
@@ -296,7 +316,8 @@ export default function TutorNotesView({ activeDoc, documents }) {
                     <h4>Topic Explanations</h4>
                     {studyNotes.topic_explanations.map((te, i) => (
                       <div key={i} className="notes-item">
-                        <strong>{te.heading}:</strong> {te.summary}
+                        <strong>{te.heading}:</strong>{' '}
+                        <MarkdownRenderer text={te.summary} />
                       </div>
                     ))}
                   </div>
@@ -307,7 +328,8 @@ export default function TutorNotesView({ activeDoc, documents }) {
                     <h4>Important Definitions</h4>
                     {studyNotes.definitions.map((d, i) => (
                       <div key={i} className="notes-item">
-                        <strong>{d.term}:</strong> {d.definition}
+                        <strong>{d.term}:</strong>{' '}
+                        <MarkdownRenderer text={d.definition} />
                       </div>
                     ))}
                   </div>
@@ -348,7 +370,7 @@ export default function TutorNotesView({ activeDoc, documents }) {
                     ))}
                   </div>
                 )}
-              </div>
+              </article>
             )}
           </div>
         )}

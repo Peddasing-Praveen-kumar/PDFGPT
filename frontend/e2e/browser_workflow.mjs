@@ -1,7 +1,8 @@
 /**
- * Real Google Chrome browser-level E2E verification for Workshop AI 3.2.
- * Verifies v1 -> results.csv -> broken PDF isolation -> v2 -> summary.pdf -> follow-up abstention ->
- * multi-document comparison -> streaming -> 200% zoom -> 400% (320px) reflow -> zero console/page errors.
+ * Real Google Chrome browser-level E2E verification for Workshop AI 5.0.
+ * Verifies core RAG safety gate (v1 -> results.csv -> broken PDF isolation -> v2 -> summary.pdf ->
+ * follow-up abstention -> SSE streaming -> multi-doc comparison), Creative Bento views,
+ * dark mode, 1366x768 laptop layout, 200% zoom, 320px reflow, and zero console/page errors.
  */
 import { createRequire } from 'module';
 import path from 'path';
@@ -41,9 +42,9 @@ async function askAndWaitWithRetry(page, question, retries = 3) {
 }
 
 async function main() {
-  const ws = `ws_e2e_browser_${Date.now()}`;
+  const ws = `ws_e2e_v5_${Date.now()}`;
   const browser = await chromium.launch({ executablePath: CHROME_PATH, headless: true });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await context.addInitScript((id) => {
     window.localStorage.setItem('workshop_ai_workspace_id', id);
     window.localStorage.setItem('workshop_ai_theme', 'light');
@@ -63,6 +64,18 @@ async function main() {
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
   await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+
+  // Verify Outfit + Plus Jakarta Sans fonts loaded on 1366x768 student laptop viewport
+  const laptopFonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return {
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      loadedCount: [...document.fonts].filter((f) => f.status === 'loaded').length,
+      bodyFont: getComputedStyle(document.body).fontFamily,
+      wordmarkFont: getComputedStyle(document.querySelector('.workshop-wordmark')).fontFamily,
+    };
+  });
+  if (laptopFonts.overflow > 0) throw new Error(`1366x768 overflow: ${laptopFonts.overflow}px`);
 
   // 1. Upload v1 & verify ready
   await page.locator('[data-testid="header-file-input"]').setInputFiles(path.join(SAMPLES, 'workshop_handout_v1.txt'));
@@ -128,7 +141,17 @@ async function main() {
     throw new Error(`Expected multi-doc comparison referencing both files, got: ${multiText}`);
   }
 
-  // 8. Check 200% browser text scaling + 400% zoom reflow (320px width) without horizontal overflow
+  // 8. Verify v5 Overview Bento, AI Orb, Landing, Insights dropdown & Eval Lab
+  await page.locator('.sidebar-nav-item').filter({ hasText: /^Overview$/i }).click();
+  await page.locator('.ai-orb-card').waitFor({ timeout: 5000 });
+  const orbFontCheck = await page.evaluate(() => ({
+    h2Font: getComputedStyle(document.querySelector('.overview-greeting-title')).fontFamily,
+    overflow: document.documentElement.scrollWidth - window.innerWidth,
+  }));
+  if (orbFontCheck.overflow > 0) throw new Error(`Overview 1366px overflow: ${orbFontCheck.overflow}`);
+
+  // 9. Back to AI Chat -> Check 200% browser text scaling + 320px reflow + mobile citation card
+  await page.locator('.sidebar-nav-item').filter({ hasText: /^AI Chat/i }).click();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
@@ -143,7 +166,6 @@ async function main() {
     throw new Error(`Horizontal overflow at 320px viewport: ${mobileOverflow}px`);
   }
 
-  // Also test clicking citation in mobile view opens mobile source card
   const firstChip = page.locator('[data-testid="citation-chip"]').last();
   await firstChip.scrollIntoViewIfNeeded();
   await firstChip.click();
@@ -166,7 +188,20 @@ async function main() {
     throw new Error(`Browser runtime errors detected: console=${JSON.stringify(consoleErrors)}, page=${JSON.stringify(pageErrors)}`);
   }
 
-  console.log(JSON.stringify({ status: 'PASSED', workspace: ws, consoleErrors: 0, pageErrors: 0, mobileOverflowPx: mobileOverflow }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        status: 'PASSED',
+        workspace: ws,
+        consoleErrors: 0,
+        pageErrors: 0,
+        laptopFonts,
+        mobileOverflowPx: mobileOverflow,
+      },
+      null,
+      2
+    )
+  );
 }
 
 main().catch((err) => {

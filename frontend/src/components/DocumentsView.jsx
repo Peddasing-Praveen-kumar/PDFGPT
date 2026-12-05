@@ -1,10 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  BrainCircuit,
   CheckCircle2,
+  ClipboardPaste,
   Edit3,
   Eye,
   FileText,
   FileUp,
+  GraduationCap,
+  MessageSquareText,
   Search,
   Trash2,
   X,
@@ -15,6 +20,7 @@ import {
   fetchDocumentById,
   renameDocument,
 } from '../api';
+import { EmptyLibraryIllustration } from './bento/Illustrations';
 
 function formatBytes(bytes) {
   if (!bytes) return '0 B';
@@ -23,18 +29,28 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function formatDateLabel(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 export default function DocumentsView({
   documents,
   activeDoc,
   selectedDocIds,
   onToggleSelectedDoc,
   onUploadFile,
+  onOpenPasteModal,
   isUploading,
   onDocumentsChanged,
   onOpenChat,
+  onNavigate,
 }) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [isDragging, setIsDragging] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -120,17 +136,25 @@ export default function DocumentsView({
     }
   };
 
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) onUploadFile(file);
+  };
+
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-head">
+        <div className="page-bento-header surface-white-soft">
           <div>
+            <span className="page-kicker">Documents &amp; Library</span>
             <h2>Document Library</h2>
             <p className="muted-sm">
-              Manage workshop handouts, versions, duplicate checks, and multi-document chat selection.
+              Manage uploaded PDF, TXT, and pasted notes, inspect cached duplicates, and select multiple versions for comparison.
             </p>
           </div>
-          <div>
+          <div className="page-head-actions">
             <input
               ref={fileRef}
               type="file"
@@ -151,6 +175,57 @@ export default function DocumentsView({
             >
               <FileUp size={15} />
               <span>{isUploading ? 'Indexing…' : 'Add Handout'}</span>
+            </button>
+            {onOpenPasteModal && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onOpenPasteModal}
+                disabled={isUploading}
+              >
+                <ClipboardPaste size={15} />
+                <span>Paste Notes</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Clean Dropzone Strip */}
+        <div
+          className={`docs-drop-bento ${isDragging ? 'dragging' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+        >
+          <EmptyLibraryIllustration className="docs-drop-art" />
+          <div className="docs-drop-copy">
+            <strong>Drop a workshop handout here to index or replace</strong>
+            <span>Supports text-based .pdf and .txt files with automatic SHA-256 deduplication and passage mapping.</span>
+          </div>
+          <div className="docs-workflow-pills">
+            <button type="button" className="studio-quick-pill accent-periwinkle" onClick={onOpenChat}>
+              <MessageSquareText size={13} />
+              <span>AI Chat</span>
+              <ArrowRight size={12} />
+            </button>
+            <button
+              type="button"
+              className="studio-quick-pill accent-yellow"
+              onClick={() => onNavigate?.('recovery')}
+            >
+              <GraduationCap size={13} />
+              <span>Recovery</span>
+            </button>
+            <button
+              type="button"
+              className="studio-quick-pill accent-orange"
+              onClick={() => onNavigate?.('quiz')}
+            >
+              <BrainCircuit size={13} />
+              <span>Quiz Lab</span>
             </button>
           </div>
         </div>
@@ -195,14 +270,26 @@ export default function DocumentsView({
         <div className="docs-split">
           <div className="docs-list-col">
             {filtered.length === 0 ? (
-              <div className="empty-card">
-                <p>No handouts match your filter. Upload a text-based PDF or TXT file to begin.</p>
+              <div className="empty-bento-card">
+                <EmptyLibraryIllustration className="empty-art-lg" />
+                <h3>No matching handouts</h3>
+                <p>Upload a text-based PDF, TXT handout, or paste your notes to populate your workspace library.</p>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={isUploading}
+                >
+                  <FileUp size={14} />
+                  <span>Choose PDF or TXT</span>
+                </button>
               </div>
             ) : (
               filtered.map((doc) => {
                 const isActive = activeDoc?.doc_id === doc.doc_id;
                 const isSelectedForMulti =
                   selectedDocIds.length > 0 ? selectedDocIds.includes(doc.doc_id) : isActive;
+                const dateLabel = formatDateLabel(doc.uploaded_at);
                 return (
                   <div key={doc.doc_id} className={`doc-card ${isActive ? 'doc-active' : ''}`}>
                     <div className="doc-card-top">
@@ -256,6 +343,12 @@ export default function DocumentsView({
                         <span>{doc.passage_count} passages</span>
                         <span>·</span>
                         <span>{formatBytes(doc.size_bytes)}</span>
+                        {dateLabel && (
+                          <>
+                            <span>·</span>
+                            <span>{dateLabel}</span>
+                          </>
+                        )}
                         {doc.duplicate_of && (
                           <span className="warning-pill">Duplicate content of {doc.duplicate_of} (cached)</span>
                         )}
@@ -321,13 +414,18 @@ export default function DocumentsView({
             <div className="doc-preview-col">
               <div className="doc-preview-head">
                 <h3>Preview: {previewDoc.filename}</h3>
-                <button type="button" className="icon-btn" onClick={() => setPreviewDoc(null)}>
+                <button
+                  type="button"
+                  className="icon-pill-btn"
+                  onClick={() => setPreviewDoc(null)}
+                  aria-label="Close document preview"
+                >
                   <X size={16} />
                 </button>
               </div>
               <div className="doc-preview-passages">
                 {(previewDoc.passages || []).map((p) => (
-                  <div key={p.passage_id} className="indexed-passage-item">
+                  <div key={`${previewDoc.doc_id}-${p.passage_id}`} className="indexed-passage-item">
                     <div className="indexed-passage-meta">
                       <span className="pid-tag">{p.passage_id}</span>
                       <span>{p.location_label}</span>
@@ -360,7 +458,7 @@ export default function DocumentsView({
                 <h3 id="delete-modal-title">Delete Handout?</h3>
                 <button
                   type="button"
-                  className="icon-btn"
+                  className="icon-pill-btn"
                   onClick={() => setConfirmDeleteDoc(null)}
                   disabled={Boolean(busyDocId)}
                   aria-label="Close confirmation modal"

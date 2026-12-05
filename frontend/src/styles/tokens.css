@@ -1,60 +1,82 @@
-/* Workshop AI 3.2 — Design System Tokens (WCAG 2.2 AA Contrast Verified) */
+/* Workshop AI 5.0 — Creative Bento Intelligence Design System Tokens */
 
 :root {
-  /* Color Palette — Light Theme */
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-ink: #4f46e5;
-  --primary-soft: #eef2ff;
-  --secondary: #7c3aed;
-  --accent: #0d9488;
-  --accent-soft: #f0fdfa;
-  --accent-ink: #0f766e;
-
-  --bg: #f8fafc;
+  /* Brand & Reference Palette — Light Mode */
+  --canvas-blue: #d8e2fa;
   --surface: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --surface-subtle: #f3f3f3;
+  --surface-elevated: #ffffff;
+  --ink-black: #080808;
 
-  --text: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --text-on-subtle-muted: #475569;
+  --text: #111111;
+  --text-secondary: #4b5563;
+  --text-muted: #5b606c;
+  --text-on-subtle-muted: #4b5563;
 
-  --success: #10b981;
-  --verified: #047857;
-  --verified-bg: #ecfdf5;
-  --verified-border: #a7f3d0;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+
+  /* Creative Bento Accents (paired strictly with dark readable --on-accent ink) */
+  --periwinkle: #97b5fa;
+  --periwinkle-soft: #b5caf8;
+  --periwinkle-tint: #eef3fe;
+  --yellow: #efbe50;
+  --peach-soft: #fde7c8;
+  --pink: #e995f5;
+  --orange: #f78d2d;
+  --mint: #c7ebd7;
+  --lavender: #e8ddfb;
+  --on-accent: #111111;
+
+  /* Semantic Status Colors */
+  --success: #16a34a;
+  --verified: #166534;
+  --verified-bg: #dcfce7;
+  --verified-border: #86efac;
 
   --warning: #f59e0b;
   --warning-text: #92400e;
-  --warning-bg: #fffbeb;
+  --warning-bg: #fef3c7;
   --warning-border: #fcd34d;
 
   --error-text: #b91c1c;
   --error-bg: #fef2f2;
   --error-border: #fecaca;
 
+  --info-text: #1d4ed8;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+
+  /* Primary Actions */
+  --cta-bg: #080808;
+  --cta-fg: #ffffff;
+  --cta-hover: #262626;
+  --primary: #080808;
+  --primary-hover: #262626;
+  --primary-ink: #111111;
+  --primary-soft: #eef3fe;
+
   /* Typography Families */
-  --font-heading: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Inter', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Outfit', 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Responsive Typography Scale (rem) */
-  --text-hero: clamp(2rem, 3.6vw, 3.25rem);
-  --text-page: clamp(1.625rem, 2.2vw, 2rem);
+  /* Responsive Typography Scale (rem + clamp) */
+  --text-hero: clamp(2.125rem, 4.3vw, 4.125rem);
+  --text-greeting: clamp(1.625rem, 2.3vw, 2.25rem);
+  --text-page: clamp(1.75rem, 2vw, 2.125rem);
   --text-section: clamp(1.25rem, 1.5vw, 1.5rem);
-  --text-card: 1.0625rem;
+  --text-card: clamp(1.0625rem, 1.25vw, 1.25rem);
+  --text-stat: clamp(2rem, 2.5vw, 2.625rem);
   --text-body: 1rem;
   --text-nav: 0.875rem;
-  --text-btn: 0.875rem;
+  --text-btn: 0.9rem;
   --text-cite: 0.8125rem;
   --text-meta: 0.78rem;
-  --text-stat: clamp(1.75rem, 2.4vw, 2.25rem);
   --text-code: 0.84375rem;
 
-  /* Spacing System (4px increments) */
+  /* Spacing System */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -66,66 +88,86 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Radii, Shadows, Z-Index & Motion */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* Border Radii & Surfaces */
+  --radius-control: 12px;
+  --radius-sm: 10px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
+  --radius-shell: 34px;
+  --radius-pill: 9999px;
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+  --shadow-shell: 0 24px 60px rgba(17, 24, 39, 0.08);
+  --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.04);
+  --shadow-md: 0 10px 26px rgba(17, 24, 39, 0.07);
 
-  --z-header: 20;
-  --z-popover: 30;
-  --z-backdrop: 45;
-  --z-sidebar: 50;
-  --z-modal: 60;
+  --z-header: 30;
+  --z-popover: 45;
+  --z-backdrop: 55;
+  --z-drawer: 60;
+  --z-modal: 75;
 
-  --duration-fast: 160ms;
+  --duration-btn: 150ms;
+  --duration-fast: 175ms;
   --duration-base: 220ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
-  --transition-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.28);
-  --sidebar-width: 232px;
-  --sidebar-collapsed-width: 68px;
+  --focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.34);
 }
 
 [data-theme='dark'] {
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-subtle: #1e293b;
-  --border: #334155;
-  --border-strong: #475569;
+  --canvas-blue: #0b0f1a;
+  --surface: #121722;
+  --surface-subtle: #1c2231;
+  --surface-elevated: #171d2b;
+  --ink-black: #080808;
 
-  --text: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-on-subtle-muted: #cbd5e1;
+  --text: #f9fafb;
+  --text-secondary: #d1d5db;
+  --text-muted: #9ca3af;
+  --text-on-subtle-muted: #d1d5db;
 
-  /* Keep solid --primary dark enough for >= 6.2:1 contrast with white text */
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-ink: #a5b4fc;
-  --primary-soft: rgba(99, 102, 241, 0.20);
-  --secondary: #8b5cf6;
-  --accent: #14b8a6;
-  --accent-soft: rgba(20, 184, 166, 0.16);
-  --accent-ink: #5eead4;
+  --border: #2c3447;
+  --border-strong: #3e4963;
 
-  --verified: #34d399;
-  --verified-bg: rgba(16, 185, 129, 0.15);
-  --verified-border: rgba(52, 211, 153, 0.38);
+  /* Saturated pastel surfaces remain legible with dark --on-accent ink,
+     while dark tints use high-contrast pale text where needed */
+  --periwinkle: #8aaaf8;
+  --periwinkle-soft: #9bb7f9;
+  --periwinkle-tint: #1f2942;
+  --yellow: #eab543;
+  --peach-soft: #f5c68a;
+  --pink: #e28bee;
+  --orange: #f48729;
+  --mint: #b2e2c7;
+  --lavender: #d8caf8;
+  --on-accent: #111111;
+
+  --cta-bg: #f9fafb;
+  --cta-fg: #080808;
+  --cta-hover: #e5e7eb;
+  --primary: #f9fafb;
+  --primary-hover: #e5e7eb;
+  --primary-ink: #b5caf8;
+  --primary-soft: rgba(151, 181, 250, 0.16);
+
+  --verified: #4ade80;
+  --verified-bg: rgba(22, 163, 74, 0.18);
+  --verified-border: rgba(74, 222, 128, 0.38);
 
   --warning-text: #fcd34d;
-  --warning-bg: rgba(245, 158, 11, 0.15);
+  --warning-bg: rgba(245, 158, 11, 0.16);
   --warning-border: rgba(252, 211, 77, 0.38);
 
   --error-text: #fca5a5;
-  --error-bg: rgba(239, 68, 68, 0.15);
+  --error-bg: rgba(239, 68, 68, 0.16);
   --error-border: rgba(252, 165, 165, 0.38);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.42);
-  --focus-ring: 0 0 0 3px rgba(165, 180, 252, 0.35);
+  --info-text: #93c5fd;
+  --info-bg: rgba(59, 130, 246, 0.18);
+  --info-border: rgba(147, 197, 253, 0.38);
+
+  --shadow-shell: 0 28px 70px rgba(0, 0, 0, 0.55);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 3px rgba(151, 181, 250, 0.45);
 }

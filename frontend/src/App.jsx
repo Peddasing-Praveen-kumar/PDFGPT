@@ -12,10 +12,10 @@ import {
   uploadPastedNotes,
 } from './api';
 import ChatPanel from './components/ChatPanel';
-import HeaderBar from './components/HeaderBar';
 import PasteNotesModal from './components/PasteNotesModal';
-import SidebarNav from './components/SidebarNav';
 import SourcePanel from './components/SourcePanel';
+import FloatingNav from './components/bento/FloatingNav';
+import StudioSubNav from './components/bento/StudioSubNav';
 
 const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
 const LandingView = lazy(() => import('./components/LandingView'));
@@ -27,6 +27,8 @@ const MindMapView = lazy(() => import('./components/MindMapView'));
 const TutorNotesView = lazy(() => import('./components/TutorNotesView'));
 const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
 const EvalLabView = lazy(() => import('./components/EvalLabView'));
+
+const STUDIO_VIEWS = new Set(['recovery', 'quiz', 'flashcards', 'mindmap', 'studio']);
 
 function makeId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -99,8 +101,7 @@ class ViewErrorBoundary extends Component {
 
 export default function App() {
   const [activeView, setActiveView] = useState('chat');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [studioSubTab, setStudioSubTab] = useState('tutor');
   const [sourceCollapsed, setSourceCollapsed] = useState(false);
 
   const [theme, setTheme] = useState(() => {
@@ -444,37 +445,51 @@ export default function App() {
     input?.click();
   };
 
+  const handleOpenStudioTab = (tab) => {
+    setStudioSubTab(tab);
+    setActiveView('studio');
+  };
+
+  const handleQuickAskFromOverview = (q) => {
+    setActiveView('chat');
+    setTimeout(() => {
+      handleAskQuestion(q);
+    }, 30);
+  };
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="app-shell">
-        <HeaderBar
-          activeDoc={activeDoc}
-          isUploading={isUploading}
-          modelId={modelId}
-          defaultModelId={defaultModelId}
-          onModelChange={setModelId}
-          groqKeyConfigured={groqKeyConfigured}
-          onUploadFile={handleUploadFile}
-          onOpenPasteModal={() => setPasteModalOpen(true)}
-          theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
-          onOpenLanding={() => setActiveView('landing')}
-          activeView={activeView}
-        />
-
-        <div className="platform-body">
-          <SidebarNav
+      <div className="periwinkle-outer-canvas">
+        <div className={`creative-app-shell ${activeView === 'chat' ? 'shell-chat-focus' : ''}`}>
+          <FloatingNav
             activeView={activeView}
+            studioSubTab={studioSubTab}
             onSelectView={setActiveView}
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-            mobileOpen={mobileMenuOpen}
-            onCloseMobile={() => setMobileMenuOpen(false)}
+            onSelectStudioView={handleOpenStudioTab}
+            onOpenLanding={() => setActiveView('landing')}
+            activeDoc={activeDoc}
             docCount={documents.length}
+            isUploading={isUploading}
+            modelId={modelId}
+            defaultModelId={defaultModelId}
+            onModelChange={setModelId}
+            groqKeyConfigured={groqKeyConfigured}
+            onUploadFile={handleUploadFile}
+            onOpenPasteModal={() => setPasteModalOpen(true)}
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           />
 
-          <div className="platform-content">
+          <div className="shell-main-body">
+            {STUDIO_VIEWS.has(activeView) && (
+              <StudioSubNav
+                activeView={activeView}
+                studioSubTab={studioSubTab}
+                onSelectView={setActiveView}
+                onSelectStudioTab={handleOpenStudioTab}
+              />
+            )}
+
             {activeView === 'chat' ? (
               <main
                 className={`workspace-grid ${sourceCollapsed ? 'source-collapsed' : ''}`}
@@ -517,6 +532,7 @@ export default function App() {
                   selectedCitation={selectedCitation}
                   collapsed={sourceCollapsed}
                   onToggleCollapse={() => setSourceCollapsed((c) => !c)}
+                  onNavigate={setActiveView}
                 />
               </main>
             ) : (
@@ -532,50 +548,64 @@ export default function App() {
                   onReturnToChat={() => setActiveView('chat')}
                 >
                   <Suspense fallback={<ViewLoader />}>
-                  {activeView === 'overview' && (
-                    <OverviewDashboard
-                      activeDoc={activeDoc}
-                      documents={documents}
-                      onNavigate={setActiveView}
-                      onTriggerUpload={triggerHeaderUpload}
-                    />
-                  )}
-                  {activeView === 'landing' && (
-                    <LandingView
-                      onStartLearning={() => setActiveView('overview')}
-                      onTriggerUpload={triggerHeaderUpload}
-                    />
-                  )}
-                  {activeView === 'documents' && (
-                    <DocumentsView
-                      documents={documents}
-                      activeDoc={activeDoc}
-                      selectedDocIds={selectedDocIds}
-                      onToggleSelectedDoc={handleToggleSelectedDoc}
-                      onUploadFile={handleUploadFile}
-                      isUploading={isUploading}
-                      onDocumentsChanged={handleDocumentsChanged}
-                      onOpenChat={() => setActiveView('chat')}
-                    />
-                  )}
-                  {activeView === 'recovery' && (
-                    <RecoveryView activeDoc={activeDoc} documents={documents} />
-                  )}
-                  {activeView === 'quiz' && (
-                    <QuizLabView activeDoc={activeDoc} documents={documents} />
-                  )}
-                  {activeView === 'flashcards' && (
-                    <FlashcardsView activeDoc={activeDoc} documents={documents} />
-                  )}
-                  {activeView === 'mindmap' && (
-                    <MindMapView activeDoc={activeDoc} documents={documents} theme={theme} />
-                  )}
-                  {activeView === 'studio' && (
-                    <TutorNotesView activeDoc={activeDoc} documents={documents} />
-                  )}
-                  {activeView === 'analytics' && (
-                    <AnalyticsView activeDoc={activeDoc} theme={theme} />
-                  )}
+                    {activeView === 'overview' && (
+                      <OverviewDashboard
+                        activeDoc={activeDoc}
+                        documents={documents}
+                        modelId={modelId}
+                        isAsking={isAsking}
+                        onNavigate={setActiveView}
+                        onSelectStudioTab={handleOpenStudioTab}
+                        onQuickAsk={handleQuickAskFromOverview}
+                        onTriggerUpload={triggerHeaderUpload}
+                        onOpenPasteModal={() => setPasteModalOpen(true)}
+                      />
+                    )}
+                    {activeView === 'landing' && (
+                      <LandingView
+                        onStartLearning={() => setActiveView('overview')}
+                        onOpenChat={() => setActiveView('chat')}
+                        onNavigate={setActiveView}
+                        onTriggerUpload={triggerHeaderUpload}
+                        onOpenPasteModal={() => setPasteModalOpen(true)}
+                      />
+                    )}
+                    {activeView === 'documents' && (
+                      <DocumentsView
+                        documents={documents}
+                        activeDoc={activeDoc}
+                        selectedDocIds={selectedDocIds}
+                        onToggleSelectedDoc={handleToggleSelectedDoc}
+                        onUploadFile={handleUploadFile}
+                        onOpenPasteModal={() => setPasteModalOpen(true)}
+                        isUploading={isUploading}
+                        onDocumentsChanged={handleDocumentsChanged}
+                        onOpenChat={() => setActiveView('chat')}
+                        onNavigate={setActiveView}
+                      />
+                    )}
+                    {activeView === 'recovery' && (
+                      <RecoveryView activeDoc={activeDoc} documents={documents} />
+                    )}
+                    {activeView === 'quiz' && (
+                      <QuizLabView activeDoc={activeDoc} documents={documents} />
+                    )}
+                    {activeView === 'flashcards' && (
+                      <FlashcardsView activeDoc={activeDoc} documents={documents} />
+                    )}
+                    {activeView === 'mindmap' && (
+                      <MindMapView activeDoc={activeDoc} documents={documents} theme={theme} />
+                    )}
+                    {activeView === 'studio' && (
+                      <TutorNotesView
+                        activeDoc={activeDoc}
+                        documents={documents}
+                        defaultTab={studioSubTab}
+                      />
+                    )}
+                    {activeView === 'analytics' && (
+                      <AnalyticsView activeDoc={activeDoc} theme={theme} />
+                    )}
                     {activeView === 'eval' && <EvalLabView theme={theme} />}
                   </Suspense>
                 </ViewErrorBoundary>

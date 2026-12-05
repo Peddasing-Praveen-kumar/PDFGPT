@@ -137,3 +137,23 @@ git checkout 7241529
   - Active v3.2 release branch: `polish/v3.2`
   - Roll back to v3.1 stabilized baseline: `git checkout stabilization/v3.1` (`ce72327`)
   - Roll back to v1.0 baseline: `git checkout 7241529`
+
+
+---
+
+## Workshop AI 5.0 — Creative Bento Intelligence (`design/workshop-ai-v5-creative-bento`)
+
+- **Brand & Visual Identity:** `workshop.` (*"Miss a workshop, not the knowledge."* · *"Knowledge without limits."*) featuring a soft periwinkle `#D8E2FA` outer canvas, floating pill top navigation (`FloatingNav.jsx`), 3-column Creative Bento dashboard (`OverviewDashboard.jsx`), luminous state-driven SVG/CSS `AIOrb.jsx`, `Outfit` + `Plus Jakarta Sans` self-hosted typography, and original geometric SVG illustrations (`Illustrations.jsx`).
+- **v5.0 Verification & Architecture Reports:**
+  - [UI Redesign Report V5](UI_REDESIGN_REPORT_V5.md) — Executive summary, modified file list, and protected backend/OpenAPI/SQLite parity proof
+  - [Design System V5](DESIGN_SYSTEM_V5.md) — Color palette, spacing/radii, SVG logo & illustration specs, and AI Orb state rules
+  - [Visual Audit Report](VISUAL_AUDIT_REPORT.md) — Real Chrome `V5-01`–`V5-05` defect register, before/after screenshot inventory, and scored **96.0 / 100** rubric
+  - [Typography Guide](TYPOGRAPHY_GUIDE.md) — `Outfit`, `Plus Jakarta Sans`, `JetBrains Mono`, Chrome computed sizes, and `50,308 B` initial `.woff2` budget
+  - [Accessibility Report](ACCESSIBILITY_REPORT.md) — `15/15` clean `axe-core` WCAG 2.2 AA scans, `30/30` viewport reflow sweep, modal focus trapping, and mobile drawer checks
+  - [Test Report](TEST_REPORT.md) — `19/19` backend pytest, `7/7` Vitest, and real Chrome E2E core RAG verification
+  - [Performance Report](PERFORMANCE_REPORT.md) — `145.11 kB` main JS gzip, `11.67 kB` CSS gzip, `4` initial `.woff2` (`50.3 kB`), and `vite preview` lab metrics (`956 ms` LCP, `0.0062` CLS)
+- **Safe Git Rollback Points:**
+  - v5.0 Creative Bento branch: `design/workshop-ai-v5-creative-bento`
+  - v3.2 stabilized UI branch: `git checkout polish/v3.2` (`35a4eac`)
+  - v3.1 backend+frontend branch: `git checkout stabilization/v3.1` (`ce72327`)
+  - v1.0 baseline: `git checkout 7241529`

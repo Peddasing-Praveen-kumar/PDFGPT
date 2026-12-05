@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmit }) {
   const [title, setTitle] = useState('Pasted Workshop Notes.txt');
   const [text, setText] = useState('');
+  const dialogRef = useRef(null);
   const bodyInputRef = useRef(null);
   const openerFocusRef = useRef(null);
 
@@ -12,11 +13,29 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
     openerFocusRef.current = document.activeElement;
     setText('');
     const timer = setTimeout(() => bodyInputRef.current?.focus(), 20);
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && !isSubmitting) {
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       clearTimeout(timer);
@@ -50,17 +69,17 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
         }
       }}
     >
-      <div className="modal-card">
+      <div className="modal-card" ref={dialogRef}>
         <div className="modal-header">
           <h2 id="paste-modal-title">Paste Workshop Notes</h2>
           <button
             type="button"
-            className="icon-btn"
+            className="icon-pill-btn"
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close modal"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
