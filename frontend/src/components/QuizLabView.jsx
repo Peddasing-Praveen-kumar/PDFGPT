@@ -4,7 +4,7 @@ import { fetchQuizAttempts, generateQuiz, submitQuiz } from '../api';
 import SourceCard from './SourceCard';
 import { QuizTrophyIllustration } from './bento/Illustrations';
 
-export default function QuizLabView({ activeDoc, documents }) {
+export default function QuizLabView({ activeDoc, documents, modelId }) {
   const [topic, setTopic] = useState('Workshop Lab Exercises & Rules');
   const [difficulty, setDifficulty] = useState('intermediate');
   const [questionCount, setQuestionCount] = useState(4);
@@ -58,6 +58,7 @@ export default function QuizLabView({ activeDoc, documents }) {
         difficulty,
         question_types: questionTypes,
         language,
+        model: modelId || undefined,
       });
       setQuiz(created);
     } catch (err) {
@@ -73,7 +74,7 @@ export default function QuizLabView({ activeDoc, documents }) {
     setSubmitting(true);
     setError(null);
     try {
-      const scored = await submitQuiz({ quiz_id: quiz.quiz_id, answers });
+      const scored = await submitQuiz({ quiz_id: quiz.quiz_id, answers, model: modelId || undefined });
       setResult(scored);
       setAttempts((prev) => [scored, ...prev]);
     } catch (err) {
@@ -96,7 +97,7 @@ export default function QuizLabView({ activeDoc, documents }) {
         <div className="page-bento-header accent-banner-orange">
           <div>
             <span className="page-kicker">Interactive Assessment Studio</span>
-            <h2>Smart Quiz Lab</h2>
+            <h1>Smart Quiz Lab</h1>
             <p className="muted-sm">
               Practice with note-grounded questions. Reference answers stay locked until submission, with deterministic MCQ grading and verified citations.
             </p>
@@ -199,9 +200,9 @@ export default function QuizLabView({ activeDoc, documents }) {
           <form className="quiz-runner-card" onSubmit={handleSubmit}>
             <div className="quiz-runner-head">
               <div>
-                <h3>
+                <h2>
                   {quiz.topic} ({quiz.questions.length} questions)
-                </h3>
+                </h2>
                 <span className="muted-sm">
                   Answered {answeredCount} of {quiz.questions.length}
                 </span>
@@ -284,7 +285,7 @@ export default function QuizLabView({ activeDoc, documents }) {
                   />
                 </svg>
                 <div className="quiz-score-copy">
-                  <h3>Quiz Result: {result.score_pct}%</h3>
+                  <h2>Quiz Result: {result.score_pct}%</h2>
                   <p>
                     {result.correct_count} of {result.total_count} questions answered correctly.
                   </p>
@@ -346,7 +347,7 @@ export default function QuizLabView({ activeDoc, documents }) {
 
         {attempts.length > 0 && (
           <div className="attempts-card">
-            <h4>Recent Quiz Attempts</h4>
+            <h2>Recent Quiz Attempts</h2>
             <div className="attempts-list">
               {attempts.slice(0, 6).map((a) => (
                 <div key={a.attempt_id} className="attempt-row">

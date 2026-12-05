@@ -117,7 +117,7 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
   return { nodes, edges };
 }
 
-export default function MindMapView({ activeDoc, documents, theme = 'light' }) {
+export default function MindMapView({ activeDoc, documents, theme = 'light', modelId }) {
   const [topic, setTopic] = useState('Workshop Concept Architecture');
   const [mapData, setMapData] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -139,7 +139,7 @@ export default function MindMapView({ activeDoc, documents, theme = 'light' }) {
     setActiveCitation(null);
     try {
       const docIds = activeDoc ? [activeDoc.doc_id] : documents.map((d) => d.doc_id).slice(0, 1);
-      const data = await generateMindMap({ topic, doc_ids: docIds });
+      const data = await generateMindMap({ topic, doc_ids: docIds, model: modelId || undefined });
       setMapData(data);
       if (data.nodes?.length > 0) setSelectedNode(data.nodes[0]);
     } catch (err) {
@@ -155,7 +155,7 @@ export default function MindMapView({ activeDoc, documents, theme = 'light' }) {
         <div className="page-bento-header accent-banner-lavender">
           <div>
             <span className="page-kicker">Visual Knowledge Graph</span>
-            <h2>Interactive Concept Mind Map</h2>
+            <h1>Interactive Concept Mind Map</h1>
             <p className="muted-sm">
               Explore concept links grounded directly in your handouts. Select any node to inspect verified source quotations.
             </p>
@@ -217,7 +217,7 @@ export default function MindMapView({ activeDoc, documents, theme = 'light' }) {
                         <span className="warning-pill">Supplementary Link</span>
                       )}
                     </div>
-                    <h3>{selectedNode.label}</h3>
+                    <h2>{selectedNode.label}</h2>
                     <p>{selectedNode.summary || 'Click citations below to inspect the source passage.'}</p>
 
                     {selectedNode.citations?.length > 0 && (
@@ -278,7 +278,7 @@ export default function MindMapView({ activeDoc, documents, theme = 'light' }) {
         ) : (
           <div className="empty-bento-card">
             <ConnectedNetworkIllustration className="empty-art-lg" />
-            <h3>No mind map built yet</h3>
+            <h2>No mind map built yet</h2>
             <p>Generate a concept graph from your active notes to explore connected topics visually.</p>
           </div>
         )}

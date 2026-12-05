@@ -1,5 +1,26 @@
 # Changelog — Workshop AI
 
+## [5.1.0] — Strict Live Debugging, Chatbot Repair & Accessibility Hardening (`hotfix/workshop-ai-v5.1`)
+
+### Fixed
+- **Groq Rate-Limit Fail-Fast, `gpt-oss` Reasoning & Stream Error Handling (`backend/app/llm.py`):**
+  - Eliminated ~19-second retry freezes when Groq returns HTTP `429` with `x-should-retry: false` or multi-minute `retry-after`, now failing fast with HTTP `429`, parsed cooldown notice (org IDs stripped), and top-bar model switcher guidance.
+  - Set `reasoning_effort="low"` automatically for `openai/gpt-oss-*` models (cutting hidden reasoning tokens `-55.7%` and latency `-30.2%`) and added `max_completion_tokens=1100` with clean HTTP `400` optional-parameter stripping.
+  - Updated `_consume_sse_stream` to read error payloads (`404`/`400`/`429`) instead of emitting generic status text, and raised explicit `GroqServiceError(502, "groq_invalid_response")` when streamed output contains empty `content`.
+- **Unicode Citation Brackets & Escaped Newlines (`backend/app/llm.py`):**
+  - Expanded `_CITATION_TOKEN_RE` to normalize both ASCII (`[P2]`) and fullwidth Unicode (`【P2】`) inline citation brackets into clickable `[N]` pills, and unescaped literal double-escaped markdown newlines (`\n\n`) outside code contexts.
+- **SSE Client EOF/CRLF Parsing & Streaming UX (`frontend/src/api.js`, `ChatPanel.jsx`):**
+  - Added shared `dispatchSseFrame`, `\r?\n\r?\n` CRLF frame parsing, and trailing buffer flush at stream EOF so final `verified` frames are never dropped.
+  - Replaced token-level smooth scroll thrashing with `behavior: 'auto'` during streaming and added readable progressive `formatStreamingPreview`.
+- **Overview Quick Ask Race Condition & Request Cancellation Safety (`App.jsx`, `OverviewDashboard.jsx`, `ChatPanel.jsx`):**
+  - Added synchronous `isAskingRef`, monotonically increasing `activeRequestIdRef`, and `abortReasonRef` (`'stop'` vs `'reset'`); removed the fragile `setTimeout(..., 30)` Quick Ask race; cleared stale chat threads cleanly when all documents are deleted; guarded starter, followup, and Quick Ask controls on `!activeDoc || isAsking || isUploading`.
+- **Accessible Top-Bar Labels, Model Propagation, Flashcard Spacebar & `axe-core` Hierarchy (`FloatingNav.jsx`, Studio views, `styles.css`):**
+  - Added `aria-label` attributes on `Paste Notes`, Upload/Replace, and brand buttons (fixing `1366×768` and `390×844` empty accessible names) and `<datalist>` model suggestions on `#model-id-input`.
+  - Propagated `modelId` to all Learning Studio modules (`RecoveryView`, `QuizLabView`, `FlashcardsView`, `MindMapView`, `TutorNotesView`), added global `Space` card flip shortcut (`FlashcardsView`), wrapped non-chat views in `<motion.main>`, removed duplicate `banner` landmark in `OverviewDashboard`, and normalized `h1 -> h2 -> h3` semantic headings cleanly to `0` `axe-core` violations.
+
+### Added
+- **v5.1 Regression Tests & Audit Reports:** Added `4` backend tests in `backend/tests/test_llm_citations.py` (`23/23` total passing), `1` multi-scenario v5.1 regression test in `frontend/src/__tests__/WorkshopAI.test.jsx` (`8/8` total passing), expanded `frontend/e2e/browser_workflow.mjs`, and published `CHATBOT_ROOT_CAUSE_REPORT.md`, `DEFECT_REGISTER_V5_1.md`, `LIVE_INTEGRATION_REPORT.md`, and `REGRESSION_TEST_REPORT.md`.
+
 ## [5.0.0] — Creative Bento Intelligence Redesign (`design/workshop-ai-v5-creative-bento`)
 
 ### Added

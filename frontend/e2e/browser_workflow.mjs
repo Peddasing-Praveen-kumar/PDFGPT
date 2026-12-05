@@ -34,11 +34,13 @@ async function askAndWaitWithRetry(page, question, retries = 3) {
     const testId = await lastCard.getAttribute('data-testid');
     if (testId === 'assistant-message') return;
     const retryBtn = lastCard.getByRole('button', { name: /Retry Question/i });
-    if (await retryBtn.isVisible().catch(() => false)) {
+    if (i < retries - 1 && (await retryBtn.isVisible().catch(() => false))) {
       await page.waitForTimeout(1000);
       await retryBtn.click();
     }
   }
+  const finalErr = await cardsLocator.last().innerText().catch(() => 'Unknown error');
+  throw new Error(`Chat question "${question}" did not produce an assistant answer after ${retries} attempts: ${finalErr}`);
 }
 
 async function main() {
@@ -64,6 +66,13 @@ async function main() {
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
   await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+
+  // Optional E2E_MODEL override via UI Model Popover (tests configurable model switcher cleanly too)
+  if (process.env.E2E_MODEL) {
+    await page.getByRole('button', { name: /Active model/i }).click();
+    await page.getByLabel(/Groq Model ID/i).fill(process.env.E2E_MODEL);
+    await page.getByRole('button', { name: /^Apply$/i }).click();
+  }
 
   // Verify Outfit + Plus Jakarta Sans fonts loaded on 1366x768 student laptop viewport
   const laptopFonts = await page.evaluate(async () => {
@@ -141,7 +150,8 @@ async function main() {
     throw new Error(`Expected multi-doc comparison referencing both files, got: ${multiText}`);
   }
 
-  // 8. Verify v5 Overview Bento, AI Orb, Landing, Insights dropdown & Eval Lab
+  // 8. Verify v5 Overview Bento, AI Orb, Paste Notes accessible button, Overview Quick Ask, Reload + History, and Landing
+  await page.getByRole('button', { name: /Paste Notes/i }).waitFor({ timeout: 5000 });
   await page.locator('.sidebar-nav-item').filter({ hasText: /^Overview$/i }).click();
   await page.locator('.ai-orb-card').waitFor({ timeout: 5000 });
   const orbFontCheck = await page.evaluate(() => ({
@@ -149,6 +159,24 @@ async function main() {
     overflow: document.documentElement.scrollWidth - window.innerWidth,
   }));
   if (orbFontCheck.overflow > 0) throw new Error(`Overview 1366px overflow: ${orbFontCheck.overflow}`);
+
+  // Test Quick Ask directly from Overview Bento Dashboard
+  const preQuickCount = await page.locator('[data-testid="assistant-message"]').count();
+  await page.getByLabel('Quick question to AI Assistant').fill('Where are instructors located?');
+  await page.getByRole('button', { name: 'Send quick question' }).click();
+  await page.waitForFunction(
+    (expected) => document.querySelectorAll('[data-testid="assistant-message"]').length > expected,
+    preQuickCount,
+    { timeout: 30000 }
+  );
+
+  // Verify Reload persistence of active document and Conversation History drawer
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('[data-testid="document-status-pill"]').filter({ hasText: 'workshop_handout_v2.txt' }).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: /History/i }).click();
+  await page.locator('.history-item').first().waitFor({ timeout: 5000 });
+  await page.locator('.history-item').first().click();
+  await page.locator('[data-testid="assistant-message"]').first().waitFor({ timeout: 5000 });
 
   // 9. Back to AI Chat -> Check 200% browser text scaling + 320px reflow + mobile citation card
   await page.locator('.sidebar-nav-item').filter({ hasText: /^AI Chat/i }).click();

@@ -234,34 +234,50 @@ export async function streamChatQuestion({
   let buffer = '';
   let verifiedResult = null;
 
+  const dispatchSseFrame = (rawEvt) => {
+    const lines = rawEvt.split(/\r?\n/);
+    let eventType = 'message';
+    const dataLines = [];
+    for (const ln of lines) {
+      if (ln.startsWith('event:')) eventType = ln.slice(6).trim();
+      if (ln.startsWith('data:')) dataLines.push(ln.slice(5).trim());
+    }
+    const dataStr = dataLines.join('\n').trim();
+    if (!dataStr) return;
+
+    const parsed = JSON.parse(dataStr);
+    if (eventType === 'delta' && onDelta) {
+      onDelta(parsed.token || '');
+    } else if (eventType === 'verified') {
+      verifiedResult = parsed;
+    } else if (eventType === 'error') {
+      const err = new Error(parsed.message || 'Groq streaming error.');
+      err.errorType = parsed.error_type || 'groq_unavailable';
+      err.status = parsed.status_code || 503;
+      throw err;
+    }
+  };
+
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+    if (value) {
+      buffer += decoder.decode(value, { stream: !done });
+    } else if (done) {
+      buffer += decoder.decode();
+    }
 
-    const events = buffer.split('\n\n');
-    buffer = events.pop() || '';
+    const events = buffer.split(/\r?\n\r?\n/);
+    buffer = done ? '' : (events.pop() || '');
     for (const rawEvt of events) {
-      const lines = rawEvt.split('\n');
-      let eventType = 'message';
-      let dataStr = '';
-      for (const ln of lines) {
-        if (ln.startsWith('event:')) eventType = ln.slice(6).trim();
-        if (ln.startsWith('data:')) dataStr += ln.slice(5).trim();
-      }
-      if (!dataStr) continue;
-      const parsed = JSON.parse(dataStr);
-      if (eventType === 'delta' && onDelta) {
-        onDelta(parsed.token || '');
-      } else if (eventType === 'verified') {
-        verifiedResult = parsed;
-      } else if (eventType === 'error') {
-        const err = new Error(parsed.message || 'Groq streaming error.');
-        err.errorType = parsed.error_type || 'groq_unavailable';
-        err.status = parsed.status_code || 503;
-        throw err;
+      if (rawEvt.trim()) {
+        dispatchSseFrame(rawEvt);
       }
     }
+    if (done) break;
+  }
+
+  if (buffer.trim()) {
+    dispatchSseFrame(buffer);
   }
 
   if (!verifiedResult) {

@@ -4,7 +4,7 @@ import { fetchFlashcards, generateFlashcards, reviewFlashcard } from '../api';
 import SourceCard from './SourceCard';
 import { FlashcardDeckIllustration } from './bento/Illustrations';
 
-export default function FlashcardsView({ activeDoc, documents }) {
+export default function FlashcardsView({ activeDoc, documents, modelId }) {
   const [topic, setTopic] = useState('Key Workshop Concepts');
   const [count, setCount] = useState(6);
   const [cards, setCards] = useState([]);
@@ -40,6 +40,9 @@ export default function FlashcardsView({ activeDoc, documents }) {
         setFlipped(false);
         setActiveCitation(null);
         setIdx((prev) => (prev - 1 + cards.length) % cards.length);
+      } else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') {
+        e.preventDefault();
+        setFlipped((f) => !f);
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -52,7 +55,12 @@ export default function FlashcardsView({ activeDoc, documents }) {
     setError(null);
     try {
       const docIds = activeDoc ? [activeDoc.doc_id] : documents.map((d) => d.doc_id).slice(0, 1);
-      const created = await generateFlashcards({ doc_ids: docIds, topic, count: Number(count) });
+      const created = await generateFlashcards({
+        doc_ids: docIds,
+        topic,
+        count: Number(count),
+        model: modelId || undefined,
+      });
       setCards((prev) => [...created, ...prev]);
       setIdx(0);
       setFlipped(false);
@@ -87,7 +95,7 @@ export default function FlashcardsView({ activeDoc, documents }) {
         <div className="page-bento-header accent-banner-pink">
           <div>
             <span className="page-kicker">Spaced Active Recall (SM-2)</span>
-            <h2>Flashcards &amp; Spaced Repetition</h2>
+            <h1>Flashcards &amp; Spaced Repetition</h1>
             <p className="muted-sm">
               Study grounded concepts with transparent SM-2 scheduling intervals and arrow-key navigation.
             </p>
@@ -222,7 +230,7 @@ export default function FlashcardsView({ activeDoc, documents }) {
         ) : (
           <div className="empty-bento-card">
             <FlashcardDeckIllustration className="empty-art-lg" />
-            <h3>Your deck is empty</h3>
+            <h2>Your deck is empty</h2>
             <p>Upload a handout and generate your first SM-2 flashcard deck above.</p>
           </div>
         )}

@@ -149,7 +149,7 @@ export default function DocumentsView({
         <div className="page-bento-header surface-white-soft">
           <div>
             <span className="page-kicker">Documents &amp; Library</span>
-            <h2>Document Library</h2>
+            <h1>Document Library</h1>
             <p className="muted-sm">
               Manage uploaded PDF, TXT, and pasted notes, inspect cached duplicates, and select multiple versions for comparison.
             </p>
@@ -272,7 +272,7 @@ export default function DocumentsView({
             {filtered.length === 0 ? (
               <div className="empty-bento-card">
                 <EmptyLibraryIllustration className="empty-art-lg" />
-                <h3>No matching handouts</h3>
+                <h2>No matching handouts</h2>
                 <p>Upload a text-based PDF, TXT handout, or paste your notes to populate your workspace library.</p>
                 <button
                   type="button"
@@ -413,7 +413,7 @@ export default function DocumentsView({
           {previewDoc && (
             <div className="doc-preview-col">
               <div className="doc-preview-head">
-                <h3>Preview: {previewDoc.filename}</h3>
+                <h2>Preview: {previewDoc.filename}</h2>
                 <button
                   type="button"
                   className="icon-pill-btn"
@@ -455,7 +455,7 @@ export default function DocumentsView({
           >
             <div className="modal-card">
               <div className="modal-header">
-                <h3 id="delete-modal-title">Delete Handout?</h3>
+                <h2 id="delete-modal-title">Delete Handout?</h2>
                 <button
                   type="button"
                   className="icon-pill-btn"

@@ -39,6 +39,37 @@ const EVIDENCE_BADGES = {
   insufficient: { label: 'Insufficient Evidence', cls: 'ev-insufficient' },
 };
 
+function formatStreamingPreview(rawDraft) {
+  const text = String(rawDraft || '');
+  const trimmed = text.trimStart();
+  if (!trimmed.startsWith('{')) return text;
+
+  const keyIdx = trimmed.indexOf('"answer"');
+  if (keyIdx === -1) return 'Drafting verified answer…';
+  const colonIdx = trimmed.indexOf(':', keyIdx + 8);
+  const startQuote = colonIdx === -1 ? -1 : trimmed.indexOf('"', colonIdx + 1);
+  if (startQuote === -1) return 'Drafting verified answer…';
+
+  let out = '';
+  let escaped = false;
+  for (let i = startQuote + 1; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (escaped) {
+      if (ch === 'n') out += '\n';
+      else if (ch === 't') out += '\t';
+      else out += ch;
+      escaped = false;
+    } else if (ch === '\\') {
+      escaped = true;
+    } else if (ch === '"') {
+      break;
+    } else {
+      out += ch;
+    }
+  }
+  return out || 'Drafting verified answer…';
+}
+
 export default function ChatPanel({
   activeDoc,
   documents = [],
@@ -100,7 +131,10 @@ export default function ChatPanel({
     const addedUser = messages.length > prevMsgCountRef.current && messages[messages.length - 1]?.kind === 'user';
     prevMsgCountRef.current = messages.length;
     if (addedUser || nearBottomRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      messagesEndRef.current?.scrollIntoView({
+        behavior: isAsking && streamingDraft ? 'auto' : 'smooth',
+        block: 'end',
+      });
     }
   }, [messages.length, isAsking, streamingDraft]);
 
@@ -556,6 +590,9 @@ export default function ChatPanel({
         )}
 
         <div className="messages-scroll" ref={messagesScrollRef} onScroll={handleScroll}>
+          {!(!activeDoc && messages.length === 0) && (
+            <h1 className="visually-hidden">Workshop AI Chat</h1>
+          )}
           {!activeDoc && messages.length === 0 ? (
             <div className="empty-upload-state">
               <div className="empty-upload-bento-card">
@@ -566,7 +603,7 @@ export default function ChatPanel({
                     caption="Drop PDF/TXT or paste your workshop notes"
                   />
                 </div>
-                <h2>What are we learning today?</h2>
+                <h1>What are we learning today?</h1>
                 <p>
                   Upload a text-based <strong>.pdf</strong> or <strong>.txt</strong> file or paste notes.
                   Every answer comes with clickable verbatim passages so you can verify facts fast.
@@ -616,7 +653,7 @@ export default function ChatPanel({
                           type="button"
                           className="followup-pill"
                           onClick={() => onAskQuestion(sq)}
-                          disabled={isAsking}
+                          disabled={isAsking || !activeDoc || isUploading}
                         >
                           {sq}
                         </button>
@@ -793,7 +830,7 @@ export default function ChatPanel({
                               type="button"
                               className="followup-pill"
                               onClick={() => onAskQuestion(fq)}
-                              disabled={isAsking}
+                              disabled={isAsking || !activeDoc || isUploading}
                             >
                               {fq}
                             </button>
@@ -826,7 +863,7 @@ export default function ChatPanel({
                           : 'Searching notes via Hybrid RAG and verifying citations…'}
                       </span>
                     </div>
-                    {streamingDraft && <pre className="stream-preview">{streamingDraft}</pre>}
+                    {streamingDraft && <pre className="stream-preview">{formatStreamingPreview(streamingDraft)}</pre>}
                   </div>
                 </div>
               )}

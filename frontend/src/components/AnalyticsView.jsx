@@ -53,7 +53,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
         <div className="page-bento-header accent-banner-dark-contrast">
           <div>
             <span className="page-kicker kicker-light">Insights &amp; Measured Telemetry</span>
-            <h2>Learning Analytics</h2>
+            <h1>Learning Analytics</h1>
             <p className="muted-banner">
               Transparent metrics computed directly from your recorded recovery steps, quiz scores,
               and flashcard reviews. Quiz scores reflect tested accuracy rather than guaranteed mastery.
@@ -90,7 +90,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
 
             <div className="analytics-grid">
               <div className="chart-card">
-                <h3>Recorded Topic Quiz Accuracy</h3>
+                <h2>Recorded Topic Quiz Accuracy</h2>
                 {data.topic_performance.length > 0 ? (
                   <>
                     <div className="chart-box" role="img" aria-label="Recorded topic quiz accuracy bar chart">
@@ -126,7 +126,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
               </div>
 
               <div className="chart-card">
-                <h3>Flashcard Recall Coverage &amp; Next Actions</h3>
+                <h2>Flashcard Recall Coverage &amp; Next Actions</h2>
                 {fcData.length > 0 ? (
                   <div className="analytics-donut-row">
                     <div className="analytics-donut-box" role="img" aria-label={`Flashcards reviewed ${data.flashcards_reviewed} of ${data.flashcards_total}`}>
@@ -159,7 +159,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
                   </div>
                 ) : null}
 
-                <h4 className="analytics-subhead">Actionable Recommendations</h4>
+                <h3 className="analytics-subhead">Actionable Recommendations</h3>
                 {data.recommendations.length > 0 ? (
                   <ul className="rec-list">
                     {data.recommendations.map((r, i) => (

@@ -45,6 +45,7 @@ export default function OverviewDashboard({
   documents,
   modelId = 'openai/gpt-oss-20b',
   isAsking = false,
+  isUploading = false,
   onNavigate,
   onSelectStudioTab,
   onQuickAsk,
@@ -199,9 +200,9 @@ export default function OverviewDashboard({
     <div className="view-scroll">
       <div className="overview-bento-page">
         {/* Top Greeting Row */}
-        <header className="bento-greeting-bar">
+        <div className="bento-greeting-bar">
           <div>
-            <h2 className="overview-greeting-title">{getTimeGreeting()}</h2>
+            <h1 className="overview-greeting-title">{getTimeGreeting()}</h1>
             <p className="overview-greeting-sub">
               <strong>Master every workshop.</strong> Knowledge without limits — pick up where your notes left off.
             </p>
@@ -228,7 +229,7 @@ export default function OverviewDashboard({
               <span>{activeDoc ? 'Replace notes' : 'Upload notes'}</span>
             </button>
           </div>
-        </header>
+        </div>
 
         {/* Signature 3-Column Asymmetric Bento Grid */}
         <div className="dashboard-bento-grid">
@@ -311,7 +312,7 @@ export default function OverviewDashboard({
             {/* Recent Documents Bento Card */}
             <section className="bento-card bento-docs-card" aria-label="Recent handouts">
               <div className="bento-card-head">
-                <h3>Recent handouts</h3>
+                <h2>Recent handouts</h2>
                 <button
                   type="button"
                   className="text-link-btn"
@@ -369,7 +370,7 @@ export default function OverviewDashboard({
             {/* Continue Learning Card */}
             <section className="bento-card bento-continue-card" aria-label="Continue learning">
               <div className="bento-card-head">
-                <h3>Continue learning</h3>
+                <h2>Continue learning</h2>
               </div>
               {latestRecovery ? (
                 <button
@@ -423,7 +424,7 @@ export default function OverviewDashboard({
               <div className="bento-card-head">
                 <div>
                   <span className="bento-sub-label">Measured Progress</span>
-                  <h3>{donutTitle}</h3>
+                  <h2>{donutTitle}</h2>
                 </div>
                 <span className="pill-subtle">{donutTotalLabel}</span>
               </div>
@@ -483,13 +484,13 @@ export default function OverviewDashboard({
               <div className="black-milestone-top">
                 <div className="black-milestone-copy">
                   <span className="milestone-kicker">YOUR NEXT MILESTONE</span>
-                  <h3>
+                  <h2>
                     {nextIncompleteStep
                       ? nextIncompleteStep.title
                       : activeDoc
                         ? 'Launch Missed Workshop Recovery'
                         : 'Upload Your First Handout'}
-                  </h3>
+                  </h2>
                   <p>
                     {latestRecovery
                       ? `${latestRecovery.topic} · ${latestDoneCount}/${latestTotalCount} steps completed`
@@ -596,7 +597,7 @@ export default function OverviewDashboard({
               <div className="assistant-panel-head">
                 <div className="assistant-head-title">
                   <Sparkles size={16} />
-                  <h3>AI Assistant</h3>
+                  <h2>AI Assistant</h2>
                 </div>
                 <span className="assistant-model-badge" title={`Active Groq model: ${modelId}`}>
                   {modelId.split('/').pop()}
@@ -615,7 +616,7 @@ export default function OverviewDashboard({
                         ? `Ready on ${activeDoc.filename}`
                         : 'Upload or paste workshop notes first'
                 }
-                canListen={Boolean(activeDoc)}
+                canListen={Boolean(activeDoc) && !isAsking && !isUploading}
                 listening={orbListening}
                 onUploadClick={onTriggerUpload}
                 onVoiceClick={handleOrbVoice}
@@ -635,13 +636,13 @@ export default function OverviewDashboard({
                       ? `Ask about ${activeDoc.filename}...`
                       : 'Load notes first to ask a question...'
                   }
-                  disabled={!activeDoc}
+                  disabled={!activeDoc || isAsking || isUploading}
                   aria-label="Quick question to AI Assistant"
                 />
                 <button
                   type="submit"
                   className="orb-send-circle"
-                  disabled={!activeDoc || !quickQuestion.trim()}
+                  disabled={!activeDoc || !quickQuestion.trim() || isAsking || isUploading}
                   aria-label="Send quick question"
                   title="Ask AI Chat"
                 >
@@ -656,6 +657,7 @@ export default function OverviewDashboard({
                       key={prompt}
                       type="button"
                       className="orb-suggestion-pill"
+                      disabled={!activeDoc || isAsking || isUploading}
                       onClick={() => (onQuickAsk ? onQuickAsk(prompt) : onNavigate('chat'))}
                     >
                       {prompt}
@@ -670,7 +672,7 @@ export default function OverviewDashboard({
               <div className="bento-card-head">
                 <div>
                   <span className="bento-sub-label">Guided Recovery</span>
-                  <h3>Learning Roadmap</h3>
+                  <h2>Learning Roadmap</h2>
                 </div>
                 <button
                   type="button"

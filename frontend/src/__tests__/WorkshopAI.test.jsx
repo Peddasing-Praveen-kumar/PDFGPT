@@ -513,4 +513,168 @@ describe('Workshop AI 3.0 Platform Features', () => {
     fireEvent.click(screen.getByRole('button', { name: /^v2$/i }));
     expect(screen.getByText(/summary\.pdf after the second exercise/i)).toBeInTheDocument();
   });
+
+  it('v5.1 fixes: accessible topbar button names, Overview Quick Ask race lock, Studio model propagation, and SSE EOF/CRLF flush', async () => {
+    const docMeta = {
+      doc_id: 'd_v51',
+      filename: 'handout_v51.txt',
+      source_type: 'txt',
+      status: 'ready',
+      passage_count: 1,
+      paragraph_count: 1,
+      size_bytes: 120,
+      version: 1,
+      is_active: true,
+      uploaded_at: '2026-12-05T12:00:00Z',
+      passages: [
+        {
+          passage_id: 'P1',
+          doc_id: 'd_v51',
+          filename: 'handout_v51.txt',
+          source_type: 'txt',
+          text: 'Submit results.csv after Lab 2.',
+          location_label: 'Section 1 · Paragraph 1',
+        },
+      ],
+    };
+
+    let chatCalls = 0;
+    let lastQuizBody = null;
+    const fetchMock = vi.fn((url, options) => {
+      if (url.endsWith('/api/health')) {
+        return jsonResponse({
+          status: 'ok',
+          embedding_model: 'sentence-transformers/all-MiniLM-L6-v2',
+          default_groq_model: 'openai/gpt-oss-20b',
+          groq_key_configured: true,
+          active_document: docMeta,
+          document_count: 1,
+        });
+      }
+      if (url.includes('/api/documents?')) return jsonResponse([docMeta]);
+      if (url.endsWith('/api/conversations')) return jsonResponse([]);
+      if (url.endsWith('/api/analytics')) {
+        return jsonResponse({
+          documents_count: 1,
+          passages_count: 1,
+          conversations_count: 0,
+          recovery_sessions_count: 0,
+          recovery_completion_pct: 0,
+          quiz_attempts_count: 0,
+          average_quiz_score_pct: null,
+          flashcards_total: 0,
+          flashcards_reviewed: 0,
+          topic_performance: [],
+          recent_topics: [],
+          weak_topics: [],
+          recommendations: [],
+          recent_recovery: [],
+        });
+      }
+      if (url.endsWith('/api/chat')) {
+        chatCalls += 1;
+        return new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                ok: true,
+                status: 200,
+                json: () =>
+                  Promise.resolve({
+                    answer: 'Submit results.csv [1].',
+                    grounded: true,
+                    citations: [],
+                    retrieved_passage_ids: ['P1'],
+                    rejected_citation_ids: [],
+                    doc_id: 'd_v51',
+                    filename: 'handout_v51.txt',
+                    model: 'openai/gpt-oss-120b',
+                    evidence_status: 'supported',
+                  }),
+              }),
+            40
+          )
+        );
+      }
+      if (url.endsWith('/api/quiz/attempts')) return jsonResponse([]);
+      if (url.endsWith('/api/quiz/generate')) {
+        lastQuizBody = JSON.parse(options.body);
+        return jsonResponse({
+          quiz_id: 'q_v51',
+          topic: 'Lab 2',
+          difficulty: 'intermediate',
+          doc_ids: ['d_v51'],
+          questions: [
+            {
+              question_id: 'q_1',
+              question_type: 'mcq',
+              topic: 'Lab 2',
+              difficulty: 'intermediate',
+              prompt: 'Question?',
+              options: ['A', 'B'],
+            },
+          ],
+        });
+      }
+      if (url.endsWith('/api/chat/stream')) {
+        const encoder = new TextEncoder();
+        const crlfNoTrailingBlankLine =
+          `event: delta\r\ndata: ${JSON.stringify({ token: '{"answer": "Streamed' })}\r\n\r\n` +
+          `event: verified\r\ndata: ${JSON.stringify({ answer: 'Streamed CRLF answer [1]', grounded: true, citations: [] })}`;
+        const chunks = [encoder.encode(crlfNoTrailingBlankLine)];
+        let idx = 0;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            getReader: () => ({
+              read: async () => {
+                if (idx < chunks.length) {
+                  return { done: false, value: chunks[idx++] };
+                }
+                return { done: true, value: undefined };
+              },
+            }),
+          },
+        });
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+
+    // Wait for health hydration -> accessible labels exist cleanly on icon/responsive buttons
+    await waitFor(() => {
+      expect(screen.getByTestId('document-status-pill')).toHaveTextContent('handout_v51.txt');
+    });
+    expect(screen.getAllByRole('button', { name: /Paste Notes/i })[0]).toHaveAttribute('aria-label', 'Paste Notes');
+    expect(screen.getByRole('button', { name: /Replace active handout/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View Workshop AI landing tour/i })).toBeInTheDocument();
+
+    // Update model in header and confirm Quiz Lab receives and sends the configured model
+    fireEvent.click(screen.getByRole('button', { name: /Active model/i }));
+    fireEvent.change(screen.getByLabelText(/Groq Model ID/i), { target: { value: 'openai/gpt-oss-120b' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Learning Studio/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Quiz Lab/i }));
+    await waitFor(() => expect(screen.getByText('Smart Quiz Lab')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Generate Quiz/i }));
+    await waitFor(() => expect(lastQuizBody?.model).toBe('openai/gpt-oss-120b'));
+
+    // Navigate to Overview and double-click starter pills rapidly -> only 1 chat call dispatched
+    fireEvent.click(screen.getByRole('button', { name: /^Overview$/i }));
+    await waitFor(() => expect(screen.getByText(/Summarize key takeaways/i)).toBeInTheDocument());
+    const pills = screen.getAllByRole('button', { name: /Summarize key takeaways|What deliverables/i });
+    fireEvent.click(pills[0]);
+    fireEvent.click(pills[1]);
+    await waitFor(() => expect(screen.getByText(/Submit results.csv/i)).toBeInTheDocument());
+    expect(chatCalls).toBe(1);
+
+    // Direct SSE CRLF + unflushed EOF frame check via api.js
+    const { streamChatQuestion } = await import('../api');
+    const streamed = await streamChatQuestion({ question: 'Test CRLF EOF', history: [], docId: 'd_v51' });
+    expect(streamed.answer).toBe('Streamed CRLF answer [1]');
+  });
 });

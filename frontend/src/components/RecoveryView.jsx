@@ -24,7 +24,7 @@ const DURATION_OPTIONS = [
   { minutes: 60, label: '60 min', sub: 'Deep session' },
 ];
 
-export default function RecoveryView({ activeDoc, documents }) {
+export default function RecoveryView({ activeDoc, documents, modelId }) {
   const [topic, setTopic] = useState('Lab 2 Data Cleaning & Submission');
   const [selectedDocIds, setSelectedDocIds] = useState([]);
   const [knowledgeLevel, setKnowledgeLevel] = useState('beginner');
@@ -76,6 +76,7 @@ export default function RecoveryView({ activeDoc, documents }) {
         duration_minutes: Number(durationMinutes),
         language,
         objective,
+        model: modelId || undefined,
       });
       setActiveSession(plan);
       setSessions((prev) => [plan, ...prev]);
@@ -124,7 +125,7 @@ export default function RecoveryView({ activeDoc, documents }) {
         <div className="page-bento-header accent-banner-yellow">
           <div>
             <span className="page-kicker">Interactive Catch-Up Roadmap</span>
-            <h2>Missed Workshop Recovery</h2>
+            <h1>Missed Workshop Recovery</h1>
             <p className="muted-sm">
               Turn missed session notes into a milestone roadmap scaled cleanly to your time budget.
             </p>
@@ -247,7 +248,7 @@ export default function RecoveryView({ activeDoc, documents }) {
         <div className="recovery-layout">
           {sessions.length > 0 && (
             <aside className="sessions-rail">
-              <h4>Saved Roadmaps</h4>
+              <h2>Saved Roadmaps</h2>
               {sessions.map((s) => {
                 const sDone = s.completed_steps?.length || 0;
                 const sTotal = s.steps?.length || 0;
@@ -280,7 +281,7 @@ export default function RecoveryView({ activeDoc, documents }) {
                       {activeSession.duration_minutes} min · {activeSession.knowledge_level} ·{' '}
                       {(activeSession.filenames || []).join(', ')}
                     </span>
-                    <h3>{activeSession.topic}</h3>
+                    <h2>{activeSession.topic}</h2>
                     <p className="muted-sm">{activeSession.objective}</p>
                   </div>
                   <div className="progress-circle-label">
@@ -308,7 +309,7 @@ export default function RecoveryView({ activeDoc, documents }) {
                 <div className="rec-summary-grid">
                   {activeSession.prerequisites?.length > 0 && (
                     <div className="rec-info-box">
-                      <h4>Prerequisites</h4>
+                      <h3>Prerequisites</h3>
                       <ul>
                         {activeSession.prerequisites.map((p, i) => <li key={i}>{p}</li>)}
                       </ul>
@@ -316,7 +317,7 @@ export default function RecoveryView({ activeDoc, documents }) {
                   )}
                   {activeSession.essential_topics?.length > 0 && (
                     <div className="rec-info-box">
-                      <h4>Essential Topics</h4>
+                      <h3>Essential Topics</h3>
                       <ul>
                         {activeSession.essential_topics.map((t, i) => <li key={i}>{t}</li>)}
                       </ul>
@@ -354,7 +355,7 @@ export default function RecoveryView({ activeDoc, documents }) {
                                 {isDone ? 'Completed' : isCurrent ? 'Current step' : 'Upcoming'}
                               </span>
                             </div>
-                            <h4>{step.title}</h4>
+                            <h3>{step.title}</h3>
                           </div>
                         </div>
 
@@ -415,13 +416,13 @@ export default function RecoveryView({ activeDoc, documents }) {
                 <div className="rec-footer-grid">
                   {activeSession.final_assessment_prompt && (
                     <div className="rec-info-box">
-                      <h4>Final Assessment</h4>
+                      <h3>Final Assessment</h3>
                       <p>{activeSession.final_assessment_prompt}</p>
                     </div>
                   )}
                   {activeSession.revision_topics?.length > 0 && (
                     <div className="rec-info-box">
-                      <h4>Recommended Revision Topics</h4>
+                      <h3>Recommended Revision Topics</h3>
                       <ul>
                         {activeSession.revision_topics.map((r, i) => <li key={i}>{r}</li>)}
                       </ul>
@@ -432,7 +433,7 @@ export default function RecoveryView({ activeDoc, documents }) {
             ) : (
               <div className="empty-bento-card">
                 <RecoveryJourneyIllustration className="empty-art-lg" />
-                <h3>No recovery roadmap active</h3>
+                <h2>No recovery roadmap active</h2>
                 <p>Configure your missed topic above to build a structured catch-up plan verified against your notes.</p>
               </div>
             )}

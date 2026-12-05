@@ -118,3 +118,30 @@ Because PyTorch + `sentence-transformers` uses **`611.8 MB` RSS**, local CPU ret
 - **Cumulative Layout Shift (CLS):** `0.0062` (budget `<= 0.1`)
 - **Paste Notes Modal Interaction (`modalInteractionMs`):** `67 ms` (budget `<= 200 ms`)
 - **Console / Page Errors:** `0` console errors, `0` uncaught page errors
+
+---
+
+## Workshop AI 5.1 — Hotfix Telemetry & LLM Latency Optimization (`hotfix/workshop-ai-v5.1`)
+
+> **Measurement Distinction:** Runtime API figures below were measured directly in local headless Chrome / Node against live Uvicorn (`127.0.0.1:8000`) + real Groq API (`openai/gpt-oss-20b` & `openai/gpt-oss-120b`), while `DOMContentLoaded` / `CLS` / font transfer were measured in local headless Chrome against production `vite preview` (`127.0.0.1:4176`).
+
+### 1. Groq Reasoning Effort & Rate-Limit Fast-Fail Gains (`backend/app/llm.py`)
+- **`openai/gpt-oss-20b` Reasoning Effort Impact (`reasoning_effort="low"`):**
+  - **Before:** `1029.2 ms` latency, `109` completion tokens (`79` hidden reasoning tokens).
+  - **After:** **`718.6 ms`** (`-30.2%` latency), **`65`** completion tokens (`35` hidden reasoning tokens, **`-55.7%`** token burn).
+- **Rate-Limit (`429`) Fail-Fast Behavior (`x-should-retry: false` / `retry-after > 8s`):**
+  - **Before:** ~`19 s` hang across redundant 8s backoff retries before emitting `503`.
+  - **After:** Instant fail-fast HTTP `429` (`< 0.5 s` upstream roundtrip) with parsed cooldown notice.
+- **Invalid Model Error Roundtrip:** **`228.7 ms`** (`HTTP 502` / `groq_bad_request` surfacing exact HTTP `404` model detail).
+
+### 2. Measured Live API & Studio Timings (`verify_v51_live.mjs`, `openai/gpt-oss-120b` + `all-MiniLM-L6-v2`)
+- **Cold Upload + Index (`5` passages):** `47.4 ms` | **Cached Duplicate Upload:** **`12.4 ms`** (`-73.8%`)
+- **Chat (`/api/chat`):** `968.2 ms` | **SSE Stream (`/api/chat/stream`):** `1894.4 ms` TTFB / `1938.2 ms` total
+- **Spot Check Default `openai/gpt-oss-20b` (`/api/chat`):** `1647.4 ms` (`200 OK`, verified `P1`)
+- **Learning Studio (`200 OK`):** Recovery `2361.0 ms`, Quiz Generate `1792.8 ms` / Submit `1077.7 ms`, AI Tutor `1843.8 ms`, Flashcards `1424.7 ms`, Mind Map `2257.7 ms`, Study Notes `2399.6 ms`
+- **Live 12-Case RAG Benchmark (`/api/eval/run`):** `209.26 ms` corpus indexing, `Hybrid + Rerank Recall@3 = 1.0`, `MRR = 0.900`, `p50 = 12.08 ms`, `p95 = 16.97 ms`, Backend RSS **`621.0 MB`**
+
+### 3. Production Bundle & Vite Preview Chrome Vitals (`vite build` + `127.0.0.1:4176`)
+- **Vite Build (`11.71 s`):** `index.html` `0.96 kB` (`0.56 kB` gzip), Main JS `461.52 kB` (**`145.61 kB` gzip**), Main CSS `62.97 kB` (**`11.71 kB` gzip**), `MindMapView` `242.67 kB` (`82.98 kB` gzip), `BarChart` `423.93 kB` (`121.21 kB` gzip).
+- **Initial `.woff2` Payload (`4` files):** `11,816 B` + `14,060 B` + `12,188 B` + `12,244 B` (`50,308 B` total).
+- **`vite preview` Vitals:** `DOMContentLoaded = 111.9 ms`, **`CLS = 0`** (`Paste Notes` modal open latency `177.4 ms`, HTTP `200` across `/` and `/api/health`).

@@ -115,3 +115,16 @@ Executed against running servers (`http://127.0.0.1:5173` -> `http://127.0.0.1:8
 - **`axe-core` WCAG 2.2 AA (`15 / 15` light & dark scans):** **`0` violations** across all views (`chat_light`, `modal_paste_light`, `landing_light`, `recovery_light`, `quiz_light`, `flashcards_light`, `mindmap_light`, `tutor_light`, `study_notes_light`, `documents_light`, `analytics_light`, `eval_lab_light`, `overview_light`, `overview_dark`, `chat_dark`).
 - **Responsive Viewport Matrix (`30 / 30` checks):** `0px` horizontal overflow and `0` visible clipped nodes across `1920`, `1440`, `1366`, `1280`, `1024`, `768`, `430`, `390`, `360`, and `320` on AI Chat, Overview Bento Dashboard, and Landing pages.
 - **Offline `.woff2` Resilience:** Blocking all `*.woff2` requests yielded `horizontalOverflowPx: 0` and legible system sans fallback.
+
+---
+
+## Workshop AI 5.1 — Post-Fix Regression Verification (`hotfix/workshop-ai-v5.1`)
+
+See `REGRESSION_TEST_REPORT.md`, `LIVE_INTEGRATION_REPORT.md`, `CHATBOT_ROOT_CAUSE_REPORT.md`, and `DEFECT_REGISTER_V5_1.md` for full evidence.
+
+- **Backend (`cd backend; .\.venv\Scripts\python.exe run_tests.py -v`):** **`23 passed, 1 warning in 29.47s`** (`0` failed, `0` skipped; includes `4` new `v5.1` tests covering `429` fast-fail + org-ID redaction, empty SSE `groq_invalid_response`, `【P2】` fullwidth citation normalization, and double-escaped markdown `\n\n` unescaping).
+- **Frontend Unit/Integration (`cd frontend; npm test`, `BypassSandbox: true`, mocked `fetch`):** **`8 passed (8)` across `2` test files in `11.76s`** (includes new `v5.1` checks for topbar accessible labels, Overview Quick Ask race lock, Studio `modelId` propagation, and SSE CRLF + EOF buffer flush).
+- **Production Bundle (`cd frontend; npm run build`):** **`built in 11.71s`** (`461.52 kB` JS / `145.61 kB` gzip; `62.97 kB` CSS / `11.71 kB` gzip).
+- **Real Chrome E2E (`E2E_MODEL=openai/gpt-oss-120b`, `npm run test:browser`):** **`PASSED` in `16s`** (`0` console errors, `0` page errors, `0px` mobile overflow at `320px`, plus `1366×768` `Paste Notes`, Overview Quick Ask, Reload Persistence & History drawer). Live `openai/gpt-oss-20b` `/api/chat` spot check returned **`200 OK` in `1647.4 ms`**.
+- **WCAG `axe-core` Sweep & Live Studio (`verify_v51_live.mjs`):** **`0` violations** across `chat1366`, `overview1366`, `quiz1366`, and `dark1440`; `0` empty accessible button names at `1366×768` and `390×844`; all `6` Learning Studio tabs (`Recovery`, `Quiz`, `Tutor`, `Flashcards`, `Mind Map`, `Study Notes`) + `Analytics` + `Eval Lab` returned `200 OK`.
+- **Protected Integrity:** `backend/app/main.py`, `vector_store.py`, `retrieval.py`, `parser.py`, `storage.py`, `security.py`, `studio.py`, `evaluation.py`, `models.py`, `config.py`, deployment manifests, `.env.example`, OpenAPI `26` paths, and SQLite `24` schema objects all match baseline cleanly.

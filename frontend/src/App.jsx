@@ -134,6 +134,19 @@ export default function App() {
   const [groqKeyConfigured, setGroqKeyConfigured] = useState(null);
 
   const abortControllerRef = useRef(null);
+  const abortReasonRef = useRef('stop');
+  const isAskingRef = useRef(false);
+  const activeRequestIdRef = useRef(0);
+
+  const resetInFlightChat = () => {
+    abortReasonRef.current = 'reset';
+    activeRequestIdRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    isAskingRef.current = false;
+    setIsAsking(false);
+    setStreamingDraft('');
+  };
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -185,7 +198,7 @@ export default function App() {
   }, []);
 
   const handleDocumentReady = (docMeta) => {
-    abortControllerRef.current?.abort();
+    resetInFlightChat();
     const wasReplaced = Boolean(activeDoc);
     setActiveDoc(docMeta);
     setSelectedDocIds([]);
@@ -234,11 +247,13 @@ export default function App() {
   };
 
   const handleDocumentsChanged = async (newActiveDoc) => {
-    abortControllerRef.current?.abort();
+    resetInFlightChat();
     setActiveDoc(newActiveDoc);
     setSelectedDocIds([]);
     if (!newActiveDoc) {
       setSelectedCitation(null);
+      setConversationId(null);
+      setMessages([]);
     }
     await refreshLibraryAndConversations();
   };
@@ -280,7 +295,7 @@ export default function App() {
   };
 
   const handleNewConversation = () => {
-    abortControllerRef.current?.abort();
+    resetInFlightChat();
     setConversationId(null);
     setMessages([]);
     setSelectedCitation(null);
@@ -298,19 +313,25 @@ export default function App() {
   };
 
   const handleStopGeneration = () => {
+    abortReasonRef.current = 'stop';
     abortControllerRef.current?.abort();
   };
 
   const handleAskQuestion = async (rawQuestion, { skipAppendUser = false } = {}) => {
-    if (!activeDoc || isAsking || isUploading) return;
+    if (!activeDoc || isAskingRef.current || isUploading) return;
     const question = rawQuestion.trim();
     if (!question) return;
+
+    const targetDocId = activeDoc.doc_id;
+    const reqId = ++activeRequestIdRef.current;
+    isAskingRef.current = true;
+    abortReasonRef.current = 'stop';
 
     const activeHistory = messages
       .filter(
         (m) =>
           (m.kind === 'user' || m.kind === 'assistant') &&
-          (selectedDocIds.length > 0 ? true : m.docId === activeDoc.doc_id)
+          (selectedDocIds.length > 0 ? true : m.docId === targetDocId)
       )
       .map((m) => ({
         role: m.kind,
@@ -323,7 +344,7 @@ export default function App() {
         {
           id: makeId('usr'),
           kind: 'user',
-          docId: activeDoc.doc_id,
+          docId: targetDocId,
           content: question,
         },
       ]);
@@ -338,7 +359,7 @@ export default function App() {
       const requestArgs = {
         question,
         history: activeHistory,
-        docId: activeDoc.doc_id,
+        docId: targetDocId,
         model: modelId,
         selectedDocIds,
         retrievalMode,
@@ -350,10 +371,15 @@ export default function App() {
       const resp = useStreaming
         ? await streamChatQuestion({
             ...requestArgs,
-            onDelta: (tok) => setStreamingDraft((prev) => prev + tok),
+            onDelta: (tok) => {
+              if (activeRequestIdRef.current === reqId) {
+                setStreamingDraft((prev) => prev + tok);
+              }
+            },
           })
         : await sendChatQuestion(requestArgs);
 
+      if (activeRequestIdRef.current !== reqId) return;
       if (resp.conversation_id) setConversationId(resp.conversation_id);
       const assistantMsgId = makeId('ast');
       setMessages((prev) => [
@@ -377,18 +403,21 @@ export default function App() {
       refreshLibraryAndConversations();
     } catch (err) {
       if (err?.name === 'AbortError') {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: makeId('sys'),
-            kind: 'system',
-            docId: activeDoc.doc_id,
-            content: 'Generation stopped by user.',
-          },
-        ]);
+        if (abortReasonRef.current === 'stop' && activeRequestIdRef.current === reqId) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: makeId('sys'),
+              kind: 'system',
+              docId: targetDocId,
+              content: 'Generation stopped by user.',
+            },
+          ]);
+        }
         return;
       }
 
+      if (activeRequestIdRef.current !== reqId) return;
       if (err.errorType === 'stale_document') {
         try {
           const health = await fetchHealth();
@@ -405,7 +434,7 @@ export default function App() {
         {
           id: makeId('err'),
           kind: 'error',
-          docId: activeDoc.doc_id,
+          docId: targetDocId,
           errorType: err.errorType || 'groq_unavailable',
           content:
             err.message ||
@@ -414,9 +443,12 @@ export default function App() {
         },
       ]);
     } finally {
-      setIsAsking(false);
-      setStreamingDraft('');
-      abortControllerRef.current = null;
+      if (activeRequestIdRef.current === reqId) {
+        isAskingRef.current = false;
+        setIsAsking(false);
+        setStreamingDraft('');
+        abortControllerRef.current = null;
+      }
     }
   };
 
@@ -451,10 +483,9 @@ export default function App() {
   };
 
   const handleQuickAskFromOverview = (q) => {
+    if (!activeDoc || isAskingRef.current || isUploading) return;
     setActiveView('chat');
-    setTimeout(() => {
-      handleAskQuestion(q);
-    }, 30);
+    handleAskQuestion(q);
   };
 
   return (
@@ -536,7 +567,7 @@ export default function App() {
                 />
               </main>
             ) : (
-              <motion.div
+              <motion.main
                 key={activeView}
                 className="lazy-view-wrap"
                 initial={{ opacity: 0, y: 4 }}
@@ -554,6 +585,7 @@ export default function App() {
                         documents={documents}
                         modelId={modelId}
                         isAsking={isAsking}
+                        isUploading={isUploading}
                         onNavigate={setActiveView}
                         onSelectStudioTab={handleOpenStudioTab}
                         onQuickAsk={handleQuickAskFromOverview}
@@ -585,22 +617,23 @@ export default function App() {
                       />
                     )}
                     {activeView === 'recovery' && (
-                      <RecoveryView activeDoc={activeDoc} documents={documents} />
+                      <RecoveryView activeDoc={activeDoc} documents={documents} modelId={modelId} />
                     )}
                     {activeView === 'quiz' && (
-                      <QuizLabView activeDoc={activeDoc} documents={documents} />
+                      <QuizLabView activeDoc={activeDoc} documents={documents} modelId={modelId} />
                     )}
                     {activeView === 'flashcards' && (
-                      <FlashcardsView activeDoc={activeDoc} documents={documents} />
+                      <FlashcardsView activeDoc={activeDoc} documents={documents} modelId={modelId} />
                     )}
                     {activeView === 'mindmap' && (
-                      <MindMapView activeDoc={activeDoc} documents={documents} theme={theme} />
+                      <MindMapView activeDoc={activeDoc} documents={documents} theme={theme} modelId={modelId} />
                     )}
                     {activeView === 'studio' && (
                       <TutorNotesView
                         activeDoc={activeDoc}
                         documents={documents}
                         defaultTab={studioSubTab}
+                        modelId={modelId}
                       />
                     )}
                     {activeView === 'analytics' && (
@@ -609,7 +642,7 @@ export default function App() {
                     {activeView === 'eval' && <EvalLabView theme={theme} />}
                   </Suspense>
                 </ViewErrorBoundary>
-              </motion.div>
+              </motion.main>
             )}
           </div>
         </div>

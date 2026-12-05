@@ -5,7 +5,7 @@ import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import { OpenNotebookIllustration } from './bento/Illustrations';
 
-export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tutor' }) {
+export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tutor', modelId }) {
   const [subTab, setSubTab] = useState(defaultTab || 'tutor');
 
   useEffect(() => {
@@ -49,6 +49,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
         language: tutorLang,
         doc_ids: docIds,
         history,
+        model: modelId || undefined,
       });
       setTutorTurns((prev) => [
         ...prev,
@@ -76,6 +77,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
         topic: notesTopic,
         doc_ids: docIds,
         language: notesLang,
+        model: modelId || undefined,
       });
       setStudyNotes(res);
     } catch (err) {
@@ -124,7 +126,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
             <span className="page-kicker">
               {subTab === 'tutor' ? 'Guided Personal Tutor' : 'Editorial Study Sheets'}
             </span>
-            <h2>AI Tutor &amp; Smart Study Notes</h2>
+            <h1>AI Tutor &amp; Smart Study Notes</h1>
             <p className="muted-sm">
               Adaptive step-by-step tutoring with clearly labeled supplementary notes, plus exportable editorial summaries.
             </p>
@@ -302,18 +304,18 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
               <article className="study-notes-sheet editorial-reading-sheet" lang={notesLang}>
                 <header className="editorial-sheet-head">
                   <span className="notes-highlight-pill">Study Sheet</span>
-                  <h3>{studyNotes.topic}</h3>
+                  <h2>{studyNotes.topic}</h2>
                   <p className="muted-sm">Sources: {(studyNotes.filenames || []).join(', ')}</p>
                 </header>
 
                 <div className="notes-block">
-                  <h4>One-Page Summary</h4>
+                  <h3>One-Page Summary</h3>
                   <MarkdownRenderer text={studyNotes.one_page_summary} />
                 </div>
 
                 {studyNotes.topic_explanations?.length > 0 && (
                   <div className="notes-block">
-                    <h4>Topic Explanations</h4>
+                    <h3>Topic Explanations</h3>
                     {studyNotes.topic_explanations.map((te, i) => (
                       <div key={i} className="notes-item">
                         <strong>{te.heading}:</strong>{' '}
@@ -325,7 +327,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
 
                 {studyNotes.definitions?.length > 0 && (
                   <div className="notes-block">
-                    <h4>Important Definitions</h4>
+                    <h3>Important Definitions</h3>
                     {studyNotes.definitions.map((d, i) => (
                       <div key={i} className="notes-item">
                         <strong>{d.term}:</strong>{' '}
@@ -337,7 +339,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
 
                 {studyNotes.formulas?.length > 0 && (
                   <div className="notes-block">
-                    <h4>Key Formulas</h4>
+                    <h3>Key Formulas</h3>
                     <ul>
                       {studyNotes.formulas.map((f, i) => <li key={i}>{f}</li>)}
                     </ul>
@@ -346,7 +348,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
 
                 {studyNotes.faqs?.length > 0 && (
                   <div className="notes-block">
-                    <h4>Frequently Asked Questions</h4>
+                    <h3>Frequently Asked Questions</h3>
                     {studyNotes.faqs.map((faq, i) => (
                       <div key={i} className="notes-item">
                         <strong>Q: {faq.question}</strong>

@@ -22,7 +22,7 @@ class GroqServiceError(Exception):
         self.status_code = status_code
 
 
-_CITATION_TOKEN_RE = re.compile(r"\[((?:D\d+-)?[pP]\d+)\]")
+_CITATION_TOKEN_RE = re.compile(r"[\[【]\s*((?:D\d+-)?[pP]\d+)\s*[\]】]")
 
 _LANGUAGE_NAMES = {
     "en": "English",
@@ -187,6 +187,8 @@ def verify_and_build_response(
         return ""
 
     clean_answer = _CITATION_TOKEN_RE.sub(_replace_marker, raw_answer)
+    # Normalize double-escaped markdown linebreaks from JSON answers while preserving Windows paths/code escapes.
+    clean_answer = re.sub(r"\\n\\n|(?<=[:.!?\])\]])\\n|\\n(?=\s*(?:\d+\.\s|[-*]\s|#+\s))", lambda m: "\n\n" if m.group(0) == r"\n\n" else "\n", clean_answer)
     clean_answer = re.sub(r"[ \t]{2,}", " ", clean_answer).replace(" .", ".").replace(" ,", ",").strip()
 
     followups = [str(f).strip() for f in raw_followups if isinstance(f, str) and f.strip()][:3]
@@ -306,6 +308,90 @@ def build_groq_messages(
     return messages, ref_map, injection_flagged
 
 
+def _build_groq_payload(
+    *,
+    model: str,
+    messages: list[dict[str, str]],
+    temperature: float,
+    json_mode: bool,
+    stream: bool = False,
+    max_completion_tokens: int = 1100,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_completion_tokens": max_completion_tokens,
+    }
+    if stream:
+        payload["stream"] = True
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    # Keep Groq OpenAI GPT-OSS reasoning models compact so latency and free-tier TPD/TPM stay responsive.
+    if model.lower().startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
+    return payload
+
+
+def _parse_retry_after_seconds(resp: httpx.Response) -> Optional[float]:
+    raw = (resp.headers.get("retry-after") or "").strip()
+    if not raw:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return None
+
+
+def _should_retry_rate_limit(resp: httpx.Response, attempt: int, max_retries: int) -> Optional[float]:
+    if attempt >= max_retries:
+        return None
+    should_retry = (resp.headers.get("x-should-retry") or "").strip().lower()
+    if should_retry == "false":
+        return None
+    retry_after = _parse_retry_after_seconds(resp)
+    # Long rate limits (e.g., multi-minute TPD exhaustion) must fail fast instead of stalling HTTP requests.
+    if retry_after is not None and retry_after > 8.0:
+        return None
+    if retry_after is not None:
+        return min(6.0, max(1.0, retry_after))
+    return 1.5 * (2**attempt)
+
+
+def _build_rate_limit_error(resp: httpx.Response) -> GroqServiceError:
+    detail = _extract_groq_error_message(resp)
+    wait_match = re.search(r"try again in\s+([0-9hms.]+)", detail, flags=re.IGNORECASE)
+    retry_after = _parse_retry_after_seconds(resp)
+    if wait_match:
+        clean_wait = wait_match.group(1).rstrip(".")
+        wait_hint = f" (try again in {clean_wait}, or switch model in the top bar)."
+    elif retry_after is not None and retry_after > 0:
+        secs = max(1, int(round(retry_after)))
+        wait_hint = f" (try again in ~{secs}s, or switch model in the top bar)"
+    else:
+        wait_hint = " Wait a moment and retry, or switch model in the top bar."
+    return GroqServiceError(
+        error_type="groq_rate_limit",
+        message=f"Groq API rate limit reached{wait_hint}",
+        status_code=429,
+    )
+
+
+def _strip_rejected_optional_params(payload: dict[str, Any], err_lower: str) -> Optional[dict[str, Any]]:
+    reduced = dict(payload)
+    changed = False
+    if "response_format" in reduced and ("response_format" in err_lower or "json" in err_lower):
+        reduced.pop("response_format", None)
+        changed = True
+    if "reasoning_effort" in reduced and "reasoning_effort" in err_lower:
+        reduced.pop("reasoning_effort", None)
+        changed = True
+    if "max_completion_tokens" in reduced and "max_completion_tokens" in err_lower:
+        reduced.pop("max_completion_tokens", None)
+        changed = True
+    return reduced if changed else None
+
+
 def call_groq_chat(
     *,
     settings: Settings,
@@ -334,13 +420,13 @@ def call_groq_chat(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    payload: dict[str, Any] = {
-        "model": selected_model,
-        "messages": messages,
-        "temperature": temperature,
-    }
-    if json_mode:
-        payload["response_format"] = {"type": "json_object"}
+    payload = _build_groq_payload(
+        model=selected_model,
+        messages=messages,
+        temperature=temperature,
+        json_mode=json_mode,
+        stream=False,
+    )
 
     owns_client = http_client is None
     client = http_client or httpx.Client(timeout=httpx.Timeout(40.0, connect=10.0))
@@ -374,19 +460,11 @@ def call_groq_chat(
                     status_code=502,
                 )
             if response.status_code == 429:
-                if attempt < max_retries:
-                    retry_after_raw = response.headers.get("retry-after", "").strip()
-                    try:
-                        wait_s = min(8.0, max(1.0, float(retry_after_raw)))
-                    except ValueError:
-                        wait_s = 1.5 * (2**attempt)
+                wait_s = _should_retry_rate_limit(response, attempt, max_retries)
+                if wait_s is not None:
                     time.sleep(wait_s)
                     continue
-                raise GroqServiceError(
-                    error_type="groq_rate_limit",
-                    message="Groq API rate limit reached. Wait a moment and retry your question.",
-                    status_code=503,
-                )
+                raise _build_rate_limit_error(response)
             if response.status_code >= 500:
                 if attempt < max_retries:
                     time.sleep(0.4 * (2**attempt))
@@ -458,13 +536,13 @@ def stream_groq_chat(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    payload: dict[str, Any] = {
-        "model": selected_model,
-        "messages": messages,
-        "temperature": 0.1,
-        "stream": True,
-        "response_format": {"type": "json_object"},
-    }
+    payload = _build_groq_payload(
+        model=selected_model,
+        messages=messages,
+        temperature=0.1,
+        json_mode=True,
+        stream=True,
+    )
 
     owns_client = http_client is None
     client = http_client or httpx.Client(timeout=httpx.Timeout(45.0, connect=10.0))
@@ -473,10 +551,10 @@ def stream_groq_chat(
     try:
         try:
             with client.stream("POST", url, headers=headers, json=payload) as resp:
-                if resp.status_code == 400 and "response_format" in payload:
+                if resp.status_code == 400:
                     err_lower = resp.read().decode("utf-8", errors="ignore").lower()
-                    if "response_format" in err_lower or "json" in err_lower:
-                        fallback_payload = {k: v for k, v in payload.items() if k != "response_format"}
+                    fallback_payload = _strip_rejected_optional_params(payload, err_lower)
+                    if fallback_payload is not None:
                         with client.stream("POST", url, headers=headers, json=fallback_payload) as retry_resp:
                             yield from _consume_sse_stream(retry_resp, chunks)
                             return
@@ -499,6 +577,8 @@ def stream_groq_chat(
 
 
 def _consume_sse_stream(resp: httpx.Response, chunks: list[str]) -> Iterator[tuple[str, str]]:
+    if resp.status_code >= 400:
+        resp.read()
     if resp.status_code in (401, 403):
         raise GroqServiceError(
             error_type="groq_auth_error",
@@ -506,11 +586,7 @@ def _consume_sse_stream(resp: httpx.Response, chunks: list[str]) -> Iterator[tup
             status_code=502,
         )
     if resp.status_code == 429:
-        raise GroqServiceError(
-            error_type="groq_rate_limit",
-            message="Groq API rate limit reached. Wait a moment and retry.",
-            status_code=503,
-        )
+        raise _build_rate_limit_error(resp)
     if resp.status_code >= 500:
         raise GroqServiceError(
             error_type="groq_unavailable",
@@ -518,9 +594,10 @@ def _consume_sse_stream(resp: httpx.Response, chunks: list[str]) -> Iterator[tup
             status_code=503,
         )
     if resp.status_code >= 400:
+        detail = _extract_groq_error_message(resp)
         raise GroqServiceError(
             error_type="groq_bad_request",
-            message=f"Groq API error (HTTP {resp.status_code}).",
+            message=f"Groq API error (HTTP {resp.status_code}): {detail}",
             status_code=502,
         )
 
@@ -539,7 +616,14 @@ def _consume_sse_stream(resp: httpx.Response, chunks: list[str]) -> Iterator[tup
         except (ValueError, KeyError, IndexError, TypeError):
             continue
 
-    yield ("done", "".join(chunks))
+    full_content = "".join(chunks)
+    if not full_content.strip():
+        raise GroqServiceError(
+            error_type="groq_invalid_response",
+            message="Groq API returned an empty streamed response. Please retry.",
+            status_code=502,
+        )
+    yield ("done", full_content)
 
 
 def _post_with_json_fallback(
@@ -549,12 +633,10 @@ def _post_with_json_fallback(
     payload: dict[str, Any],
 ) -> httpx.Response:
     resp = client.post(url, headers=headers, json=payload)
-    err_lower = resp.text.lower()
-    if resp.status_code == 400 and "response_format" in payload and (
-        "response_format" in err_lower or "json" in err_lower
-    ):
-        fallback_payload = {k: v for k, v in payload.items() if k != "response_format"}
-        return client.post(url, headers=headers, json=fallback_payload)
+    if resp.status_code == 400:
+        fallback_payload = _strip_rejected_optional_params(payload, resp.text.lower())
+        if fallback_payload is not None:
+            return client.post(url, headers=headers, json=fallback_payload)
     return resp
 
 

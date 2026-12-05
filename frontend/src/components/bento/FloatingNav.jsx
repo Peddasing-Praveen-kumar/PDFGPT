@@ -155,6 +155,7 @@ export default function FloatingNav({
             type="button"
             className="brand-lockup-btn"
             onClick={onOpenLanding}
+            aria-label="View Workshop AI landing tour"
             title="View Workshop AI landing tour"
           >
             <WorkshopLogo size={32} />
@@ -329,6 +330,7 @@ export default function FloatingNav({
             className="btn btn-primary btn-pill-cta"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
+            aria-label={activeDoc ? 'Replace active handout' : 'Upload PDF or TXT handout'}
             title={activeDoc ? 'Replace active handout' : 'Upload PDF or TXT handout'}
           >
             <Upload size={14} />
@@ -340,6 +342,7 @@ export default function FloatingNav({
             className="btn btn-secondary btn-pill-soft"
             onClick={onOpenPasteModal}
             disabled={isUploading}
+            aria-label="Paste Notes"
             title="Paste workshop notes"
           >
             <ClipboardPaste size={14} />
@@ -379,11 +382,17 @@ export default function FloatingNav({
                 <input
                   id="model-id-input"
                   type="text"
+                  list="groq-model-suggestions"
                   value={draftModel}
                   onChange={(e) => setDraftModel(e.target.value)}
                   placeholder={defaultModelId}
                   className="text-input"
                 />
+                <datalist id="groq-model-suggestions">
+                  <option value={defaultModelId} />
+                  <option value="openai/gpt-oss-120b" />
+                  <option value="qwen/qwen3.8-27b" />
+                </datalist>
                 <div className="popover-actions">
                   <button
                     type="button"

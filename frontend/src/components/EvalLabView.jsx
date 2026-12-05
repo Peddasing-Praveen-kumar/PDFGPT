@@ -52,7 +52,7 @@ export default function EvalLabView({ theme = 'light' }) {
         <div className="page-bento-header eval-technical-header">
           <div>
             <span className="page-kicker eval-kicker">Technical Retrieval Benchmark</span>
-            <h2>RAG Evaluation Lab</h2>
+            <h1>RAG Evaluation Lab</h1>
             <p className="muted-sm">
               Execute reproducible benchmarks across the {dataset.length}-case workshop evaluation set comparing
               Baseline FAISS, Hybrid (FAISS + BM25 RRF), and Hybrid + Reranker. Retrieval recall quantifies passage ranking separately from end-to-end generation.
@@ -91,7 +91,7 @@ export default function EvalLabView({ theme = 'light' }) {
 
             {results.comparison?.length > 0 && (
               <div className="chart-card">
-                <h3>Retriever Comparison Summary</h3>
+                <h2>Retriever Comparison Summary</h2>
                 <div className="md-table-wrap">
                   <table className="md-table">
                     <thead>
@@ -123,7 +123,7 @@ export default function EvalLabView({ theme = 'light' }) {
 
             <div className="analytics-grid">
               <div className="chart-card">
-                <h3>Retrieval Quality Comparison (Measured)</h3>
+                <h2>Retrieval Quality Comparison (Measured)</h2>
                 <div className="chart-box" role="img" aria-label="Retrieval quality comparison chart">
                   <ResponsiveContainer width="100%" height={260}>
                     <BarChart data={results.comparison}>
@@ -159,7 +159,7 @@ export default function EvalLabView({ theme = 'light' }) {
               </div>
 
               <div className="chart-card">
-                <h3>Retrieval Latency (ms)</h3>
+                <h2>Retrieval Latency (ms)</h2>
                 <div className="chart-box" role="img" aria-label="Retrieval latency comparison chart">
                   <ResponsiveContainer width="100%" height={260}>
                     <BarChart data={results.comparison}>
@@ -189,7 +189,7 @@ export default function EvalLabView({ theme = 'light' }) {
             </div>
 
             <div className="chart-card">
-              <h3>Per-Case Trace (Hybrid + Reranker)</h3>
+              <h2>Per-Case Trace (Hybrid + Reranker)</h2>
               <div className="md-table-wrap">
                 <table className="md-table">
                   <thead>
@@ -220,7 +220,7 @@ export default function EvalLabView({ theme = 'light' }) {
 
         {!results && (
           <div className="chart-card">
-            <h3><Sparkles size={16} /> Benchmark Dataset ({dataset.length} Cases Across 8 Categories)</h3>
+            <h2><Sparkles size={16} /> Benchmark Dataset ({dataset.length} Cases Across 8 Categories)</h2>
             <div className="md-table-wrap">
               <table className="md-table">
                 <thead>
