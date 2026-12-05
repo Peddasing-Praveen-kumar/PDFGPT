@@ -5,9 +5,11 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
   const [title, setTitle] = useState('Pasted Workshop Notes.txt');
   const [text, setText] = useState('');
   const bodyInputRef = useRef(null);
+  const openerFocusRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    openerFocusRef.current = document.activeElement;
     setText('');
     const timer = setTimeout(() => bodyInputRef.current?.focus(), 20);
     const handleKeyDown = (e) => {
@@ -19,6 +21,9 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
     return () => {
       clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
+      if (openerFocusRef.current && typeof openerFocusRef.current.focus === 'function') {
+        openerFocusRef.current.focus();
+      }
     };
   }, [isOpen, isSubmitting, onClose]);
 

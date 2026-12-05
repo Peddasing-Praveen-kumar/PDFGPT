@@ -10,58 +10,118 @@ import { GitBranch, Loader2 } from 'lucide-react';
 import { generateMindMap } from '../api';
 import SourceCard from './SourceCard';
 
-function buildLayout(rawNodes = [], rawEdges = []) {
-  const cols = 3;
-  const nodes = rawNodes.map((n, index) => {
-    const isRoot = index === 0 || n.category === 'root';
-    const x = isRoot ? 300 : ((index - 1) % cols) * 260 + 40;
-    const y = isRoot ? 30 : Math.floor((index - 1) / cols) * 140 + 160;
-    return {
-      id: n.id,
-      position: { x, y },
-      data: {
-        label: n.label,
-        raw: n,
-      },
-      style: {
-        borderRadius: '12px',
-        padding: '10px 14px',
-        border: isRoot ? '2px solid #4F46E5' : '1.5px solid #CBD5E1',
-        background: isRoot ? '#EEF2FF' : '#FFFFFF',
-        color: '#0F172A',
-        fontWeight: isRoot ? 700 : 600,
-        fontSize: '13px',
-        minWidth: '150px',
-        textAlign: 'center',
-        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
-      },
-    };
+function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
+  if (!rawNodes.length) return { nodes: [], edges: [] };
+
+  const adj = new Map(rawNodes.map((n) => [n.id, []]));
+  rawEdges.forEach((e) => {
+    if (adj.has(e.source) && adj.has(e.target)) {
+      adj.get(e.source).push(e.target);
+    }
   });
+
+  const root = rawNodes.find((n) => n.category === 'root') || rawNodes[0];
+  const depthMap = new Map([[root.id, 0]]);
+  const queue = [root.id];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const d = depthMap.get(cur) || 0;
+    for (const nxt of adj.get(cur) || []) {
+      if (!depthMap.has(nxt)) {
+        depthMap.set(nxt, d + 1);
+        queue.push(nxt);
+      }
+    }
+  }
+  // Assign any disconnected node to depth 1
+  rawNodes.forEach((n) => {
+    if (!depthMap.has(n.id)) depthMap.set(n.id, 1);
+  });
+
+  const rows = new Map();
+  rawNodes.forEach((n) => {
+    const d = depthMap.get(n.id) || 0;
+    if (!rows.has(d)) rows.set(d, []);
+    rows.get(d).push(n);
+  });
+
+  const xSpacing = 270;
+  const ySpacing = 175;
+  const nodes = [];
+  for (const [depth, rowNodes] of rows.entries()) {
+    const rowWidth = (rowNodes.length - 1) * xSpacing;
+    rowNodes.forEach((n, idx) => {
+      const isRoot = n.id === root.id;
+      const x = Math.round(420 - rowWidth / 2 + idx * xSpacing);
+      const y = depth * ySpacing + 28;
+      nodes.push({
+        id: n.id,
+        position: { x, y },
+        data: {
+          label: n.label,
+          raw: n,
+        },
+        style: {
+          borderRadius: '12px',
+          padding: '11px 16px',
+          border: isRoot
+            ? '2px solid #4F46E5'
+            : isDark
+              ? '1.5px solid #475569'
+              : '1.5px solid #CBD5E1',
+          background: isRoot
+            ? isDark
+              ? '#312E81'
+              : '#EEF2FF'
+            : isDark
+              ? '#1E293B'
+              : '#FFFFFF',
+          color: isDark ? '#F8FAFC' : '#0F172A',
+          fontWeight: isRoot ? 700 : 600,
+          fontSize: '13.5px',
+          fontFamily: "'Inter', sans-serif",
+          width: 196,
+          textAlign: 'center',
+          boxShadow: isDark
+            ? '0 4px 12px rgba(0, 0, 0, 0.35)'
+            : '0 4px 12px rgba(15, 23, 42, 0.06)',
+        },
+      });
+    });
+  }
 
   const edges = rawEdges.map((e) => ({
     id: e.id,
     source: e.source,
     target: e.target,
     label: e.label,
+    type: 'smoothstep',
     animated: false,
-    style: { stroke: '#6366F1', strokeWidth: 1.6 },
-    labelStyle: { fontSize: 11, fill: '#475569' },
+    style: { stroke: isDark ? '#818CF8' : '#4F46E5', strokeWidth: 1.75 },
+    labelStyle: { fontSize: 11.5, fontWeight: 600, fill: isDark ? '#E2E8F0' : '#334155' },
+    labelBgStyle: {
+      fill: isDark ? '#0F172A' : '#FFFFFF',
+      fillOpacity: 0.94,
+    },
+    labelBgPadding: [6, 3],
+    labelBgBorderRadius: 6,
   }));
 
   return { nodes, edges };
 }
 
-export default function MindMapView({ activeDoc, documents }) {
+export default function MindMapView({ activeDoc, documents, theme = 'light' }) {
   const [topic, setTopic] = useState('Workshop Concept Architecture');
   const [mapData, setMapData] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [activeCitation, setActiveCitation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const isDark = theme === 'dark';
 
   const flow = useMemo(
-    () => buildLayout(mapData?.nodes || [], mapData?.edges || []),
-    [mapData]
+    () => buildLayout(mapData?.nodes || [], mapData?.edges || [], isDark),
+    [mapData, isDark]
   );
 
   const handleGenerate = async (e) => {
@@ -127,8 +187,12 @@ export default function MindMapView({ activeDoc, documents }) {
                   setActiveCitation(node.data.raw?.citations?.[0] || null);
                 }}
               >
-                <Background gap={16} size={1} />
-                <MiniMap />
+                <Background color={isDark ? '#334155' : '#CBD5E1'} gap={18} size={1} />
+                <MiniMap
+                  nodeColor={isDark ? '#6366F1' : '#4F46E5'}
+                  maskColor={isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(241, 245, 249, 0.72)'}
+                  style={{ backgroundColor: isDark ? '#111827' : '#FFFFFF' }}
+                />
                 <Controls />
               </ReactFlow>
             </div>
@@ -147,12 +211,15 @@ export default function MindMapView({ activeDoc, documents }) {
 
                   {selectedNode.citations?.length > 0 && (
                     <div className="citation-chips-row">
-                      {selectedNode.citations.map((cit) => (
+                      {selectedNode.citations.map((cit, cIdx) => (
                         <button
-                          key={cit.passage_id}
+                          key={`${selectedNode.id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                           type="button"
                           className={`citation-chip ${
-                            activeCitation?.passage_id === cit.passage_id ? 'selected' : ''
+                            activeCitation?.passage_id === cit.passage_id &&
+                            (activeCitation?.doc_id || '') === (cit.doc_id || '')
+                              ? 'selected'
+                              : ''
                           }`}
                           onClick={() => setActiveCitation(cit)}
                         >

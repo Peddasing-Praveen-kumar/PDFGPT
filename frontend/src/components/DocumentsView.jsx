@@ -135,6 +135,7 @@ export default function DocumentsView({
               ref={fileRef}
               type="file"
               accept=".pdf,.txt,application/pdf,text/plain"
+              aria-label="Add PDF or TXT workshop handout"
               className="visually-hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -200,7 +201,8 @@ export default function DocumentsView({
             ) : (
               filtered.map((doc) => {
                 const isActive = activeDoc?.doc_id === doc.doc_id;
-                const isSelectedForMulti = selectedDocIds.includes(doc.doc_id);
+                const isSelectedForMulti =
+                  selectedDocIds.length > 0 ? selectedDocIds.includes(doc.doc_id) : isActive;
                 return (
                   <div key={doc.doc_id} className={`doc-card ${isActive ? 'doc-active' : ''}`}>
                     <div className="doc-card-top">

@@ -74,12 +74,25 @@ export default function ChatPanel({
   const [voiceError, setVoiceError] = useState(null);
 
   const dropFileInputRef = useRef(null);
+  const messagesScrollRef = useRef(null);
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const nearBottomRef = useRef(true);
+  const prevMsgCountRef = useRef(0);
+
+  const handleScroll = () => {
+    const el = messagesScrollRef.current;
+    if (!el) return;
+    nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const addedUser = messages.length > prevMsgCountRef.current && messages[messages.length - 1]?.kind === 'user';
+    prevMsgCountRef.current = messages.length;
+    if (addedUser || nearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
   }, [messages.length, isAsking, streamingDraft]);
 
   useEffect(() => {
@@ -399,7 +412,7 @@ export default function ChatPanel({
         </div>
       )}
 
-      <div className="messages-scroll">
+      <div className="messages-scroll" ref={messagesScrollRef} onScroll={handleScroll}>
         {!activeDoc && messages.length === 0 ? (
           <div className="empty-upload-state">
             <div className="empty-upload-card">
@@ -422,6 +435,7 @@ export default function ChatPanel({
                   e.target.value = '';
                 }}
                 className="visually-hidden"
+                aria-label="Choose a text-based PDF or TXT workshop handout"
                 data-testid="dropzone-file-input"
               />
 
@@ -524,7 +538,7 @@ export default function ChatPanel({
                       <span className="assistant-doc-tag">{msg.filename}</span>
                     </div>
 
-                    <div className="assistant-text">
+                    <div className="assistant-text" lang={language}>
                       <MarkdownRenderer
                         text={msg.content}
                         citations={msg.citations}
@@ -544,13 +558,15 @@ export default function ChatPanel({
                     {hasCitations && (
                       <div className="citation-chips-row">
                         <span className="sources-label">Sources:</span>
-                        {msg.citations.map((cit) => {
+                        {msg.citations.map((cit, cIdx) => {
                           const isSelected =
                             isSelectedMessage &&
-                            selectedCitation?.citation?.passage_id === cit.passage_id;
+                            selectedCitation?.citation?.passage_id === cit.passage_id &&
+                            (selectedCitation?.citation?.doc_id || '') === (cit.doc_id || '') &&
+                            selectedCitation?.citation?.citation_number === cit.citation_number;
                           return (
                             <button
-                              key={`${msg.id}-${cit.passage_id}`}
+                              key={`${msg.id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                               type="button"
                               className={`citation-chip ${isSelected ? 'selected' : ''}`}
                               onClick={() => onSelectCitation(msg.id, cit, msg.docId)}

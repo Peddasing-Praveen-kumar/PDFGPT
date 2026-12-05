@@ -62,3 +62,30 @@ Executed against running servers (`http://127.0.0.1:5173` -> `http://127.0.0.1:8
 ## 4. Environment Boundary Note
 
 - **Interactive Chrome Browser Subagent:** Unavailable in this environment because Chrome is not running with `--remote-debugging-port` (`DevToolsActivePort` not present), and Playwright/Selenium are not installed. All React UI interactions, citation drawers, modals, theme switching, error cards, and lazy routes were tested in `jsdom` via Vitest/Testing Library (`6/6` passed) plus live end-to-end execution through the Vite dev server proxy (`127.0.0.1:5173`).
+
+
+---
+
+## Workshop AI 3.2 — Final Regression, Accessibility & Real-Chrome E2E Results
+
+### 1. Backend Regression Suite (`cd backend; .\.venv\Scripts\python.exe run_tests.py -v`)
+- **Status:** `19 passed, 1 warning in 21.00s` (`0` failed, `0` skipped; FastAPI `opentelemetry._logs` deprecation warning).
+- **Guarantee:** Backend code (`backend/app/`) remained completely untouched throughout v3.2.
+
+### 2. Frontend Unit & Integration Suite (`cd frontend; npm test`)
+- **Status:** `6 passed (6)` across `2` test files in `5.81s` (`src/__tests__/App.test.jsx`: `2`, `src/__tests__/WorkshopAI.test.jsx`: `4`).
+
+### 3. Real Chrome End-to-End Core Workflow (`cd frontend; npm run test:browser`)
+- **Script:** `frontend/e2e/browser_workflow.mjs` running in headless Google Chrome against live FastAPI (`127.0.0.1:8000`) & Vite (`127.0.0.1:5173`).
+- **Status:** `PASSED` (`consoleErrors: 0`, `pageErrors: 0`, `mobileOverflowPx: 0`).
+- **Verified Behaviors:**
+  - Upload/index `v1` CSV notes (`results.csv`), ask grounded question, click inline citation, and verify exact stored passage quote.
+  - Broken PDF upload failure leaves `v1` active and usable.
+  - Replace with `v2` PDF (`summary.pdf`), confirm `"When is it due?"` triggers explicit missing-answer abstention (`not-found-tag`), and verify SSE streaming response (`Room 312`).
+  - Multi-document selection comparison across `results.csv` & `summary.pdf` without React duplicate-key warnings.
+  - `200%` font scale and `320px` mobile reflow with `mobile-source-card` verification.
+
+### 4. Automated Visual, Accessibility & Viewport Sweep (`screenshots/after/audit_metrics.json`)
+- **`axe-core` WCAG 2.2 AA (`@axe-core/playwright`):** `0` violations across all `14` light & dark scans (`chat_light`, `modal_paste_light`, `landing_light`, `overview_light`, `documents_light`, `recovery_light`, `quiz_light`, `flashcards_light`, `mindmap_light`, `tutor_notes_light`, `analytics_light`, `eval_lab_light`, `overview_dark`, `chat_dark`).
+- **Responsive Viewport Reflow (`10` viewports):** `0px` horizontal overflow and `0` visible clipped elements across `1920`, `1440`, `1280`, `1024`, `768`, `430`, `390`, `360`, `320`, and `640x360` landscape.
+- **Offline WebFont Resilience:** Blocking all `.woff2` font requests preserved `horizontalOverflowPx: 0` and clean system fallback typography.

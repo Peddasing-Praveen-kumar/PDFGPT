@@ -23,7 +23,9 @@ function renderInlineSegments({
       const citation = byNum.get(citMatch[1]);
       const isSelected =
         selectedCitation?.messageId === messageId &&
-        selectedCitation?.citation?.passage_id === citation.passage_id;
+        selectedCitation?.citation?.passage_id === citation.passage_id &&
+        (selectedCitation?.citation?.doc_id || '') === (citation.doc_id || '') &&
+        selectedCitation?.citation?.citation_number === citation.citation_number;
       return (
         <button
           key={`${keyPrefix}-cit-${idx}`}

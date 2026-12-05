@@ -427,12 +427,14 @@ export default function App() {
     setSelectedCitation((prev) => {
       const isSame =
         prev?.messageId === messageId &&
-        prev?.citation?.passage_id === citation.passage_id;
+        prev?.citation?.passage_id === citation.passage_id &&
+        (prev?.citation?.doc_id || '') === (citation.doc_id || '') &&
+        prev?.citation?.citation_number === citation.citation_number;
       const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       if (isSame && isMobile) {
         return null;
       }
-      return { messageId, docId: messageDocId, citation };
+      return { messageId, docId: citation.doc_id || messageDocId, citation };
     });
     if (sourceCollapsed) setSourceCollapsed(false);
   };
@@ -566,15 +568,15 @@ export default function App() {
                     <FlashcardsView activeDoc={activeDoc} documents={documents} />
                   )}
                   {activeView === 'mindmap' && (
-                    <MindMapView activeDoc={activeDoc} documents={documents} />
+                    <MindMapView activeDoc={activeDoc} documents={documents} theme={theme} />
                   )}
                   {activeView === 'studio' && (
                     <TutorNotesView activeDoc={activeDoc} documents={documents} />
                   )}
                   {activeView === 'analytics' && (
-                    <AnalyticsView activeDoc={activeDoc} />
+                    <AnalyticsView activeDoc={activeDoc} theme={theme} />
                   )}
-                    {activeView === 'eval' && <EvalLabView />}
+                    {activeView === 'eval' && <EvalLabView theme={theme} />}
                   </Suspense>
                 </ViewErrorBoundary>
               </motion.div>

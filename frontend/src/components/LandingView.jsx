@@ -42,12 +42,12 @@ export default function LandingView({ onStartLearning, onTriggerUpload }) {
       <div className="landing-container">
         <section className="landing-hero">
           <div className="landing-hero-copy">
-            <span className="landing-badge">Workshop AI · Verified Hybrid RAG Learning Platform</span>
+            <span className="landing-badge">Workshop AI 3.2 · Verified Hybrid RAG Platform</span>
             <h1>Miss a workshop, not the knowledge.</h1>
-            <p>
-              Upload your workshop PDF or TXT handouts, ask questions in plain words, inspect
-              clickable verbatim citations, and recover missed sessions with structured plans,
-              smart quizzes, flashcards, and concept mind maps.
+            <p className="landing-lead">
+              Upload text-based PDF or TXT handouts, ask questions in your own words, verify every
+              claim against clickable verbatim source passages, and catch up fast with recovery
+              plans, quizzes, flashcards, and concept maps.
             </p>
             <div className="landing-cta-row">
               <button type="button" className="btn btn-primary btn-lg" onClick={onStartLearning}>
@@ -101,22 +101,22 @@ export default function LandingView({ onStartLearning, onTriggerUpload }) {
           <h2>How Hybrid RAG &amp; Citation Verification Works</h2>
           <div className="pipeline-grid">
             <div className="pipeline-step">
-              <Layers size={20} />
+              <span className="step-icon-well kpi-indigo"><Layers size={20} /></span>
               <h3>1. Structure-Aware Chunking</h3>
               <p>Splits PDFs by page and TXT notes by section &amp; paragraph while preserving verbatim text.</p>
             </div>
             <div className="pipeline-step">
-              <Search size={20} />
+              <span className="step-icon-well kpi-teal"><Search size={20} /></span>
               <h3>2. Hybrid FAISS + BM25 RRF</h3>
               <p>Fuses dense <code>all-MiniLM-L6-v2</code> vectors with BM25 keyword search and exact-identifier reranking.</p>
             </div>
             <div className="pipeline-step">
-              <Cpu size={20} />
+              <span className="step-icon-well kpi-violet"><Cpu size={20} /></span>
               <h3>3. Grounded Groq Generation</h3>
               <p>Frames passages inside untrusted-data boundaries to resist prompt injection and abstains when absent.</p>
             </div>
             <div className="pipeline-step">
-              <ShieldCheck size={20} />
+              <span className="step-icon-well kpi-emerald"><ShieldCheck size={20} /></span>
               <h3>4. Strict Backend Verification</h3>
               <p>Rejects unretrieved passage IDs and reads every quotation straight from your stored document.</p>
             </div>
@@ -127,17 +127,17 @@ export default function LandingView({ onStartLearning, onTriggerUpload }) {
           <h2>Built for Missed Workshop Recovery</h2>
           <div className="feature-showcase-grid">
             <div className="feature-card">
-              <GraduationCap size={20} className="feat-icon" />
+              <span className="step-icon-well kpi-indigo"><GraduationCap size={20} /></span>
               <h3>5 to 60 Minute Recovery Plans</h3>
               <p>Generate tailored catch-up plans with prerequisites, examples, exercises, and checkpoints.</p>
             </div>
             <div className="feature-card">
-              <CheckCircle2 size={20} className="feat-icon" />
+              <span className="step-icon-well kpi-emerald"><CheckCircle2 size={20} /></span>
               <h3>Smart Quizzes &amp; Spaced Repetition</h3>
               <p>Deterministic objective grading, labeled AI short-answer feedback, and SM-2 flashcards.</p>
             </div>
             <div className="feature-card">
-              <GitBranch size={20} className="feat-icon" />
+              <span className="step-icon-well kpi-violet"><GitBranch size={20} /></span>
               <h3>Concept Mind Maps &amp; Eval Lab</h3>
               <p>Interactive React Flow concept graphs and real Recall@K / MRR retrieval benchmarks.</p>
             </div>

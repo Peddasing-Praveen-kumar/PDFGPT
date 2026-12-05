@@ -1,18 +1,52 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   BookOpen,
   Brain,
   CheckCircle2,
-  Clock,
   FileText,
   GitBranch,
   GraduationCap,
+  Layers,
+  MessageSquareText,
   Sparkles,
   Target,
   Upload,
 } from 'lucide-react';
 import { fetchAnalytics } from '../api';
+
+function VerifiedNotesIllustration() {
+  return (
+    <svg
+      className="hero-illustration"
+      viewBox="0 0 180 140"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="94" cy="70" r="56" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" />
+      <circle cx="94" cy="70" r="40" stroke="rgba(255,255,255,0.16)" strokeWidth="1.2" strokeDasharray="4 4" />
+      <rect
+        x="56"
+        y="22"
+        width="74"
+        height="92"
+        rx="12"
+        transform="rotate(5 56 22)"
+        fill="#FFFFFF"
+        fillOpacity="0.96"
+      />
+      <rect x="68" y="42" width="44" height="7" rx="3.5" fill="#C7D2FE" />
+      <rect x="66" y="57" width="48" height="6" rx="3" fill="#E2E8F0" />
+      <rect x="65" y="70" width="40" height="6" rx="3" fill="#E2E8F0" />
+      <rect x="64" y="83" width="32" height="6" rx="3" fill="#E2E8F0" />
+      <circle cx="122" cy="100" r="19" fill="#10B981" />
+      <path d="M113 100.5l6 6 12-12" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M36 32l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8z" fill="#FDE68A" />
+      <path d="M148 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#FDE68A" />
+    </svg>
+  );
+}
 
 export default function OverviewDashboard({
   activeDoc,
@@ -37,10 +71,9 @@ export default function OverviewDashboard({
   }, [documents.length, activeDoc?.doc_id]);
 
   const docCount = analytics?.documents_count ?? documents.length ?? 0;
-  const quizAvg =
-    analytics?.average_quiz_score_pct !== null && analytics?.average_quiz_score_pct !== undefined
-      ? `${analytics.average_quiz_score_pct}%`
-      : 'No attempts';
+  const hasQuizAttempts =
+    analytics?.average_quiz_score_pct !== null && analytics?.average_quiz_score_pct !== undefined;
+  const quizAvg = hasQuizAttempts ? `${analytics.average_quiz_score_pct}%` : '—';
   const recoveryPct = analytics ? `${analytics.recovery_completion_pct}%` : '0%';
   const flashcardsReviewed = analytics
     ? `${analytics.flashcards_reviewed}/${analytics.flashcards_total}`
@@ -55,26 +88,36 @@ export default function OverviewDashboard({
   return (
     <div className="view-scroll">
       <div className="overview-container">
-        <section className="hero-banner">
-          <div className="hero-eyebrow">YOUR PERSONAL LEARNING SPACE</div>
-          <h2 className="hero-heading">Master every workshop.</h2>
-          <p className="hero-lead">
-            Turn your workshop materials into verified knowledge that stays with you.
-          </p>
-          <div className="hero-cta-row">
-            <button type="button" className="btn hero-btn-light" onClick={onTriggerUpload}>
-              <Upload size={16} />
-              <span>Upload notes</span>
-            </button>
-            <button
-              type="button"
-              className="btn hero-btn-outline"
-              onClick={() => onNavigate('studio')}
-            >
-              <Sparkles size={16} />
-              <span>Explore AI Tutor</span>
-            </button>
+        <div className="overview-greeting">
+          <div>
+            <h2 className="overview-title">Ready to learn?</h2>
+            <p className="muted-sm">Pick up where your workshop ended or verify answers directly from handouts.</p>
           </div>
+        </div>
+
+        <section className="hero-banner">
+          <div className="hero-banner-copy">
+            <div className="hero-eyebrow">YOUR PERSONAL LEARNING SPACE</div>
+            <h3 className="hero-heading">Master every workshop.</h3>
+            <p className="hero-lead">
+              Turn your workshop materials into verified knowledge that stays with you.
+            </p>
+            <div className="hero-cta-row">
+              <button type="button" className="btn hero-btn-light" onClick={onTriggerUpload}>
+                <Upload size={16} />
+                <span>Upload notes</span>
+              </button>
+              <button
+                type="button"
+                className="btn hero-btn-outline"
+                onClick={() => onNavigate('studio')}
+              >
+                <Sparkles size={16} />
+                <span>Explore AI Tutor</span>
+              </button>
+            </div>
+          </div>
+          <VerifiedNotesIllustration />
         </section>
 
         <section className="kpi-grid" aria-label="Measured learning statistics">
@@ -91,11 +134,13 @@ export default function OverviewDashboard({
               <Target size={18} />
             </div>
             <div className="kpi-value">{quizAvg}</div>
-            <div className="kpi-label">Quiz Accuracy (Recorded)</div>
+            <div className="kpi-label">
+              {hasQuizAttempts ? 'Quiz Accuracy (Recorded)' : 'Quiz Accuracy (No attempts yet)'}
+            </div>
           </div>
 
           <div className="kpi-card">
-            <div className="kpi-icon kpi-cyan">
+            <div className="kpi-icon kpi-teal">
               <CheckCircle2 size={18} />
             </div>
             <div className="kpi-value">{recoveryPct}</div>
@@ -103,11 +148,108 @@ export default function OverviewDashboard({
           </div>
 
           <div className="kpi-card">
-            <div className="kpi-icon kpi-amber">
-              <Clock size={18} />
+            <div className="kpi-icon kpi-violet">
+              <Layers size={18} />
             </div>
             <div className="kpi-value">{flashcardsReviewed}</div>
             <div className="kpi-label">Flashcards Reviewed</div>
+          </div>
+        </section>
+
+        <section className="tools-section" aria-label="Learning tools">
+          <div className="tools-section-head">
+            <h3>Learning tools</h3>
+          </div>
+          <div className="quick-actions-grid">
+            <button
+              type="button"
+              className="action-tile"
+              onClick={() => onNavigate('chat')}
+            >
+              <div className="action-tile-top">
+                <span className="tool-icon-badge kpi-indigo">
+                  <MessageSquareText size={18} />
+                </span>
+                <ArrowUpRight size={16} className="tool-arrow" />
+              </div>
+              <h4>AI Chat &amp; Verifier</h4>
+              <p>Ask questions and inspect clickable source quotes</p>
+            </button>
+
+            <button
+              type="button"
+              className="action-tile"
+              onClick={() => onNavigate('recovery')}
+            >
+              <div className="action-tile-top">
+                <span className="tool-icon-badge kpi-teal">
+                  <GraduationCap size={18} />
+                </span>
+                <ArrowUpRight size={16} className="tool-arrow" />
+              </div>
+              <h4>Missed Workshop?</h4>
+              <p>Recover your session in 5–60 min structured steps</p>
+            </button>
+
+            <button
+              type="button"
+              className="action-tile"
+              onClick={() => onNavigate('quiz')}
+            >
+              <div className="action-tile-top">
+                <span className="tool-icon-badge kpi-emerald">
+                  <Brain size={18} />
+                </span>
+                <ArrowUpRight size={16} className="tool-arrow" />
+              </div>
+              <h4>Test Yourself</h4>
+              <p>Generate a grounded quiz with verified feedback</p>
+            </button>
+
+            <button
+              type="button"
+              className="action-tile"
+              onClick={() => onNavigate('mindmap')}
+            >
+              <div className="action-tile-top">
+                <span className="tool-icon-badge kpi-violet">
+                  <GitBranch size={18} />
+                </span>
+                <ArrowUpRight size={16} className="tool-arrow" />
+              </div>
+              <h4>Visual Learning</h4>
+              <p>Explore AI concept maps linked to passages</p>
+            </button>
+
+            <button
+              type="button"
+              className="action-tile"
+              onClick={() => onNavigate('flashcards')}
+            >
+              <div className="action-tile-top">
+                <span className="tool-icon-badge kpi-amber">
+                  <Layers size={18} />
+                </span>
+                <ArrowUpRight size={16} className="tool-arrow" />
+              </div>
+              <h4>Flashcards &amp; SRS</h4>
+              <p>Practice active recall with SM-2 intervals</p>
+            </button>
+
+            <button
+              type="button"
+              className="action-tile"
+              onClick={() => onNavigate('studio')}
+            >
+              <div className="action-tile-top">
+                <span className="tool-icon-badge kpi-indigo">
+                  <BookOpen size={18} />
+                </span>
+                <ArrowUpRight size={16} className="tool-arrow" />
+              </div>
+              <h4>AI Study Notes</h4>
+              <p>Summarize handouts and export study guides</p>
+            </button>
           </div>
         </section>
 
@@ -166,48 +308,6 @@ export default function OverviewDashboard({
               No workshop handout or learning session yet. Upload a text-based PDF or TXT handout to get started.
             </div>
           )}
-        </section>
-
-        <section className="quick-actions-grid" aria-label="Quick learning actions">
-          <button
-            type="button"
-            className="action-tile tile-indigo"
-            onClick={() => onNavigate('recovery')}
-          >
-            <GraduationCap size={22} />
-            <h4>Missed Workshop?</h4>
-            <p>Recover your session in 5–60 min</p>
-          </button>
-
-          <button
-            type="button"
-            className="action-tile tile-emerald"
-            onClick={() => onNavigate('quiz')}
-          >
-            <Brain size={22} />
-            <h4>Test Yourself</h4>
-            <p>Generate a grounded smart quiz</p>
-          </button>
-
-          <button
-            type="button"
-            className="action-tile tile-rose"
-            onClick={() => onNavigate('mindmap')}
-          >
-            <GitBranch size={22} />
-            <h4>Visual Learning</h4>
-            <p>Explore AI concept mind maps</p>
-          </button>
-
-          <button
-            type="button"
-            className="action-tile tile-amber"
-            onClick={() => onNavigate('studio')}
-          >
-            <BookOpen size={22} />
-            <h4>AI Study Notes</h4>
-            <p>Summarize & export study guides</p>
-          </button>
         </section>
 
         {analytics?.recommendations && analytics.recommendations.length > 0 && (

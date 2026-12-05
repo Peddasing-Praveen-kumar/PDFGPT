@@ -15,17 +15,27 @@ import {
   X,
 } from 'lucide-react';
 
-const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', icon: Compass },
-  { id: 'chat', label: 'AI Chat', icon: MessageSquareText },
-  { id: 'documents', label: 'Documents', icon: FolderOpen },
-  { id: 'recovery', label: 'Recovery', icon: GraduationCap, badge: 'Flagship' },
-  { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit },
-  { id: 'flashcards', label: 'Flashcards', icon: Layers },
-  { id: 'mindmap', label: 'Mind Maps', icon: GitBranch },
-  { id: 'studio', label: 'Tutor & Notes', icon: BookMarked },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'eval', label: 'RAG Eval Lab', icon: Sparkles },
+const NAV_GROUPS = [
+  {
+    title: 'LEARN',
+    items: [
+      { id: 'overview', label: 'Overview', icon: Compass },
+      { id: 'chat', label: 'AI Chat', icon: MessageSquareText },
+      { id: 'documents', label: 'Documents', icon: FolderOpen },
+      { id: 'recovery', label: 'Recovery', icon: GraduationCap, badge: 'Core' },
+      { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit },
+      { id: 'flashcards', label: 'Flashcards', icon: Layers },
+      { id: 'mindmap', label: 'Mind Maps', icon: GitBranch },
+      { id: 'studio', label: 'Tutor & Notes', icon: BookMarked },
+    ],
+  },
+  {
+    title: 'INSIGHTS',
+    items: [
+      { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+      { id: 'eval', label: 'RAG Eval Lab', icon: Sparkles },
+    ],
+  },
 ];
 
 export default function SidebarNav({
@@ -50,6 +60,7 @@ export default function SidebarNav({
       <aside
         className={`workspace-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
         aria-label="Workspace navigation"
+        data-mobile-open={mobileOpen ? 'true' : 'false'}
       >
         <div className="sidebar-head">
           {!collapsed && <span className="sidebar-section-label">WORKSPACE</span>}
@@ -73,36 +84,39 @@ export default function SidebarNav({
         </div>
 
         <nav className="sidebar-nav-list">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  onSelectView(item.id);
-                  onCloseMobile();
-                }}
-                aria-current={isActive ? 'page' : undefined}
-                title={collapsed ? item.label : undefined}
-              >
-                <Icon size={18} className="nav-icon" />
-                {!collapsed && (
-                  <>
-                    <span className="nav-label">{item.label}</span>
-                    {item.id === 'documents' && docCount > 0 && (
-                      <span className="nav-count">{docCount}</span>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="sidebar-group">
+              {!collapsed && <div className="sidebar-group-title">{group.title}</div>}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+                    onClick={() => {
+                      onSelectView(item.id);
+                      onCloseMobile();
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    title={collapsed ? item.label : undefined}
+                  >
+                    <Icon size={18} className="nav-icon" />
+                    {!collapsed && (
+                      <>
+                        <span className="nav-label">{item.label}</span>
+                        {item.id === 'documents' && docCount > 0 && (
+                          <span className="nav-count">{docCount}</span>
+                        )}
+                        {item.badge && <span className="nav-tag">{item.badge}</span>}
+                      </>
                     )}
-                    {item.badge && (
-                      <span className="nav-tag">{item.badge}</span>
-                    )}
-                  </>
-                )}
-              </button>
-            );
-          })}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {!collapsed && (

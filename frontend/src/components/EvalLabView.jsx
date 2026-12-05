@@ -12,11 +12,14 @@ import {
 import { Loader2, Play, Sparkles } from 'lucide-react';
 import { fetchEvalDataset, runEvalBenchmark } from '../api';
 
-export default function EvalLabView() {
+export default function EvalLabView({ theme = 'light' }) {
   const [dataset, setDataset] = useState([]);
   const [results, setResults] = useState(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState(null);
+  const isDark = theme === 'dark';
+  const tickColor = isDark ? '#CBD5E1' : '#475569';
+  const gridColor = isDark ? '#334155' : '#E2E8F0';
 
   useEffect(() => {
     let active = true;
@@ -50,8 +53,8 @@ export default function EvalLabView() {
           <div>
             <h2>RAG Evaluation Lab</h2>
             <p className="muted-sm">
-              Execute real retrieval benchmarks on the {dataset.length}-case workshop dataset comparing
-              Baseline FAISS, Hybrid (FAISS + BM25 RRF), and Hybrid + Reranker.
+              Execute retrieval benchmarks on the {dataset.length}-case workshop dataset comparing
+              Baseline FAISS, Hybrid (FAISS + BM25 RRF), and Hybrid + Reranker. Retrieval recall measures passage ranking, separate from end-to-end answer generation.
             </p>
           </div>
           <button type="button" className="btn btn-primary" onClick={handleRun} disabled={running}>
@@ -88,17 +91,17 @@ export default function EvalLabView() {
             <div className="analytics-grid">
               <div className="chart-card">
                 <h3>Retrieval Quality Comparison (Measured)</h3>
-                <div className="chart-box">
+                <div className="chart-box" role="img" aria-label="Retrieval quality comparison chart">
                   <ResponsiveContainer width="100%" height={260}>
                     <BarChart data={results.comparison}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                      <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                      <YAxis domain={[0, 1]} tick={{ fontSize: 12 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
+                      <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: tickColor }} />
                       <Tooltip />
                       <Legend />
-                      <Bar dataKey="recall_at_1" name="Recall@1" fill="#4F46E5" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="recall_at_3" name="Recall@3" fill="#06B6D4" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="mrr" name="MRR" fill="#10B981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="recall_at_1" name="Recall@1" fill="#4F46E5" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="recall_at_3" name="Recall@3" fill="#0D9488" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="mrr" name="MRR" fill="#10B981" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -106,16 +109,16 @@ export default function EvalLabView() {
 
               <div className="chart-card">
                 <h3>Retrieval Latency (ms)</h3>
-                <div className="chart-box">
+                <div className="chart-box" role="img" aria-label="Retrieval latency comparison chart">
                   <ResponsiveContainer width="100%" height={260}>
                     <BarChart data={results.comparison}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                      <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                      <YAxis unit="ms" tick={{ fontSize: 12 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
+                      <YAxis unit="ms" tick={{ fontSize: 12, fill: tickColor }} />
                       <Tooltip />
                       <Legend />
-                      <Bar dataKey="p50_latency_ms" name="Median (p50)" fill="#7C3AED" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="p95_latency_ms" name="p95" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="p50_latency_ms" name="Median (p50)" fill="#7C3AED" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="p95_latency_ms" name="p95" fill="#F59E0B" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

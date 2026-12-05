@@ -199,7 +199,10 @@ export default function QuizLabView({ activeDoc, documents }) {
                 {q.options && q.options.length > 0 ? (
                   <div className="quiz-options">
                     {q.options.map((opt) => (
-                      <label key={opt} className="quiz-option-item">
+                      <label
+                        key={opt}
+                        className={`quiz-option-item ${answers[q.question_id] === opt ? 'selected' : ''}`}
+                      >
                         <input
                           type="radio"
                           name={q.question_id}
@@ -272,9 +275,9 @@ export default function QuizLabView({ activeDoc, documents }) {
                 <p className="muted-sm">{r.explanation} ({r.feedback})</p>
                 {r.citations?.length > 0 && (
                   <div className="citation-chips-row">
-                    {r.citations.map((cit) => (
+                    {r.citations.map((cit, cIdx) => (
                       <button
-                        key={`${r.question_id}-${cit.passage_id}`}
+                        key={`${r.question_id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                         type="button"
                         className="citation-chip"
                         onClick={() => setActiveCitation(cit)}

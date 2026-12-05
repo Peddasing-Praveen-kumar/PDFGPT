@@ -199,7 +199,9 @@ export default function TutorNotesView({ activeDoc, documents }) {
                       <div className="msg-meta-top">
                         <span className="assistant-badge">AI Tutor · {t.mode} mode</span>
                       </div>
-                      <MarkdownRenderer text={t.content} />
+                      <div className="assistant-text" lang={tutorLang}>
+                        <MarkdownRenderer text={t.content} />
+                      </div>
                       {t.supplementaryNote && (
                         <div className="supplementary-box">
                           <strong>Supplementary Analogy / Example (Not directly in source notes):</strong>
@@ -208,9 +210,9 @@ export default function TutorNotesView({ activeDoc, documents }) {
                       )}
                       {t.citations?.length > 0 && (
                         <div className="citation-chips-row">
-                          {t.citations.map((cit) => (
+                          {t.citations.map((cit, cIdx) => (
                             <button
-                              key={cit.passage_id}
+                              key={`tutor-${i}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                               type="button"
                               className="citation-chip"
                               onClick={() => setActiveCitation(cit)}
@@ -334,9 +336,9 @@ export default function TutorNotesView({ activeDoc, documents }) {
 
                 {studyNotes.citations?.length > 0 && (
                   <div className="citation-chips-row">
-                    {studyNotes.citations.map((cit) => (
+                    {studyNotes.citations.map((cit, cIdx) => (
                       <button
-                        key={cit.passage_id}
+                        key={`sn-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                         type="button"
                         className="citation-chip"
                         onClick={() => setActiveCitation(cit)}

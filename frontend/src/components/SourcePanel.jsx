@@ -96,7 +96,7 @@ export default function SourcePanel({
               {filteredPassages.map((p) => {
                 const isHighlighted =
                   citation &&
-                  selectedCitation?.docId === p.doc_id &&
+                  (citation.doc_id || selectedCitation?.docId) === p.doc_id &&
                   citation.passage_id === p.passage_id;
                 return (
                   <div

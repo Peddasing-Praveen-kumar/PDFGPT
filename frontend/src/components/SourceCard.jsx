@@ -41,7 +41,10 @@ export default function SourceCard({ citation, onClose, compact = false }) {
       </div>
 
       {citation.section_title && (
-        <div className="source-section-title">{citation.section_title}</div>
+        <div className="source-section-title">
+          <span className="pill-subtle">Section</span>
+          <span>{citation.section_title}</span>
+        </div>
       )}
 
       <blockquote className="source-quote" data-testid="source-supporting-text">

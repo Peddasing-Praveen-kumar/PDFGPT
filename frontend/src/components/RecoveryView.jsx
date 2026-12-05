@@ -332,12 +332,15 @@ export default function RecoveryView({ activeDoc, documents }) {
                         {step.citations && step.citations.length > 0 && (
                           <div className="citation-chips-row">
                             <span className="sources-label">Sources:</span>
-                            {step.citations.map((cit) => (
+                            {step.citations.map((cit, cIdx) => (
                               <button
-                                key={`${step.step_id}-${cit.passage_id}`}
+                                key={`${step.step_id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                                 type="button"
                                 className={`citation-chip ${
-                                  activeCitation?.passage_id === cit.passage_id ? 'selected' : ''
+                                  activeCitation?.passage_id === cit.passage_id &&
+                                  (activeCitation?.doc_id || '') === (cit.doc_id || '')
+                                    ? 'selected'
+                                    : ''
                                 }`}
                                 onClick={() => setActiveCitation(cit)}
                               >

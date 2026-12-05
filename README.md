@@ -114,3 +114,26 @@ A clean Git baseline checkpoint of v1.0 was created before Workshop AI 3.0 chang
 git log --oneline
 git checkout 7241529
 ```
+
+
+---
+
+## Workshop AI 3.2 — UI/UX, Typography, Accessibility & E2E Updates (`polish/v3.2`)
+
+- **Real Chrome Browser E2E Verification (`frontend/e2e/browser_workflow.mjs`):**
+  ```powershell
+  cd frontend
+  npm run test:browser
+  ```
+  Requires Playwright + Chrome installed (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` when using system Chrome) and active backend (`127.0.0.1:8000`) + frontend (`127.0.0.1:5173`).
+- **v3.2 Documentation Deliverables:**
+  - [UI_AUDIT_REPORT.md](UI_AUDIT_REPORT.md) — BEFORE vs AFTER visual defect register, Chrome screenshot index, and scored UI rubric (`95.0 / 100`)
+  - [TYPOGRAPHY_GUIDE.md](TYPOGRAPHY_GUIDE.md) — Self-hosted `@fontsource` Latin WOFF2 setup, fallback stack, measured Chrome type scale, and `tokens.css` architecture
+  - [ACCESSIBILITY_REPORT.md](ACCESSIBILITY_REPORT.md) — `14/14` clean `@axe-core/playwright` WCAG 2.2 AA scans, contrast fixes, keyboard shortcuts, focus restoration, and reflow verification
+  - [TEST_REPORT.md](TEST_REPORT.md) — Updated backend (`19/19`), Vitest (`6/6`), and real Chrome E2E results
+  - [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) — Vite production gzip bundles (`142.09 kB` JS, `8.48 kB` CSS) and local Chrome lab metrics
+  - [CHANGELOG.md](CHANGELOG.md) — `v3.2.0` release notes
+- **Git Branch & Safe Rollback Points:**
+  - Active v3.2 release branch: `polish/v3.2`
+  - Roll back to v3.1 stabilized baseline: `git checkout stabilization/v3.1` (`ce72327`)
+  - Roll back to v1.0 baseline: `git checkout 7241529`

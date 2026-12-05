@@ -50,3 +50,37 @@ Executed on real `sentence-transformers/all-MiniLM-L6-v2` embeddings across the 
 ## 4. Production Deployment Sizing Note
 
 Because PyTorch + `sentence-transformers` uses **`611.8 MB` RSS**, local CPU retrieval latency stays under **13 ms p95**, but cloud instances with only 512 MB RAM (such as Render Free) risk OOM kills. A **1 GB+ RAM** container (e.g., Render Starter) or remote embedding endpoint is recommended for production deployment.
+
+
+---
+
+## Workshop AI 3.2 — Bundle Footprint, Font Payload & Laboratory Chrome Metrics
+
+> **Measurement Note:** All runtime timings below are **local laboratory measurements** captured via headless Google Chrome against a production `vite preview` server on `127.0.0.1:4173`. Real-user field telemetry (CrUX / RUM) has not been collected.
+
+### 1. Vite Production Build (`cd frontend; npm run build`)
+- **Build Time:** `12.17s`
+- **Core Entry Assets vs Target Budgets:**
+  - `index.html`: `0.80 kB` (`0.50 kB` gzip)
+  - Main JS bundle (`index-BW6OjvXH.js`): `446.85 kB` raw / **`142.09 kB` gzip** (`<= 150 kB` budget met)
+  - Main CSS bundle (`index-nsIg28_-.css`): `42.81 kB` raw / **`8.48 kB` gzip** (`<= 12 kB` budget met)
+- **Code-Split Lazy Chunks (loaded on route navigation):**
+  - `MindMapView` chunk: `241.60 kB` raw / `82.61 kB` gzip
+  - `BarChart` (Recharts) chunk: `421.25 kB` raw / `120.37 kB` gzip
+
+### 2. Self-Hosted WOFF2 Font Transfer Budget
+- Initial Overview/Landing route transferred **`5` Latin `.woff2` files totaling `110,488 B`** (`~107.9 KiB`):
+  - `plus-jakarta-sans-latin-700-normal.woff2`: `12,544 B`
+  - `inter-latin-400-normal.woff2`: `23,964 B`
+  - `inter-latin-500-normal.woff2`: `24,572 B`
+  - `inter-latin-600-normal.woff2`: `24,752 B`
+  - `inter-latin-700-normal.woff2`: `24,656 B`
+- Remaining subset weights (`Plus Jakarta Sans 600`, `JetBrains Mono 400`) load only when matching headings or code elements render, avoiding unnecessary initial-route downloads.
+
+### 3. Headless Chrome Laboratory Web Vitals (`vite preview` @ `127.0.0.1:4173`)
+- **DOMContentLoaded:** `73.7 ms`
+- **First Contentful Paint (FCP):** `784 ms`
+- **Largest Contentful Paint (LCP):** `784 ms`
+- **Cumulative Layout Shift (CLS):** `0.003`
+- **Paste Notes Modal Interaction Latency (`modalInteractionMs`):** `55 ms`
+- **Console / Page Errors:** `0` console errors, `0` uncaught page errors

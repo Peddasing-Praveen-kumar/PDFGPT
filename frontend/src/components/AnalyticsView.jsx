@@ -10,9 +10,12 @@ import {
 } from 'recharts';
 import { fetchAnalytics } from '../api';
 
-export default function AnalyticsView({ activeDoc }) {
+export default function AnalyticsView({ activeDoc, theme = 'light' }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const isDark = theme === 'dark';
+  const tickColor = isDark ? '#CBD5E1' : '#475569';
+  const gridColor = isDark ? '#334155' : '#E2E8F0';
 
   useEffect(() => {
     let active = true;
@@ -72,17 +75,32 @@ export default function AnalyticsView({ activeDoc }) {
               <div className="chart-card">
                 <h3>Recorded Topic Quiz Accuracy</h3>
                 {data.topic_performance.length > 0 ? (
-                  <div className="chart-box">
-                    <ResponsiveContainer width="100%" height={260}>
-                      <BarChart data={data.topic_performance}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                        <XAxis dataKey="topic" tick={{ fontSize: 12 }} />
-                        <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12 }} />
-                        <Tooltip />
-                        <Bar dataKey="quiz_avg_pct" name="Quiz Accuracy (%)" fill="#4F46E5" radius={[6, 6, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <>
+                    <div className="chart-box" role="img" aria-label="Recorded topic quiz accuracy bar chart">
+                      <ResponsiveContainer width="100%" height={260}>
+                        <BarChart data={data.topic_performance}>
+                          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                          <XAxis dataKey="topic" tick={{ fontSize: 12, fill: tickColor }} />
+                          <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: tickColor }} />
+                          <Tooltip />
+                          <Bar
+                            dataKey="quiz_avg_pct"
+                            name="Quiz Accuracy (%)"
+                            fill="#4F46E5"
+                            radius={[6, 6, 0, 0]}
+                            isAnimationActive={false}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="chart-sr-summary">
+                      {data.topic_performance.map((tp) => (
+                        <span key={tp.topic} className="pill-subtle">
+                          {tp.topic}: {tp.quiz_avg_pct}% ({tp.attempts} {tp.attempts === 1 ? 'attempt' : 'attempts'})
+                        </span>
+                      ))}
+                    </div>
+                  </>
                 ) : (
                   <div className="empty-card">
                     <p>No quiz attempts recorded yet. Complete a Smart Quiz to populate topic performance.</p>

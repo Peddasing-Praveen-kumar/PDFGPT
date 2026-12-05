@@ -1,5 +1,34 @@
 # Changelog — Workshop AI
 
+## [3.2.0] — Premium UI/UX, Typography, Accessibility & Regression-Safe Optimization (`polish/v3.2`)
+
+### Added
+- **Centralized Design Tokens & Self-Hosted WebFonts (`frontend/src/styles/tokens.css`, `frontend/src/main.jsx`):**
+  - Added WCAG 2.2 AA contrast-verified light & `[data-theme='dark']` semantic color, spacing (`--space-1`..`--space-16`), fluid `rem`/`clamp` typography, radius, elevation, z-index, and focus-ring tokens.
+  - Bundled self-hosted Latin WOFF2 packages `@fontsource/inter` (400/500/600/700), `@fontsource/plus-jakarta-sans` (600/700), and `@fontsource/jetbrains-mono` (400) with Indic OS fallback stack (`Noto Sans Telugu`, `Noto Sans Devanagari`, `Nirmala UI`).
+- **Real Chrome E2E Suite & Audit Tooling (`frontend/e2e/browser_workflow.mjs`, `frontend/package.json`):**
+  - Added `npm run test:browser` using Playwright targeting local Google Chrome and `@axe-core/playwright` for real-browser workflow, multi-doc comparison, SSE streaming, 200% zoom, and 320px reflow checks.
+- **Release Audit Documentation:** Added `UI_AUDIT_REPORT.md`, `TYPOGRAPHY_GUIDE.md`, and `ACCESSIBILITY_REPORT.md`.
+
+### Changed
+- **Overview, Navigation & Learning Studio Polish:**
+  - Grouped `SidebarNav.jsx` under `LEARN` & `INSIGHTS`, updated badge label (`Flagship` -> `Core`), and enforced `data-mobile-open` + `visibility: hidden` for collapsed mobile drawers (`<=960px`).
+  - Refined `OverviewDashboard.jsx` (`Ready to learn?`, original SVG `VerifiedNotesIllustration`, `tabular-nums` KPI cards, white Learning tools cards with restrained icon wells and `ArrowUpRight`, real `Continue learning` state) and `LandingView.jsx` (`51.84px` display H1).
+  - Enhanced `ChatPanel.jsx` readability (`16px / 1.7` `Inter`, `max-width: 72ch`, `lang={language}`, smart non-intrusive `nearBottomRef` streaming scroll) and added `Section` metadata badge in `SourceCard.jsx`.
+  - Added non-color `.quiz-option-item.selected` border state (`QuizLabView.jsx`), `ArrowLeft`/`ArrowRight` flashcard keyboard navigation (`FlashcardsView.jsx`), and modal opener focus restoration (`PasteNotesModal.jsx`).
+
+### Fixed
+- Eliminated initial console `404` error by adding an inline SVG data-URI favicon in `frontend/index.html`.
+- Fixed button/control font inheritance (`button, input, select, textarea { font-family: inherit }`) so headings/buttons no longer fall back to `Arial`.
+- Fixed `320px` header overflow (`339px` -> `320px`, `0px` horizontal overflow across all 10 tested viewports `320px`–`1920px`).
+- Resolved all `axe-core` WCAG 2.2 AA violations across all `14` light/dark scans (`0` remaining violations), including hidden file input `aria-label` (`DocumentsView.jsx`, `ChatPanel.jsx`), translucent `.status-meta` emerald contrast (`#047857`), subtle slate contrast (`--text-secondary: #475569`), and dark-mode button/primary contrast (`--primary-ink: #a5b4fc`).
+- Fixed blank initial-paint Recharts bars in `AnalyticsView.jsx` and `EvalLabView.jsx` (`isAnimationActive={false}` + `role="img"` + `aria-label` + dark tick/grid contrast).
+- Replaced colliding MindMap grid coordinates with BFS depth-aware hierarchy and padded `smoothstep` edge labels (`MindMapView.jsx`).
+- Fixed `DocumentsView.jsx` checkbox state (`isSelectedForMulti` fallback to `isActive`) and resolved multi-doc `passage_id` React duplicate-key warnings using composite `doc_id` + `passage_id` + `citation_number` keys across citation-aware views.
+
+### Preserved
+- Zero modifications to `backend/app/`, FastAPI endpoints, FAISS, BM25, RRF, embeddings, Groq integration, SQLite schema, Vercel/Render deployment files, or `.env` handling.
+
 ## [3.1.0] — Stabilization, Core Hardening, Bug Fixes & UI/UX Polish (`stabilization/v3.1`)
 
 ### Backend, Config & RAG Pipeline

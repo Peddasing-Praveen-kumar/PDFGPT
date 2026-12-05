@@ -26,6 +26,25 @@ export default function FlashcardsView({ activeDoc, documents }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (cards.length === 0) return undefined;
+    const handleKey = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') {
+        setFlipped(false);
+        setActiveCitation(null);
+        setIdx((prev) => (prev + 1) % cards.length);
+      } else if (e.key === 'ArrowLeft') {
+        setFlipped(false);
+        setActiveCitation(null);
+        setIdx((prev) => (prev - 1 + cards.length) % cards.length);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [cards.length]);
+
   const handleGenerate = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -138,9 +157,9 @@ export default function FlashcardsView({ activeDoc, documents }) {
             {current.citations?.length > 0 && (
               <div className="citation-chips-row">
                 <span className="sources-label">Source:</span>
-                {current.citations.map((cit) => (
+                {current.citations.map((cit, cIdx) => (
                   <button
-                    key={cit.passage_id}
+                    key={`${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                     type="button"
                     className="citation-chip"
                     onClick={() => setActiveCitation(cit)}
