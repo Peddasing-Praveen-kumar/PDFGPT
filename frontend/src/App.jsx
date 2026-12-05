@@ -1,4 +1,4 @@
-import React, { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import {
   fetchConversationMessages,
@@ -137,6 +137,7 @@ export default function App() {
   const abortReasonRef = useRef('stop');
   const isAskingRef = useRef(false);
   const activeRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const resetInFlightChat = () => {
     abortReasonRef.current = 'reset';
@@ -165,6 +166,7 @@ export default function App() {
         fetchDocuments(false).catch(() => []),
         fetchConversations().catch(() => []),
       ]);
+      if (!mountedRef.current) return;
       if (Array.isArray(docsList)) setDocuments(docsList);
       if (Array.isArray(convList)) setConversations(convList);
     } catch {
@@ -173,6 +175,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     let cancelled = false;
     fetchHealth()
       .then((data) => {
@@ -194,6 +197,8 @@ export default function App() {
       });
     return () => {
       cancelled = true;
+      mountedRef.current = false;
+      abortControllerRef.current?.abort();
     };
   }, []);
 
@@ -318,9 +323,9 @@ export default function App() {
   };
 
   const handleAskQuestion = async (rawQuestion, { skipAppendUser = false } = {}) => {
-    if (!activeDoc || isAskingRef.current || isUploading) return;
+    if (!activeDoc || isAskingRef.current || isUploading) return false;
     const question = rawQuestion.trim();
-    if (!question) return;
+    if (!question) return false;
 
     const targetDocId = activeDoc.doc_id;
     const reqId = ++activeRequestIdRef.current;
@@ -372,14 +377,14 @@ export default function App() {
         ? await streamChatQuestion({
             ...requestArgs,
             onDelta: (tok) => {
-              if (activeRequestIdRef.current === reqId) {
+              if (mountedRef.current && activeRequestIdRef.current === reqId) {
                 setStreamingDraft((prev) => prev + tok);
               }
             },
           })
         : await sendChatQuestion(requestArgs);
 
-      if (activeRequestIdRef.current !== reqId) return;
+      if (!mountedRef.current || activeRequestIdRef.current !== reqId) return true;
       if (resp.conversation_id) setConversationId(resp.conversation_id);
       const assistantMsgId = makeId('ast');
       setMessages((prev) => [
@@ -401,7 +406,9 @@ export default function App() {
         },
       ]);
       refreshLibraryAndConversations();
+      return true;
     } catch (err) {
+      if (!mountedRef.current) return false;
       if (err?.name === 'AbortError') {
         if (abortReasonRef.current === 'stop' && activeRequestIdRef.current === reqId) {
           setMessages((prev) => [
@@ -414,20 +421,21 @@ export default function App() {
             },
           ]);
         }
-        return;
+        return false;
       }
 
-      if (activeRequestIdRef.current !== reqId) return;
+      if (activeRequestIdRef.current !== reqId) return false;
       if (err.errorType === 'stale_document') {
         try {
           const health = await fetchHealth();
-          if (health.active_document) {
+          if (mountedRef.current && health.active_document) {
             setActiveDoc(health.active_document);
           }
         } catch {
           // Ignore follow-up refresh error
         }
       }
+      if (!mountedRef.current) return false;
 
       setMessages((prev) => [
         ...prev,
@@ -442,19 +450,21 @@ export default function App() {
           failedQuestion: question,
         },
       ]);
+      return false;
     } finally {
       if (activeRequestIdRef.current === reqId) {
         isAskingRef.current = false;
-        setIsAsking(false);
-        setStreamingDraft('');
         abortControllerRef.current = null;
+        if (mountedRef.current) {
+          setIsAsking(false);
+          setStreamingDraft('');
+        }
       }
     }
   };
 
-  const handleRetryQuestion = (failedQuestion) => {
+  const handleRetryQuestion = (failedQuestion) =>
     handleAskQuestion(failedQuestion, { skipAppendUser: true });
-  };
 
   const handleSelectCitation = (messageId, citation, messageDocId) => {
     setSelectedCitation((prev) => {
@@ -487,6 +497,21 @@ export default function App() {
     setActiveView('chat');
     handleAskQuestion(q);
   };
+
+  const { answerCitations, latestAssistantMsgId } = useMemo(() => {
+    if (selectedCitation?.messageId) {
+      const targetMsg = messages.find((m) => m.id === selectedCitation.messageId);
+      if (targetMsg?.citations?.length && (!activeDoc || targetMsg.docId === activeDoc.doc_id)) {
+        return { answerCitations: targetMsg.citations, latestAssistantMsgId: targetMsg.id };
+      }
+    }
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i]?.kind === 'assistant' && messages[i]?.citations?.length) {
+        return { answerCitations: messages[i].citations, latestAssistantMsgId: messages[i].id };
+      }
+    }
+    return { answerCitations: [], latestAssistantMsgId: null };
+  }, [messages, selectedCitation?.messageId, activeDoc]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -561,6 +586,9 @@ export default function App() {
                 <SourcePanel
                   activeDoc={activeDoc}
                   selectedCitation={selectedCitation}
+                  answerCitations={answerCitations}
+                  latestAssistantMessageId={latestAssistantMsgId}
+                  onSelectCitation={handleSelectCitation}
                   collapsed={sourceCollapsed}
                   onToggleCollapse={() => setSourceCollapsed((c) => !c)}
                   onNavigate={setActiveView}

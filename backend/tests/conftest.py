@@ -3,8 +3,12 @@ from __future__ import annotations
 import faulthandler
 import hashlib
 import math
+import os
 import re
 from typing import Iterable
+
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 # Prevent Windows SEH 0xc0000008 exception interference during FAISS OpenMP DLL init under pytest.
 if faulthandler.is_enabled():

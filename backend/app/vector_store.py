@@ -12,10 +12,16 @@ import numpy as np
 from .models import DocumentMetadata, Passage
 from .parser import parse_text_notes, parse_uploaded_file
 from .retrieval import (
+    _QUERY_FILLER_WORDS,
+    _STOPWORDS,
     BM25Index,
     OptionalCrossEncoderReranker,
+    is_broad_summary_query,
+    is_referential_followup,
     lightweight_rerank,
+    passage_noise_penalty,
     reciprocal_rank_fusion,
+    tokenize_for_bm25,
 )
 from .security import compute_content_hash, sanitize_filename, validate_upload_content
 from .storage import SQLiteStorage
@@ -498,10 +504,14 @@ class ActiveNoteStore:
             rrf_k=60,
         )
         fused_ranked = sorted(fused.items(), key=lambda x: x[1], reverse=True)
-        candidates = [(passage_lookup[k], score) for k, score in fused_ranked[: max(top_k * 2, 8)]]
+        pool_size = min(len(passage_lookup), max(top_k * 2, 12))
+        candidates = [(passage_lookup[k], score) for k, score in fused_ranked[:pool_size]]
+
+        base_query = clean_queries[0]
+        use_expanded_rerank = len(clean_queries) > 1 and is_referential_followup(base_query)
+        rerank_query = max(clean_queries, key=len) if use_expanded_rerank else base_query
 
         if retrieval_mode == "hybrid_rerank":
-            rerank_query = max(clean_queries, key=len) if clean_queries else clean_queries[0]
             if self._cross_encoder is not None:
                 try:
                     candidates = self._cross_encoder.rerank(rerank_query, candidates)
@@ -510,4 +520,100 @@ class ActiveNoteStore:
             else:
                 candidates = lightweight_rerank(rerank_query, candidates)
 
+        # For summary/overview questions with roomy top_k, ensure substantive passages across all pages/sections appear first.
+        if is_broad_summary_query(base_query) and len(targets) == 1 and len(primary_doc.passages) <= 18 and top_k > len(candidates):
+            seen_ids = {p.passage_id for p, _ in candidates}
+            for p in primary_doc.passages:
+                if p.passage_id not in seen_ids:
+                    candidates.append((p, 0.0 - passage_noise_penalty(p.text, base_query.lower())))
+
+        if is_broad_summary_query(base_query) and len(candidates) > 1:
+            q_lower = base_query.lower()
+            candidates.sort(
+                key=lambda item: (
+                    passage_noise_penalty(item[0].text, q_lower) > 0.0,
+                    -item[1],
+                )
+            )
+
         return primary_doc, candidates[:top_k]
+
+    def count_scope_passages(
+        self,
+        *,
+        expected_doc_id: Optional[str] = None,
+        selected_doc_ids: Optional[list[str]] = None,
+        workspace_id: str = "default",
+    ) -> int:
+        targets = self._resolve_target_docs(
+            workspace_id=workspace_id,
+            expected_doc_id=expected_doc_id,
+            selected_doc_ids=selected_doc_ids,
+        )
+        return sum(len(doc.passages) for doc in targets)
+
+    def find_evidence_retry_candidates(
+        self,
+        *,
+        question: str,
+        already_retrieved: list[tuple[Passage, float]],
+        expected_doc_id: Optional[str] = None,
+        selected_doc_ids: Optional[list[str]] = None,
+        workspace_id: str = "default",
+        limit: int = 4,
+    ) -> list[tuple[Passage, float]]:
+        """
+        Inspect unretrieved passages in active scope for exact keyword/stem matches
+        or direct neighbors of retrieved hits when an answer initially returned ungrounded.
+        Returns [] for questions whose content terms do not appear anywhere in the notes.
+        """
+        targets = self._resolve_target_docs(
+            workspace_id=workspace_id,
+            expected_doc_id=expected_doc_id,
+            selected_doc_ids=selected_doc_ids,
+        )
+        raw_q_tokens = tokenize_for_bm25((question or "").lower())
+        q_terms = [t for t in raw_q_tokens if len(t) >= 3 and t not in _STOPWORDS and t not in _QUERY_FILLER_WORDS]
+        if not q_terms:
+            return []
+
+        def _stem(tok: str) -> str:
+            for suf in ("ing", "ied", "ed", "es", "s"):
+                if tok.endswith(suf) and len(tok) - len(suf) >= 4:
+                    return tok[: -len(suf)]
+            return tok
+
+        q_stems = {_stem(t) for t in q_terms}
+        seen_keys = {f"{p.doc_id}::{p.passage_id}" for p, _ in already_retrieved}
+        neighbor_keys: set[str] = set()
+        for doc in targets:
+            idx_by_pid = {p.passage_id: idx for idx, p in enumerate(doc.passages)}
+            for p, _ in already_retrieved[:4]:
+                if p.doc_id == doc.doc_id and p.passage_id in idx_by_pid:
+                    idx = idx_by_pid[p.passage_id]
+                    for adj in (idx - 1, idx + 1):
+                        if 0 <= adj < len(doc.passages):
+                            neighbor_keys.add(f"{doc.doc_id}::{doc.passages[adj].passage_id}")
+
+        scored: list[tuple[Passage, float]] = []
+        q_lower = (question or "").lower()
+        for doc in targets:
+            for passage in doc.passages:
+                key = f"{doc.doc_id}::{passage.passage_id}"
+                if key in seen_keys:
+                    continue
+                title_plus_text = f"{passage.section_title or ''} {passage.text}".lower()
+                p_tokens = set(tokenize_for_bm25(title_plus_text))
+                p_stems = {_stem(t) for t in p_tokens}
+                exact_hits = len(set(q_terms) & p_tokens)
+                stem_hits = len(q_stems & p_stems)
+                if exact_hits == 0 and stem_hits == 0:
+                    continue
+                score = 0.25 * exact_hits + 0.18 * stem_hits
+                if key in neighbor_keys:
+                    score += 0.12
+                score -= passage_noise_penalty(passage.text, q_lower)
+                scored.append((passage, score))
+
+        scored.sort(key=lambda item: item[1], reverse=True)
+        return scored[:limit]

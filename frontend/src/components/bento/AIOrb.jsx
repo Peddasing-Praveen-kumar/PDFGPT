@@ -49,6 +49,7 @@ export default function AIOrb({
     <div
       ref={containerRef}
       className={`ai-orb-card ai-orb-${size} orb-state-${state} ${isPaused ? 'orb-paused' : ''}`}
+      data-orb-state={state}
     >
       {modelLabel && (
         <div className="ai-orb-top-meta">

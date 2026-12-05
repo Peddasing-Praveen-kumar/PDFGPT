@@ -11,12 +11,27 @@ function renderInlineSegments({
   keyPrefix,
 }) {
   const byNum = new Map((citations || []).map((c) => [String(c.citation_number), c]));
-  // Tokenize citations [1], bold **...**, inline code `...`, and inline math $...$
-  const pattern = /(\[\d+\]|`[^`]+`|\*\*[^*]+\*\*|\$[^$\n]+\$)/g;
+  // Tokenize citations [1], safe links [label](https://...), bold **...**, italic *...*, inline code `...`, and inline math $...$
+  const pattern = /(\[\d+\]|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\$[^$\n]+\$)/g;
   const parts = String(text || '').split(pattern);
 
   return parts.map((part, idx) => {
     if (!part) return null;
+
+    const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (linkMatch) {
+      return (
+        <a
+          key={`${keyPrefix}-link-${idx}`}
+          href={linkMatch[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="markdown-link"
+        >
+          {linkMatch[1]}
+        </a>
+      );
+    }
 
     const citMatch = part.match(/^\[(\d+)\]$/);
     if (citMatch && byNum.has(citMatch[1])) {
@@ -49,6 +64,10 @@ function renderInlineSegments({
 
     if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
       return <strong key={`${keyPrefix}-bold-${idx}`}>{part.slice(2, -2)}</strong>;
+    }
+
+    if (part.startsWith('*') && part.endsWith('*') && part.length >= 3 && !part.startsWith('**')) {
+      return <em key={`${keyPrefix}-em-${idx}`}>{part.slice(1, -1)}</em>;
     }
 
     if (part.startsWith('$') && part.endsWith('$') && part.length >= 3) {
@@ -105,14 +124,16 @@ export default function MarkdownRenderer({
   selectedCitation,
   onSelectCitation,
 }) {
-  const raw = String(text || '');
-  const codeFenceParts = raw.split(/(```[\w-]*\n[\s\S]*?```)/g);
+  const normalized = String(text || '').replace(/\r\n/g, '\n');
+  // Split fenced code blocks safely, including trailing unclosed fences during streaming drafts.
+  const codeFenceParts = normalized.split(/(```[\w-]*\n[\s\S]*?(?:```|$))/g);
 
   return (
     <div className="md-body">
       {codeFenceParts.map((segment, segIdx) => {
-        const fenceMatch = segment.match(/^```([\w-]*)\n([\s\S]*?)```$/);
-        if (fenceMatch) {
+        if (!segment) return null;
+        const fenceMatch = segment.match(/^```([\w-]*)\n([\s\S]*?)(?:```)?$/);
+        if (fenceMatch && segment.startsWith('```')) {
           return <CodeBlock key={`fence-${segIdx}`} lang={fenceMatch[1]} code={fenceMatch[2]} />;
         }
 
@@ -125,21 +146,29 @@ export default function MarkdownRenderer({
         const flushList = (keySuffix) => {
           if (listBuffer.length === 0) return;
           const Tag = listType === 'ol' ? 'ol' : 'ul';
+          const olStart =
+            listType === 'ol' && typeof listBuffer[0] === 'object' && listBuffer[0].num
+              ? listBuffer[0].num
+              : undefined;
           elements.push(
-            <Tag key={`list-${segIdx}-${keySuffix}`} className="md-list">
-              {listBuffer.map((item, idx) => (
-                <li key={`li-${idx}`}>
-                  {renderInlineSegments({
-                    text: item,
-                    citations,
-                    messageId,
-                    messageDocId,
-                    selectedCitation,
-                    onSelectCitation,
-                    keyPrefix: `li-${segIdx}-${keySuffix}-${idx}`,
-                  })}
-                </li>
-              ))}
+            <Tag key={`list-${segIdx}-${keySuffix}`} className="md-list" start={olStart}>
+              {listBuffer.map((item, idx) => {
+                const itemText = typeof item === 'string' ? item : item.text;
+                const itemVal = typeof item === 'object' && item.num ? item.num : undefined;
+                return (
+                  <li key={`li-${idx}`} value={itemVal}>
+                    {renderInlineSegments({
+                      text: itemText,
+                      citations,
+                      messageId,
+                      messageDocId,
+                      selectedCitation,
+                      onSelectCitation,
+                      keyPrefix: `li-${segIdx}-${keySuffix}-${idx}`,
+                    })}
+                  </li>
+                );
+              })}
             </Tag>
           );
           listBuffer = [];
@@ -238,11 +267,11 @@ export default function MarkdownRenderer({
             return;
           }
 
-          const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+          const olMatch = trimmed.match(/^(\d+)\.\s+(.+)$/);
           if (olMatch) {
             if (listType && listType !== 'ol') flushList(lnIdx);
             listType = 'ol';
-            listBuffer.push(olMatch[1]);
+            listBuffer.push({ num: Number(olMatch[1]), text: olMatch[2] });
             return;
           }
           flushList(lnIdx);

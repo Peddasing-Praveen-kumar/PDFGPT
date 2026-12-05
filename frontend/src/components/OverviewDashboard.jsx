@@ -17,6 +17,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { fetchAnalytics } from '../api';
+import { useSpeechRecognition } from '../utils/speechController';
 import AIOrb from './bento/AIOrb';
 import {
   ConnectedNetworkIllustration,
@@ -54,8 +55,15 @@ export default function OverviewDashboard({
 }) {
   const [analytics, setAnalytics] = useState(null);
   const [quickQuestion, setQuickQuestion] = useState('');
-  const [orbListening, setOrbListening] = useState(false);
-  const [voiceMessage, setVoiceMessage] = useState('');
+
+  const mic = useSpeechRecognition({
+    language: 'en',
+    onFinalTranscript: (transcript) => {
+      if (transcript) {
+        setQuickQuestion((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript}` : transcript));
+      }
+    },
+  });
 
   useEffect(() => {
     let active = true;
@@ -142,47 +150,22 @@ export default function OverviewDashboard({
   };
 
   const handleOrbVoice = () => {
-    setVoiceMessage('');
     if (!activeDoc) {
       onTriggerUpload();
       return;
     }
-    const SpeechRec =
-      typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (!SpeechRec) {
-      setVoiceMessage('Speech recognition unavailable in this browser; type your question below.');
-      return;
-    }
-    try {
-      const rec = new SpeechRec();
-      rec.lang = 'en-US';
-      rec.interimResults = false;
-      rec.onresult = (evt) => {
-        const transcript = evt.results?.[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setQuickQuestion((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-      rec.onerror = () => {
-        setOrbListening(false);
-        setVoiceMessage('Microphone permission denied or unavailable.');
-      };
-      rec.onend = () => setOrbListening(false);
-      setOrbListening(true);
-      rec.start();
-    } catch {
-      setOrbListening(false);
-      setVoiceMessage('Could not start voice input.');
-    }
+    mic.toggle();
   };
 
   const orbState = !activeDoc
     ? 'disabled'
-    : orbListening
+    : mic.listening
       ? 'listening'
-      : isAsking
+      : isAsking || mic.status === 'processing'
         ? 'processing'
-        : 'idle';
+        : mic.error
+          ? 'error'
+          : 'idle';
 
   const nextIncompleteStep =
     latestRecSteps.find((s) => !latestCompletedIds.includes(s.step_id)) || latestRecSteps[0] || null;
@@ -608,8 +591,10 @@ export default function OverviewDashboard({
                 state={orbState}
                 size="lg"
                 caption={
-                  orbListening
-                    ? 'Listening to your question…'
+                  mic.listening
+                    ? mic.interimTranscript
+                      ? `Listening: “${mic.interimTranscript}”`
+                      : 'Listening to your question…'
                     : isAsking
                       ? 'Searching notes via Hybrid RAG…'
                       : activeDoc
@@ -617,13 +602,13 @@ export default function OverviewDashboard({
                         : 'Upload or paste workshop notes first'
                 }
                 canListen={Boolean(activeDoc) && !isAsking && !isUploading}
-                listening={orbListening}
+                listening={mic.listening}
                 onUploadClick={onTriggerUpload}
                 onVoiceClick={handleOrbVoice}
                 onOpenChatClick={() => onNavigate('chat')}
               />
 
-              {voiceMessage && <div className="orb-voice-msg">{voiceMessage}</div>}
+              {mic.error && <div className="orb-voice-msg">{mic.error}</div>}
 
               <form className="orb-quick-form" onSubmit={handleQuickSubmit}>
                 <input

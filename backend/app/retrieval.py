@@ -144,34 +144,181 @@ def reciprocal_rank_fusion(
     return fused
 
 
+_LOW_SIGNAL_ACCOUNT_RE = re.compile(
+    r"(?:@gmail\.com|google\s+account|register\s+no|roll\s+no|reg\.?\s*no)",
+    re.IGNORECASE,
+)
+_ARRAY_DUMP_RE = re.compile(r"\barray\s*\(\s*\[", re.IGNORECASE)
+_FILENAME_IN_QUERY_RE = re.compile(r"\b[\w()\-]+\.(?:pdf|txt)\b", re.IGNORECASE)
+_META_PREFIX_RE = re.compile(
+    r"^(?:ask(?:\s+me)?\s+about|tell\s+me\s+about|explain\s+about)\s+",
+    re.IGNORECASE,
+)
+_REFERENTIAL_PRONOUN_RE = re.compile(
+    r"\b(?:it|its|they|them|their|those|these|there|above|former|previous|same)\b",
+    re.IGNORECASE,
+)
+_SUMMARY_INTENT_RE = re.compile(
+    r"\b(?:summarize|summary|key\s+points|key\s+takeaways|overview|outline|main\s+steps|all\s+steps)\b",
+    re.IGNORECASE,
+)
+_QUERY_FILLER_WORDS = frozenset(
+    {
+        "ask",
+        "tell",
+        "explain",
+        "summarize",
+        "summary",
+        "describe",
+        "give",
+        "list",
+        "show",
+        "about",
+        "note",
+        "notes",
+        "handout",
+        "pdf",
+        "txt",
+        "document",
+    }
+)
+
+
+_TECHNICAL_BRIDGES: dict[str, tuple[str, ...]] = {
+    "clean": ("drop", "dropna", "missing", "isna", "fillna"),
+    "cleaning": ("drop", "dropna", "missing", "isna", "fillna"),
+    "cleaned": ("drop", "dropna", "missing", "isna", "fillna"),
+    "missing": ("isna", "isnull", "dropna", "null", "nan"),
+    "remove": ("drop", "dropna", "shape", "count", "isna"),
+    "removed": ("drop", "dropna", "shape", "count", "isna"),
+    "remain": ("shape", "count", "dropna", "after"),
+    "remaining": ("shape", "count", "dropna", "after"),
+    "row": ("shape", "count", "len", "dropna"),
+    "rows": ("shape", "count", "len", "dropna"),
+    "visualize": ("plt", "scatter", "plot", "show", "chart"),
+    "visualized": ("plt", "scatter", "plot", "show", "chart"),
+    "graph": ("plt", "scatter", "plot", "chart"),
+    "regression": ("linearregression", "coef", "intercept", "predict", "plot"),
+}
+
+
+def _simple_stem(tok: str) -> str:
+    for suf in ("ing", "ied", "ed", "es", "s"):
+        if tok.endswith(suf) and len(tok) - len(suf) >= 4:
+            return tok[: -len(suf)]
+    return tok
+
+
+def _expand_query_tokens_for_match(tokens: list[str]) -> set[str]:
+    expanded = set(tokens)
+    for tok in tokens:
+        expanded.add(_simple_stem(tok))
+        for alias in _TECHNICAL_BRIDGES.get(tok, ()):
+            expanded.add(alias)
+    return expanded
+
+
+def is_broad_summary_query(query: str) -> bool:
+    return bool(_SUMMARY_INTENT_RE.search(query or ""))
+
+
+def is_referential_followup(question: str) -> bool:
+    """Return True only when the question actually relies on prior context or dangling pronouns."""
+    q_clean = _FILENAME_IN_QUERY_RE.sub(" ", (question or "").strip())
+    if _REFERENTIAL_PRONOUN_RE.search(q_clean):
+        return True
+    # Also catch bare demonstrative 'that' when followed by a verb/punctuation rather than a specific noun.
+    if re.search(r"\bthat\s+(?:is|was|does|do|means|requires?|needs?|step|part|output|\?|$)", q_clean, re.I):
+        return True
+    content_tokens = [
+        t for t in tokenize_for_bm25(q_clean) if t not in _STOPWORDS and t not in _QUERY_FILLER_WORDS
+    ]
+    return len(content_tokens) < 2 and len(q_clean.split()) <= 4
+
+
+def passage_noise_penalty(passage_text: str, query_lower: str) -> float:
+    """
+    Gently demote raw float array dumps or student account header metadata when
+    the query is not explicitly asking about arrays, predictions, or account info.
+    """
+    text = (passage_text or "").strip()
+    if not text:
+        return 0.0
+    t_lower = text.lower()
+    penalty = 0.0
+
+    asks_about_arrays = any(
+        w in query_lower for w in ("array", "predicted", "prediction", "y_pred", "y_test", "raw output", "values list")
+    )
+    if not asks_about_arrays and len(text) > 90:
+        non_ws = re.sub(r"\s+", "", text)
+        digit_ratio = (sum(ch.isdigit() for ch in non_ws) / len(non_ws)) if non_ws else 0.0
+        if _ARRAY_DUMP_RE.search(t_lower) or (digit_ratio > 0.42 and text.count(",") >= 8):
+            penalty += 0.24
+
+    asks_about_account = any(w in query_lower for w in ("account", "email", "gmail", "roll", "register", "student"))
+    if not asks_about_account and _LOW_SIGNAL_ACCOUNT_RE.search(t_lower):
+        alpha_words = [w for w in tokenize_for_bm25(t_lower) if w.isalpha() and len(w) > 2]
+        if len(alpha_words) <= 26:
+            penalty += 0.22
+
+    return penalty
+
+
 def lightweight_rerank(
     query: str,
     candidates: list[tuple[Passage, float]],
 ) -> list[tuple[Passage, float]]:
     """
     Zero-RAM lexical & exact-identifier reranker that boosts passages matching
-    exact query terms, filenames, numbers, and multi-word phrases without discarding semantic rank.
+    exact query terms, code/file identifiers, structured numbers, and multi-word
+    phrases without letting filename numbers or numeric dumps crowd out prose/code.
     """
     if len(candidates) <= 1:
         return candidates
 
-    q_lower = query.lower().strip()
-    q_tokens = [t for t in tokenize_for_bm25(q_lower) if t not in _STOPWORDS]
-    q_token_set = set(q_tokens)
+    q_raw = (query or "").strip()
+    q_lower = q_raw.lower()
+    # Strip referenced .pdf/.txt filenames so 'WEEk-8(Linear-D4).pdf' doesn't inject a bogus '8' boost.
+    q_for_identifiers = _FILENAME_IN_QUERY_RE.sub(" ", q_raw)
 
-    # Identify high-signal identifiers like filenames (results.csv), numbers (300, lab 2), or uppercase acronyms.
-    exact_identifiers = set(re.findall(r"[A-Za-z0-9_]+\.[A-Za-z0-9]+|\b[A-Z]{2,6}\b|\b\d+\b", query))
+    q_tokens = [
+        t
+        for t in tokenize_for_bm25(q_for_identifiers.lower())
+        if t not in _STOPWORDS and t not in _QUERY_FILLER_WORDS
+    ]
+    if not q_tokens:
+        q_tokens = [t for t in tokenize_for_bm25(q_lower) if t not in _STOPWORDS]
+    q_token_set = set(q_tokens)
+    q_stem_set = {_simple_stem(t) for t in q_tokens}
+    q_bridge_set = _expand_query_tokens_for_match(q_tokens) - q_token_set - q_stem_set
+
+    # Extract high-signal identifiers: code/file dotted names, uppercase acronyms,
+    # explicit section/step numbers, and 2+ digit numbers (never bare single digits).
+    exact_identifiers: set[str] = set()
+    for match in re.findall(
+        r"[A-Za-z0-9_]+\.[A-Za-z0-9_]+|\b[A-Z]{2,6}\b|\b(?:step|lab|exercise|section|part|page|task)\s+\d+\b|\b\d{2,}\b",
+        q_for_identifiers,
+        flags=re.IGNORECASE,
+    ):
+        exact_identifiers.add(match)
 
     rescored: list[tuple[Passage, float]] = []
     for passage, base_score in candidates:
-        text_lower = passage.text.lower()
+        title_plus_text = f"{passage.section_title or ''} {passage.text}"
+        text_lower = title_plus_text.lower()
         p_tokens = set(tokenize_for_bm25(text_lower))
-        overlap = (len(q_token_set & p_tokens) / len(q_token_set)) if q_token_set else 0.0
+        p_stems = {_simple_stem(t) for t in p_tokens}
+        exact_overlap = (len(q_token_set & p_tokens) / len(q_token_set)) if q_token_set else 0.0
+        stem_overlap = (len(q_stem_set & p_stems) / len(q_stem_set)) if q_stem_set else 0.0
+        bridge_hits = len(q_bridge_set & p_tokens)
+        bridge_bonus = min(0.14, 0.04 * bridge_hits)
+        overlap = max(exact_overlap, 0.85 * stem_overlap)
 
         identifier_bonus = 0.0
         for ident in exact_identifiers:
             if ident.lower() in text_lower:
-                identifier_bonus += 0.15
+                identifier_bonus += 0.14
 
         phrase_bonus = 0.0
         if len(q_tokens) >= 2:
@@ -180,7 +327,15 @@ def lightweight_rerank(
                 if bigram in text_lower:
                     phrase_bonus += 0.08
 
-        combined = float(base_score) + 0.18 * overlap + min(0.30, identifier_bonus) + min(0.16, phrase_bonus)
+        noise_penalty = passage_noise_penalty(passage.text, q_lower)
+        combined = (
+            float(base_score)
+            + 0.22 * overlap
+            + bridge_bonus
+            + min(0.30, identifier_bonus)
+            + min(0.16, phrase_bonus)
+            - noise_penalty
+        )
         rescored.append((passage, combined))
 
     rescored.sort(key=lambda item: item[1], reverse=True)
@@ -220,14 +375,23 @@ class OptionalCrossEncoderReranker:
 
 def build_retrieval_queries(question: str, history: list[ChatTurn]) -> list[str]:
     """
-    Build retrieval queries preserving exact technical questions while expanding pronoun follow-ups.
+    Build retrieval queries preserving exact technical questions while expanding
+    ONLY truly referential follow-ups without injecting unrelated filename noise.
     """
     clean_q = (question or "").strip()
     queries = [clean_q]
     if not clean_q:
         return queries
 
-    prior_user_turns = [t.content.strip() for t in history if t.role == "user" and t.content.strip()]
-    if prior_user_turns:
-        queries.append(f"{prior_user_turns[-1]}\n{clean_q}")
+    stripped_meta = _META_PREFIX_RE.sub("", clean_q).strip()
+    if stripped_meta and stripped_meta.lower() != clean_q.lower() and stripped_meta not in queries:
+        queries.append(stripped_meta)
+
+    if is_referential_followup(clean_q):
+        prior_user_turns = [t.content.strip() for t in history if t.role == "user" and t.content.strip()]
+        if prior_user_turns:
+            cleaned_prev = _FILENAME_IN_QUERY_RE.sub(" ", prior_user_turns[-1])
+            cleaned_prev = re.sub(r"\s+", " ", cleaned_prev).strip()
+            if cleaned_prev:
+                queries.append(f"{cleaned_prev}\n{clean_q}")
     return queries

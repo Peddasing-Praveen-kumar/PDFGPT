@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  useSpeechRecognition,
+  useSpeechSynthesis,
+} from '../utils/speechController';
+import {
   AlertCircle,
   AlertTriangle,
+  ArrowDown,
   Check,
   CheckCircle2,
   ClipboardPaste,
@@ -16,7 +21,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightOpen,
+  Pause,
+  Play,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -26,6 +34,7 @@ import {
   ThumbsUp,
   Upload,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import MarkdownRenderer from './MarkdownRenderer';
@@ -109,62 +118,123 @@ export default function ChatPanel({
   const [sourcesRailOpen, setSourcesRailOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
-  const [listening, setListening] = useState(false);
-  const [voiceError, setVoiceError] = useState(null);
+  const [autoSendVoice, setAutoSendVoice] = useState(false);
+  const [showJumpLatest, setShowJumpLatest] = useState(false);
 
   const dropFileInputRef = useRef(null);
   const composerFileInputRef = useRef(null);
+  const textareaRef = useRef(null);
+  const composingRef = useRef(false);
   const messagesScrollRef = useRef(null);
   const messagesEndRef = useRef(null);
-  const recognitionRef = useRef(null);
   const copyTimerRef = useRef(null);
   const nearBottomRef = useRef(true);
   const prevMsgCountRef = useRef(0);
 
+  const tts = useSpeechSynthesis({ language });
+  const mic = useSpeechRecognition({
+    language,
+    onBeforeStart: () => tts.stop(),
+    onFinalTranscript: (transcript) => {
+      if (!transcript) return;
+      if (autoSendVoice && activeDoc && !isAsking && !isUploading) {
+        const combined = question.trim() ? `${question.trim()} ${transcript}` : transcript;
+        setQuestion('');
+        if (textareaRef.current) textareaRef.current.style.height = '';
+        nearBottomRef.current = true;
+        setShowJumpLatest(false);
+        Promise.resolve(onAskQuestion(combined)).then((ok) => {
+          if (ok === false) {
+            setQuestion((prev) => (prev ? prev : combined));
+          }
+        });
+      } else {
+        setQuestion((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript}` : transcript));
+      }
+    },
+  });
+
   const handleScroll = () => {
     const el = messagesScrollRef.current;
     if (!el) return;
-    nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const near = distFromBottom < 96;
+    nearBottomRef.current = near;
+    const isScrollable = el.scrollHeight - el.clientHeight > 60;
+    setShowJumpLatest(!near && isScrollable);
+  };
+
+  const scrollToLatest = (behavior = 'smooth') => {
+    const el = messagesScrollRef.current;
+    nearBottomRef.current = true;
+    setShowJumpLatest(false);
+    if (messagesEndRef.current?.scrollIntoView) {
+      messagesEndRef.current.scrollIntoView({ behavior, block: 'end' });
+    } else if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
   };
 
   useEffect(() => {
-    const addedUser = messages.length > prevMsgCountRef.current && messages[messages.length - 1]?.kind === 'user';
+    const el = textareaRef.current;
+    if (!el) return;
+    if (!question) {
+      el.style.height = '';
+      return;
+    }
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    }
+  }, [question]);
+
+  useEffect(() => {
+    const prevCount = prevMsgCountRef.current;
     prevMsgCountRef.current = messages.length;
+    if (messages.length === 0) {
+      nearBottomRef.current = true;
+      setShowJumpLatest(false);
+      return;
+    }
+    const addedUser = messages.length > prevCount && messages[messages.length - 1]?.kind === 'user';
     if (addedUser || nearBottomRef.current) {
-      messagesEndRef.current?.scrollIntoView({
-        behavior: isAsking && streamingDraft ? 'auto' : 'smooth',
-        block: 'end',
-      });
+      scrollToLatest(isAsking && streamingDraft ? 'auto' : 'smooth');
+    } else {
+      const el = messagesScrollRef.current;
+      if (el && el.scrollHeight - el.clientHeight > 60) {
+        setShowJumpLatest(true);
+      }
     }
   }, [messages.length, isAsking, streamingDraft]);
 
   useEffect(() => {
+    tts.stop();
+  }, [activeDoc?.doc_id, language]);
+
+  useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore cleanup errors
-      }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // Ignore speech cleanup errors
-        }
-      }
     };
   }, []);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmed = question.trim();
     if (!trimmed || !activeDoc || isAsking || isUploading) return;
     setQuestion('');
-    onAskQuestion(trimmed);
+    if (textareaRef.current) textareaRef.current.style.height = '';
+    nearBottomRef.current = true;
+    setShowJumpLatest(false);
+    const ok = await onAskQuestion(trimmed);
+    if (ok === false) {
+      setQuestion((prev) => (prev ? prev : trimmed));
+    }
   };
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent?.isComposing || composingRef.current || e.keyCode === 229) {
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
@@ -193,57 +263,35 @@ export default function ChatPanel({
     }
   };
 
-  const handleSpeak = (text) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setVoiceError('Text-to-speech is not supported in this browser.');
-      return;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text.replace(/\[\d+\]/g, ''));
-      utter.lang = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-US';
-      window.speechSynthesis.speak(utter);
-    } catch {
-      setVoiceError('Could not play audio in this browser.');
-    }
-  };
+  const orbState = !activeDoc
+    ? 'disabled'
+    : mic.listening
+      ? 'listening'
+      : tts.isSpeaking
+        ? 'speaking'
+        : isAsking && Boolean(streamingDraft)
+          ? 'streaming'
+          : isAsking || mic.status === 'processing'
+            ? 'processing'
+            : mic.error || tts.voiceWarning
+              ? 'error'
+              : 'idle';
 
-  const handleToggleMic = () => {
-    setVoiceError(null);
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
-    const SpeechRec =
-      typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (!SpeechRec) {
-      setVoiceError('Speech recognition is unavailable in this browser; please type your question.');
-      return;
-    }
-    try {
-      const rec = new SpeechRec();
-      rec.lang = language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-US';
-      rec.interimResults = false;
-      rec.onresult = (evt) => {
-        const transcript = evt.results?.[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setQuestion((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-      rec.onerror = () => {
-        setVoiceError('Microphone access was denied or unavailable.');
-        setListening(false);
-      };
-      rec.onend = () => setListening(false);
-      recognitionRef.current = rec;
-      setListening(true);
-      rec.start();
-    } catch {
-      setVoiceError('Could not start voice input.');
-      setListening(false);
-    }
-  };
+  const orbCaption = mic.listening
+    ? mic.interimTranscript
+      ? `Listening: “${mic.interimTranscript}”`
+      : 'Listening to your question…'
+    : tts.isSpeaking
+      ? 'Reading verified answer aloud…'
+      : isAsking && streamingDraft
+        ? 'Streaming answer draft…'
+        : isAsking
+          ? 'Searching notes via Hybrid RAG…'
+          : activeDoc
+            ? `What are we learning today from ${activeDoc.filename}?`
+            : 'Upload or paste your workshop notes first';
+
+  const voiceNotice = mic.error || tts.voiceWarning;
 
   const visibleMessages = searchQuery.trim()
     ? messages.filter(
@@ -462,6 +510,15 @@ export default function ChatPanel({
               </select>
             )}
 
+            <span
+              className={`voice-orb-status state-${orbState}`}
+              data-testid="voice-orb-status"
+              data-orb-state={orbState}
+              title={`Assistant status: ${orbState}`}
+            >
+              {orbState}
+            </span>
+
             {onToggleStreaming && (
               <button
                 type="button"
@@ -643,8 +700,8 @@ export default function ChatPanel({
                   <div className="welcome-orb-inline">
                     <AIOrb
                       size="sm"
-                      state={isAsking ? 'processing' : listening ? 'listening' : 'idle'}
-                      caption={`What are we learning today from ${activeDoc.filename}?`}
+                      state={orbState}
+                      caption={orbCaption}
                     />
                     <div className="starter-chips-row">
                       {starterQuestions.map((sq) => (
@@ -693,7 +750,16 @@ export default function ChatPanel({
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            onClick={() => onRetryQuestion(msg.failedQuestion)}
+                            onClick={async () => {
+                              const failedText = msg.failedQuestion;
+                              if (question.trim() === failedText.trim()) {
+                                setQuestion('');
+                              }
+                              const ok = await onRetryQuestion(failedText);
+                              if (ok === false) {
+                                setQuestion((prev) => (prev ? prev : failedText));
+                              }
+                            }}
                             disabled={isAsking || !activeDoc}
                           >
                             <RefreshCw size={13} />
@@ -789,11 +855,31 @@ export default function ChatPanel({
                         <button
                           type="button"
                           className="icon-btn-sm"
-                          onClick={() => handleSpeak(msg.content)}
-                          title="Read answer aloud"
+                          onClick={() => {
+                            if (tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused)) {
+                              tts.stop();
+                            } else {
+                              tts.speakMessage(msg.id, msg.content);
+                            }
+                          }}
+                          title={
+                            tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused)
+                              ? 'Stop reading aloud'
+                              : 'Read answer aloud'
+                          }
+                          data-testid="listen-btn"
                         >
-                          <Volume2 size={13} />
-                          <span>Listen</span>
+                          {tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused) ? (
+                            <>
+                              <VolumeX size={13} />
+                              <span>Stop Audio</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 size={13} />
+                              <span>Listen</span>
+                            </>
+                          )}
                         </button>
 
                         {msg.serverMessageId && onFeedback && (
@@ -821,6 +907,65 @@ export default function ChatPanel({
                           <span className="latency-pill">{Math.round(msg.latencyMs)} ms</span>
                         )}
                       </div>
+
+                      {tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused) && (
+                        <div className="tts-player-bar" data-testid="tts-player-bar">
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => (tts.isSpeaking ? tts.pause() : tts.resume())}
+                            data-testid="tts-pause-resume"
+                          >
+                            {tts.isSpeaking ? <Pause size={12} /> : <Play size={12} />}
+                            <span>{tts.isSpeaking ? 'Pause' : 'Resume'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => tts.replay()}
+                            data-testid="tts-replay"
+                          >
+                            <RotateCcw size={12} />
+                            <span>Replay</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => tts.stop()}
+                            data-testid="tts-stop"
+                          >
+                            <Square size={12} />
+                            <span>Stop</span>
+                          </button>
+                          <select
+                            aria-label="Speech playback speed"
+                            className="select-compact tts-speed-select"
+                            value={String(tts.rate)}
+                            onChange={(e) => {
+                              const nextRate = Number(e.target.value);
+                              tts.setRate(nextRate);
+                              tts.speakMessage(msg.id, msg.content, { rateOverride: nextRate });
+                            }}
+                          >
+                            <option value="0.85">0.85x</option>
+                            <option value="1">1.0x</option>
+                            <option value="1.15">1.15x</option>
+                            <option value="1.3">1.3x</option>
+                          </select>
+                          <label className="tts-code-toggle">
+                            <input
+                              type="checkbox"
+                              checked={tts.readCode}
+                              onChange={(e) => {
+                                const next = e.target.checked;
+                                tts.setReadCode(next);
+                                tts.speakMessage(msg.id, msg.content, { readCodeOverride: next });
+                              }}
+                            />
+                            <span>Read code</span>
+                          </label>
+                        </div>
+                      )}
 
                       {msg.suggestedFollowups && msg.suggestedFollowups.length > 0 && (
                         <div className="followups-row">
@@ -874,7 +1019,75 @@ export default function ChatPanel({
         </div>
 
         <form className="composer" onSubmit={handleSubmit}>
-          {voiceError && <div className="voice-warning">{voiceError}</div>}
+          {voiceNotice && (
+            <div className="voice-warning" role="status" data-testid="voice-warning">
+              <span>{voiceNotice}</span>
+              <button
+                type="button"
+                className="icon-btn-sm"
+                onClick={() => {
+                  mic.clearError();
+                  tts.clearWarning();
+                }}
+                aria-label="Dismiss voice notice"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+          {(mic.listening || mic.status === 'requesting_permission') && (
+            <div className="mic-status-banner" role="status" data-testid="mic-status-banner">
+              <span>
+                {mic.status === 'requesting_permission' ? 'Starting microphone…' : 'Listening…'}
+              </span>
+              {mic.interimTranscript && (
+                <span className="mic-status-interim">“{mic.interimTranscript}”</span>
+              )}
+              <button
+                type="button"
+                className="icon-btn-sm"
+                onClick={mic.stop}
+                data-testid="mic-cancel-btn"
+              >
+                <Square size={11} />
+                <span>Cancel</span>
+              </button>
+            </div>
+          )}
+          {showJumpLatest && (
+            <button
+              type="button"
+              className="jump-latest-btn"
+              onClick={() => scrollToLatest('smooth')}
+              data-testid="jump-latest-btn"
+              aria-label="Jump to latest messages"
+            >
+              <ArrowDown size={14} />
+              <span>Jump to latest</span>
+            </button>
+          )}
+          <div className="composer-context-bar">
+            <span className="composer-context-pill" title={activeDoc?.filename || 'No handout loaded'}>
+              {selectedDocIds.length > 1
+                ? `Searching ${selectedDocIds.length} selected handouts`
+                : activeDoc
+                ? `Context: ${activeDoc.filename}`
+                : 'No active handout'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className={`auto-send-toggle ${autoSendVoice ? 'active' : ''}`}
+                aria-pressed={autoSendVoice}
+                onClick={() => setAutoSendVoice((v) => !v)}
+                data-testid="auto-send-voice-toggle"
+                title="When enabled, voice dictation automatically submits once finalized"
+              >
+                Auto-send voice: {autoSendVoice ? 'On' : 'Off'}
+              </button>
+              <span className="composer-shortcut-hint">Enter to send · Shift+Enter for new line</span>
+            </div>
+          </div>
           <div className="composer-box">
             <input
               ref={composerFileInputRef}
@@ -902,21 +1115,29 @@ export default function ChatPanel({
 
             <button
               type="button"
-              className={`icon-pill-btn ${listening ? 'mic-active' : ''}`}
-              onClick={handleToggleMic}
+              className={`icon-pill-btn ${mic.listening ? 'mic-active' : ''}`}
+              onClick={mic.toggle}
               disabled={!activeDoc || isUploading || isAsking}
-              aria-label={listening ? 'Stop voice input' : 'Start voice input'}
-              title="Voice question input"
+              aria-label={mic.listening ? 'Stop voice input' : 'Start voice input'}
+              title={mic.listening ? 'Stop voice input' : 'Voice question input'}
+              data-testid="mic-button"
             >
-              {listening ? <MicOff size={15} /> : <Mic size={15} />}
+              {mic.listening ? <MicOff size={15} /> : <Mic size={15} />}
             </button>
 
             <textarea
+              ref={textareaRef}
               rows={1}
               className="composer-input"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={handleKeyDown}
+              onCompositionStart={() => {
+                composingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                composingRef.current = false;
+              }}
               placeholder={
                 activeDoc
                   ? `Ask a question about ${activeDoc.filename}...`

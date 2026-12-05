@@ -52,7 +52,7 @@ from .models import (
     TutorResponse,
 )
 from .parser import DocumentParseError, NoReadableTextError, UnsupportedFileTypeError
-from .retrieval import build_retrieval_queries
+from .retrieval import build_retrieval_queries, is_broad_summary_query
 from .security import (
     InvalidUploadContentError,
     RateLimitExceededError,
@@ -315,10 +315,20 @@ def create_app(
 
         queries = build_retrieval_queries(question, payload.history)
         mode = _effective_retrieval_mode(payload.retrieval_mode)
+        scope_passages = note_store.count_scope_passages(
+            expected_doc_id=None if payload.selected_doc_ids else payload.doc_id,
+            selected_doc_ids=payload.selected_doc_ids,
+            workspace_id=ws,
+        )
+        effective_top_k = cfg.top_k
+        if is_broad_summary_query(question) and scope_passages <= 18:
+            effective_top_k = max(cfg.top_k, min(12, scope_passages))
+        elif scope_passages <= 12:
+            effective_top_k = max(cfg.top_k, min(9, scope_passages))
 
         active_doc, retrieved = note_store.search(
             queries,
-            top_k=cfg.top_k,
+            top_k=effective_top_k,
             expected_doc_id=None if payload.selected_doc_ids else payload.doc_id,
             selected_doc_ids=payload.selected_doc_ids,
             retrieval_mode=mode,  # type: ignore[arg-type]
@@ -332,6 +342,66 @@ def create_app(
             language=payload.language,
         )
         return question, mode, active_doc, retrieved, messages, ref_map, injection_flagged
+
+    def _maybe_retry_ungrounded(
+        *,
+        initial_resp: ChatResponse,
+        payload: ChatRequest,
+        ws: str,
+        question: str,
+        mode: str,
+        active_doc,
+        retrieved,
+        injection_flagged: bool,
+        model_override: Optional[str] = None,
+    ) -> ChatResponse:
+        """
+        Bounded single-retry evidence rescue when the initial answer abstained even
+        though unretrieved passages in the active scope match keywords from the question.
+        """
+        if initial_resp.grounded:
+            return initial_resp
+        retry_extra = note_store.find_evidence_retry_candidates(
+            question=question,
+            already_retrieved=retrieved,
+            expected_doc_id=None if payload.selected_doc_ids else payload.doc_id,
+            selected_doc_ids=payload.selected_doc_ids,
+            workspace_id=ws,
+            limit=4,
+        )
+        if not retry_extra:
+            return initial_resp
+
+        merged_retrieved = list(retry_extra) + list(retrieved[: max(1, 8 - len(retry_extra))])
+        retry_messages, retry_ref_map, retry_inj = build_groq_messages(
+            question=question,
+            history=payload.history,
+            retrieved=merged_retrieved,
+            max_history_turns=cfg.max_history_turns,
+            language=payload.language,
+        )
+        try:
+            retry_raw, retry_used_model = call_groq_chat(
+                settings=cfg,
+                messages=retry_messages,
+                model=model_override or payload.model,
+                http_client=groq_http_client,
+            )
+        except GroqServiceError:
+            return initial_resp
+
+        retry_resp = verify_and_build_response(
+            raw_content=retry_raw,
+            retrieved=merged_retrieved,
+            doc_id=active_doc.doc_id,
+            filename=active_doc.filename,
+            model=retry_used_model,
+            retrieval_mode=mode,
+            ref_map=retry_ref_map,
+            injection_flagged=injection_flagged or retry_inj,
+            question=question,
+        )
+        return retry_resp if retry_resp.grounded else initial_resp
 
     def _persist_chat_turn(
         *,
@@ -417,6 +487,18 @@ def create_app(
             retrieval_mode=mode,
             ref_map=ref_map,
             injection_flagged=injection_flagged,
+            question=question,
+        )
+        resp = _maybe_retry_ungrounded(
+            initial_resp=resp,
+            payload=payload,
+            ws=ws,
+            question=question,
+            mode=mode,
+            active_doc=active_doc,
+            retrieved=retrieved,
+            injection_flagged=injection_flagged,
+            model_override=used_model,
         )
         resp.latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
         conv_id = payload.conversation_id or f"conv_{uuid.uuid4().hex[:10]}"
@@ -477,6 +559,18 @@ def create_app(
                     retrieval_mode=mode,
                     ref_map=ref_map,
                     injection_flagged=injection_flagged,
+                    question=question,
+                )
+                resp = _maybe_retry_ungrounded(
+                    initial_resp=resp,
+                    payload=payload,
+                    ws=ws,
+                    question=question,
+                    mode=mode,
+                    active_doc=active_doc,
+                    retrieved=retrieved,
+                    injection_flagged=injection_flagged,
+                    model_override=selected_model,
                 )
                 resp.latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
                 conv_id = payload.conversation_id or f"conv_{uuid.uuid4().hex[:10]}"

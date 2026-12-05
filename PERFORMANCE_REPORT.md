@@ -145,3 +145,16 @@ Because PyTorch + `sentence-transformers` uses **`611.8 MB` RSS**, local CPU ret
 - **Vite Build (`11.71 s`):** `index.html` `0.96 kB` (`0.56 kB` gzip), Main JS `461.52 kB` (**`145.61 kB` gzip**), Main CSS `62.97 kB` (**`11.71 kB` gzip**), `MindMapView` `242.67 kB` (`82.98 kB` gzip), `BarChart` `423.93 kB` (`121.21 kB` gzip).
 - **Initial `.woff2` Payload (`4` files):** `11,816 B` + `14,060 B` + `12,188 B` + `12,244 B` (`50,308 B` total).
 - **`vite preview` Vitals:** `DOMContentLoaded = 111.9 ms`, **`CLS = 0`** (`Paste Notes` modal open latency `177.4 ms`, HTTP `200` across `/` and `/api/health`).
+
+---
+
+## Workshop AI 5.2 — Post-Repair Benchmarks (`fix/workshop-ai-v5.2`)
+
+- **12-Case RAG Benchmark (`/api/eval/run`, `Hybrid + Reranker`):**
+  - `recall_at_1`: **`0.9`** (FAISS `0.5`, Hybrid `0.8`)
+  - `recall_at_3`: **`1.0`** (FAISS `0.7`, Hybrid `0.9`)
+  - `mrr`: **`0.95`** (up from `0.900` in v5.1; FAISS `0.70`, Hybrid `0.883`)
+  - `p50_latency_ms`: **`8.74 ms`**, `p95_latency_ms`: **`10.75 ms`**, `indexing_total_ms`: **`93.63 ms`**, `process_memory_mb`: **`705.0 MB`**, `injection_detection_rate`: **`1.0`**.
+- **Bounded Retrieval Latency & Quota Impact:** Self-contained follow-ups avoid long history concatenation in reranking; bounded evidence retry executes **0** extra Groq calls for normal grounded answers and off-topic unanswerable queries (`"what is free fire"`), capped strictly at **1** fallback pass only when initial evidence failed despite unretrieved keyword matches.
+- **Production Bundle (`vite build`, `7.50 s`):** Main entry `479.50 kB` (`150.82 kB` gzip), Main CSS `69.48 kB` (`12.88 kB` gzip), Studio & MindMap chunks remain lazily split (`82.98 kB` gzip, `121.21 kB` gzip).
+- **Layout Bounding Check (`1366×768` Live Chrome):** Eliminated `1127px` unintended document scroll (`1895px` -> `768px`) and `586px` blank chat gap while locking composer height (`131px`) flush inside viewport (`bottom: 747px`).

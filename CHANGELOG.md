@@ -1,5 +1,28 @@
 # Changelog — Workshop AI
 
+## [5.2.0] — Video-Driven Chat Layout, RAG Accuracy & Voice Repair (`fix/workshop-ai-v5.2`)
+
+### Fixed & Improved
+- **Bounded Chatbox Viewport & Independent Scroll Rails (`frontend/src/styles.css`, `ChatPanel.jsx`, `App.jsx`):**
+  - Fixed `.creative-app-shell.shell-chat-focus` (`100dvh - 40px` desktop, `100dvh` mobile), `.workspace-grid`, `.chat-knowledge-layout`, `.chat-panel`, `.messages-scroll`, and `.source-panel-body` (`minmax(0, 1fr)`, `min-height: 0`, `overscroll-behavior: contain`) so long passage lists scroll independently and never push the chat composer off-screen.
+  - Added auto-expanding multiline textarea (`max-height: 140px`), IME composition guard, active context scope bar, typed-draft preservation on failed asks, smart bottom-aware auto-scroll, and a right-aligned floating `"Jump to latest"` button.
+  - Fixed React `<StrictMode>` `mountedRef` reset inside `App.jsx` `useEffect` setup so asynchronous `/api/chat` responses never drop cleanly in development builds.
+- **Evidence Source Panel Organization (`frontend/src/components/SourcePanel.jsx`, `App.jsx`):**
+  - Added **Answer Sources** vs **All Passages** segmented tabs scoping automatically to the active document's latest answer citations, reading `supporting_text || quote`, and truncating long previews cleanly with `"Expand"` / `"Show less"` toggles.
+- **Hybrid Retrieval, Reranking & PDF Parsing (`backend/app/retrieval.py`, `vector_store.py`, `parser.py`, `main.py`):**
+  - Fixed self-contained follow-up contamination in `build_retrieval_queries` and `ActiveNoteStore.search`; removed false single-digit `\b\d+\b` identifier boosts from `.pdf`/`.txt` filenames (fixing `WEEk-8(Linear-D4).pdf` `P6` dropping out of `top_k=6`); added array/account noise penalties plus morphological stemming and technical concept bridging (`rows <-> shape/dropna`, `visualize <-> plt/scatter`).
+  - Extended `parser.py` for `Exercise`/`Lab`/`Week`/`Task` sections and `Step N` subtitles, private-use glyph removal, multi-line chunk header detection, and indentation-preserving `.rstrip()` PDF line splitting.
+  - Added adaptive small-doc summary coverage (`<= 12` substantive passages prioritized across pages) and a bounded single-retry ungrounded evidence rescue (`_maybe_retry_ungrounded`) preserving strict off-topic abstention.
+- **Answer Formatting, Code Blocks & Natural Follow-Ups (`backend/app/llm.py`, `MarkdownRenderer.jsx`, `styles.css`):**
+  - Preserved whitespace indentation inside fenced code blocks when normalizing answer text; styled `.md-code-block`, `.md-code-head`, `.md-heading`, `.md-math-block`; preserved ordered list `<ol start>` continuity across sub-bullets and inline `*italic*` / safe `[link](https://...)` Markdown rendering.
+  - Rewrote imperative `"Ask about..."` suggestions via `_clean_suggested_followups` and upgraded system prompt formatting and code-reading instructions.
+- **Centralized Speech-to-Text, TTS Listen Controls & AI Orb States (`frontend/src/utils/speechController.js`, `ChatPanel.jsx`, `OverviewDashboard.jsx`, `AIOrb.jsx`):**
+  - Added `useSpeechRecognition` (permission/no-speech/audio-capture/network error mapping, single-session lock, `interimResults` preview, non-duplicating `resultIndex` capture, TTS cancellation prior to mic start, optional opt-in `Auto-send voice` defaulting Off, full unmount cleanup).
+  - Added `useSpeechSynthesis` (citation/Markdown/code cleanup, `Read code` toggle, `<= 220`-char sentence chunking, Play/Pause/Resume/Replay/Stop + speed selector, `voiceschanged` language matching with missing-voice warning) and wired `idle`, `listening`, `processing`, `streaming`, `speaking`, `error`, and `disabled` states to `AIOrb` and `[data-testid="voice-orb-status"]`.
+
+### Documentation & Tests
+- Added [backend/tests/test_workshop_ai_v52.py](file:///c:/Users/pedda/OneDrive/Desktop/Ani/backend/tests/test_workshop_ai_v52.py), [frontend/src/__tests__/WorkshopAI_v52.test.jsx](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/__tests__/WorkshopAI_v52.test.jsx), extended [frontend/e2e/browser_workflow.mjs](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/e2e/browser_workflow.mjs), and published [CHAT_LAYOUT_FIX_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/CHAT_LAYOUT_FIX_REPORT.md), [RAG_ACCURACY_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/RAG_ACCURACY_REPORT.md), [VOICE_INTEGRATION_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/VOICE_INTEGRATION_REPORT.md), and [VIDEO_DEFECT_REGISTER.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/VIDEO_DEFECT_REGISTER.md).
+
 ## [5.1.0] — Strict Live Debugging, Chatbot Repair & Accessibility Hardening (`hotfix/workshop-ai-v5.1`)
 
 ### Fixed

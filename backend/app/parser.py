@@ -24,13 +24,18 @@ class UnsupportedFileTypeError(DocumentParseError):
 
 _SECTION_HEADER_RE = re.compile(
     r"^(?:#{1,6}\s+(?P<md_title>.+)|"
-    r"(?:Section|Part|Module|Unit|Chapter)\s+(?P<sec_num>\d+)\s*(?:[:.\-—]\s*(?P<sec_title>.*))?)$",
+    r"(?:Section|Part|Module|Unit|Chapter|Exercise|Lab|Week|Task)\s+(?P<sec_num>\d+)\s*(?:[:.\-—]\s*(?P<sec_title>.*))?)$",
     re.IGNORECASE,
 )
+_STEP_HEADER_RE = re.compile(r"^(Step\s+\d+\s*(?:[:.\-—]\s*.+)?)$", re.IGNORECASE)
+_PRIVATE_USE_BULLET_RE = re.compile(r"^[\ue000-\uf8ff]+\s*", re.MULTILINE)
+_PRIVATE_USE_ANY_RE = re.compile(r"[\ue000-\uf8ff]+")
 
 
 def _normalize_newlines(text: str) -> str:
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    cleaned = text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
+    cleaned = _PRIVATE_USE_BULLET_RE.sub("- ", cleaned)
+    return _PRIVATE_USE_ANY_RE.sub(" ", cleaned)
 
 
 def _split_long_block_preserving_text(block: str, max_chars: int) -> list[str]:
@@ -108,16 +113,54 @@ def _hard_split_at_spaces(text: str, max_chars: int) -> list[str]:
 
 
 def _detect_section(block: str, running_section_num: Optional[int]) -> tuple[Optional[int], Optional[str]]:
-    first_line = block.strip().splitlines()[0].strip()
-    m = _SECTION_HEADER_RE.match(first_line)
-    if not m:
-        return None, None
-    if m.group("md_title"):
-        next_num = (running_section_num or 0) + 1
-        return next_num, m.group("md_title").strip()
-    sec_num = int(m.group("sec_num"))
-    sec_title = (m.group("sec_title") or "").strip() or first_line
-    return sec_num, sec_title
+    for raw_ln in block.strip().splitlines()[:6]:
+        line = raw_ln.strip()
+        if not line:
+            continue
+        m = _SECTION_HEADER_RE.match(line)
+        if m:
+            if m.group("md_title"):
+                next_num = (running_section_num or 0) + 1
+                return next_num, m.group("md_title").strip()
+            sec_num = int(m.group("sec_num"))
+            sec_title = (m.group("sec_title") or "").strip() or line
+            return sec_num, sec_title
+    return None, None
+
+
+def _detect_step_subtitle(block: str) -> Optional[str]:
+    for raw_ln in block.splitlines()[:3]:
+        ln = raw_ln.strip()
+        if not ln:
+            continue
+        m = _STEP_HEADER_RE.match(ln)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
+def _split_long_lines_preserving_indent(raw_block: str, max_chars: int) -> list[str]:
+    """Split an un-paragraphed multi-line block into bounded chunks while keeping code indentation and Step headers intact."""
+    lines = [ln.rstrip() for ln in raw_block.splitlines() if ln.strip()]
+    grouped: list[str] = []
+    buf: list[str] = []
+    buf_len = 0
+    for ln in lines:
+        stripped = ln.strip()
+        is_step_boundary = bool(
+            _STEP_HEADER_RE.match(stripped) or _SECTION_HEADER_RE.match(stripped)
+        )
+        added_len = len(ln) + (1 if buf else 0)
+        if buf and ((is_step_boundary and buf_len >= 120) or buf_len + added_len > max_chars):
+            grouped.append("\n".join(buf))
+            buf = [ln]
+            buf_len = len(ln)
+        else:
+            buf.append(ln)
+            buf_len += added_len
+    if buf:
+        grouped.append("\n".join(buf))
+    return grouped
 
 
 def _strip_repeated_pdf_boilerplate(raw_pages: list[str]) -> list[str]:
@@ -176,9 +219,9 @@ def parse_text_notes(
             "The notes contain no readable text. Please upload a non-empty TXT or text-based PDF, or paste your notes."
         )
 
-    blocks = [b.strip() for b in re.split(r"\n\s*\n", normalized.strip()) if b.strip()]
+    blocks = [b.strip("\r\n") for b in re.split(r"\n\s*\n", normalized.strip("\r\n")) if b.strip()]
     if len(blocks) == 1 and len(blocks[0]) > max_chars and "\n" in blocks[0]:
-        blocks = [line.strip() for line in blocks[0].splitlines() if line.strip()]
+        blocks = _split_long_lines_preserving_indent(blocks[0], max_chars)
 
     passages: list[Passage] = []
     current_section_num: Optional[int] = None
@@ -191,6 +234,10 @@ def parse_text_notes(
         if sec_num is not None:
             current_section_num = sec_num
             current_section_title = sec_title
+        else:
+            step_sub = _detect_step_subtitle(block)
+            if step_sub and current_section_num is None:
+                current_section_title = step_sub
 
         paragraph_num += 1
         chunks = _split_long_block_preserving_text(block, max_chars=max_chars)
@@ -289,24 +336,9 @@ def parse_pdf_notes(
         if not normalized.strip():
             continue
 
-        blocks = [b.strip() for b in re.split(r"\n\s*\n", normalized) if b.strip()]
+        blocks = [b.strip("\r\n") for b in re.split(r"\n\s*\n", normalized) if b.strip()]
         if len(blocks) == 1 and len(blocks[0]) > max_chars and "\n" in blocks[0]:
-            lines = [ln.strip() for ln in blocks[0].splitlines() if ln.strip()]
-            grouped: list[str] = []
-            buf: list[str] = []
-            buf_len = 0
-            for ln in lines:
-                added_len = len(ln) + (1 if buf else 0)
-                if buf and buf_len + added_len > max_chars:
-                    grouped.append("\n".join(buf))
-                    buf = [ln]
-                    buf_len = len(ln)
-                else:
-                    buf.append(ln)
-                    buf_len += added_len
-            if buf:
-                grouped.append("\n".join(buf))
-            blocks = grouped
+            blocks = _split_long_lines_preserving_indent(blocks[0], max_chars)
 
         page_para_num = 0
         for block in blocks:
@@ -314,6 +346,10 @@ def parse_pdf_notes(
             if sec_num is not None:
                 running_section_num = sec_num
                 running_section_title = sec_title
+            else:
+                step_sub = _detect_step_subtitle(block)
+                if step_sub:
+                    running_section_title = step_sub
 
             page_para_num += 1
             chunks = _split_long_block_preserving_text(block, max_chars=max_chars)
