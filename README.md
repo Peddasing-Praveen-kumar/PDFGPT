@@ -56,7 +56,7 @@ Open `http://127.0.0.1:5173` in your browser. Vite automatically proxies `/api/*
 
 ## Automated Tests & Production Build
 
-**Backend (`39` pytest tests covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, SQLite v2 persistence, pooled provider diagnostics, Groq Whisper validation, and real `all-MiniLM-L6-v2` RAG benchmarks):**
+**Backend (`43` pytest tests covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, Argon2id auth & student workspace isolation, SQLite persistence, pooled provider diagnostics, Groq Whisper validation, and real `all-MiniLM-L6-v2` RAG benchmarks):**
 ```powershell
 cd backend
 $env:OMP_NUM_THREADS='1'
@@ -64,7 +64,7 @@ $env:KMP_DUPLICATE_LIB_OK='TRUE'
 .\.venv\Scripts\python.exe -m pytest -s -p no:faulthandler -q
 ```
 
-**Frontend (`29` Vitest UI/voice/accessibility/SSRF separation tests across `9` test files & Vite production build):**
+**Frontend (`33` Vitest UI/3D/auth/voice/accessibility tests across `10` test files & Vite production build):**
 ```powershell
 cd frontend
 npm test -- --run
@@ -103,7 +103,7 @@ Sample handouts live in `samples/`:
 - **Render (Backend):** Configured via `render.yaml` (`LIGHTWEIGHT_MODE=true`, `ENABLE_CROSS_ENCODER=false`). Update `ALLOWED_ORIGINS` to include your deployed Vercel frontend URL.
   - **Memory caveat:** Measured local process RSS with PyTorch + `sentence-transformers/all-MiniLM-L6-v2` + `faiss-cpu` is ~611.8 MB on Windows. Render's 512 MB Free tier may hit memory limits under PyTorch; a Render Starter instance (1 GB+ RAM) or CPU-trimmed runtime is recommended for production hosting.
   - **Storage caveat:** Local `/tmp/workshop_ai.db` on Render is ephemeral across redeploys or restarts unless paired with a Render Persistent Disk (`SQLITE_DB_PATH=/var/data/workshop_ai.db`).
-  - **Auth caveat:** `X-Workspace-Id` provides client workspace partitioning for demo convenience, not multi-user authentication. Add proper server-side auth before hosting sensitive shared data publicly.
+  - **Auth architecture (`backend/app/auth.py`):** Supports optional local quick-access (`AUTH_REQUIRED=false`, default for local demos) or strict production isolation (`AUTH_REQUIRED=true`, `AUTH_ALLOW_DEMO_LOGIN=false`, `AUTH_COOKIE_SECURE=true`) with Argon2id hashing, HttpOnly session cookies, and CSRF token headers. For Vercel-to-Render cross-site browser cookies, configure a same-origin Vercel `/api/*` rewrite to your Render backend URL.
 
 ---
 
@@ -177,3 +177,22 @@ git checkout 7241529
   - [Release Evaluation](RELEASE_EVALUATION.md)
   - [Defect Register](DEFECT_REGISTER.md)
   - [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+
+---
+
+## Workshop AI 7.0 — Spatial Intelligence & Secure Auth (`design/workshop-ai-v7-spatial`)
+
+- **Immersive 3D Creative Bento & Unslop Discipline:** Combines Section 7 spatial color grading (`#161525` ink, `#F2F1F8` canvas, `#DCD7FA` soft lavender, `#97A9FA`, `#DA8EF2`, `#F3C65D`, `#FFD2BA`, `#BCE5D7`, `#5478F4`) with **Damir Sokolovsky's Unslop** clarity (`CC BY 4.0`). Includes interactive 6-face CSS 3D `KnowledgeCube`, `FloatingDocumentStack`, two-sided opaque 3D `FlashcardsView`, fine-pointer `SpatialCard` tilt (`requestAnimationFrame` CSS variables), `ProgressRing`, `LearningMilestone` depth path, and lazy Concept Lab 3D projections (`SpatialLab3DScene` with WebGL-unavailable SVG fallback).
+- **Additive Argon2id Student Authentication (`backend/app/auth.py`):** Split-panel `LoginView` (`"Your notes. Your scores. Only yours."`), `argon2-cffi` salted `$argon2id$` hashes, HttpOnly/SameSite session cookies + `X-CSRF-Token`, sliding-window login rate limits (`429`), strict cross-student isolation (`401`/`403`), and explicit local workspace migration (`/api/auth/claim-workspace`) keeping core RAG/LLM modules untouched (`16/18` core/config SHA-256 hashes verified unchanged).
+- **Graphics Quality Modes:** `Essential` (static/flat), `Balanced` (CSS 3D default), and `Immersive`, strictly honoring OS `prefers-reduced-motion: reduce`.
+- **v7.0 Deliverables:**
+  - [Spatial Design System](SPATIAL_DESIGN_SYSTEM.md)
+  - [Login Security Report](LOGIN_SECURITY_REPORT.md)
+  - [3D Effects Report](THREE_D_EFFECTS_REPORT.md)
+  - [Visual Audit V7](VISUAL_AUDIT_V7.md)
+  - [Core Protection Report](CORE_PROTECTION_REPORT.md)
+  - [Performance Report](PERFORMANCE_REPORT.md) & [Test Report](TEST_REPORT.md)
+- **Safe Git Rollback Points:**
+  - Current Spatial Intelligence branch: `design/workshop-ai-v7-spatial`
+  - Prior v6.0 Intelligent Learning OS: `git checkout feat/workshop-ai-v6.0` (`7b79c56`)
+  - Prior v5.2 / v3.2 / v3.1 / v1.0 checkpoints: `e448466`, `35a4eac`, `ce72327`, `7241529`

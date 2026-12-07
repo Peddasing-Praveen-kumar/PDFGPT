@@ -3,6 +3,7 @@ import { BrainCircuit, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { fetchQuizAttempts, generateQuiz, submitQuiz } from '../api';
 import SourceCard from './SourceCard';
 import { QuizTrophyIllustration } from './bento/Illustrations';
+import ProgressRing from './spatial/ProgressRing';
 
 export default function QuizLabView({ activeDoc, documents, modelId }) {
   const [topic, setTopic] = useState('Workshop Lab Exercises & Rules');
@@ -270,20 +271,15 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
           <div className="quiz-results-card">
             <div className="quiz-score-banner">
               <div className="quiz-score-ring-wrap">
-                <svg viewBox="0 0 88 88" className="quiz-score-svg" aria-hidden="true">
-                  <circle cx="44" cy="44" r={ringRadius} fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="8" />
-                  <circle
-                    cx="44"
-                    cy="44"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="#F78D2D"
-                    strokeWidth="8"
-                    strokeDasharray={`${scoreStroke} ${ringCirc}`}
-                    strokeLinecap="round"
-                    transform="rotate(-90 44 44)"
-                  />
-                </svg>
+                <ProgressRing
+                  percentage={result.score_pct}
+                  size={84}
+                  strokeWidth={9}
+                  strokeColor="var(--orange)"
+                  trackColor="rgba(255,255,255,0.22)"
+                  label="Quiz Score"
+                  className="quiz-result-ring"
+                />
                 <div className="quiz-score-copy">
                   <h2>Quiz Result: {result.score_pct}%</h2>
                   <p>

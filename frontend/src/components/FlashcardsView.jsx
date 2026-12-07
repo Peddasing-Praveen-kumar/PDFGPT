@@ -3,8 +3,11 @@ import { Layers, Loader2, RotateCw } from 'lucide-react';
 import { fetchFlashcards, generateFlashcards, reviewFlashcard } from '../api';
 import SourceCard from './SourceCard';
 import { FlashcardDeckIllustration } from './bento/Illustrations';
+import { useMotionPreferences } from './spatial/MotionPreferences';
 
 export default function FlashcardsView({ activeDoc, documents, modelId }) {
+  const { effectiveMode, reducedMotion } = useMotionPreferences();
+  const isFlatFlip = effectiveMode === 'essential' || reducedMotion;
   const [topic, setTopic] = useState('Key Workshop Concepts');
   const [count, setCount] = useState(6);
   const [cards, setCards] = useState([]);
@@ -152,19 +155,34 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               </span>
             </div>
 
-            <button
-              type="button"
-              className={`flashcard-surface ${flipped ? 'flipped' : ''}`}
-              onClick={() => setFlipped((f) => !f)}
-              aria-pressed={flipped}
-            >
-              <div className="flashcard-side-label">{flipped ? 'ANSWER' : 'QUESTION (Click or press Space to flip)'}</div>
-              <div className="flashcard-content">{flipped ? current.back : current.front}</div>
-              <div className="flashcard-hint">
-                <RotateCw size={14} />
-                <span>{flipped ? 'Show question' : 'Reveal answer'}</span>
-              </div>
-            </button>
+            <div className="flashcard-3d-stage" data-testid="flashcard-3d-stage">
+              <button
+                type="button"
+                className={`flashcard-surface flashcard-3d-button ${flipped ? 'flipped' : ''} ${isFlatFlip ? 'flat-flip' : ''}`}
+                onClick={() => setFlipped((f) => !f)}
+                aria-pressed={flipped}
+                aria-label={flipped ? 'Flashcard answer side. Activate to flip to question.' : 'Flashcard question side. Activate to flip to answer.'}
+              >
+                <span className="flashcard-3d-inner">
+                  <span className="flashcard-face flashcard-face-front" aria-hidden={flipped}>
+                    <span className="flashcard-side-label">QUESTION (Click or press Space to flip)</span>
+                    <span className="flashcard-content">{current.front}</span>
+                    <span className="flashcard-hint">
+                      <RotateCw size={14} />
+                      <span>Reveal answer</span>
+                    </span>
+                  </span>
+                  <span className="flashcard-face flashcard-face-back" aria-hidden={!flipped}>
+                    <span className="flashcard-side-label">ANSWER</span>
+                    <span className="flashcard-content">{current.back}</span>
+                    <span className="flashcard-hint">
+                      <RotateCw size={14} />
+                      <span>Show question</span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
 
             {current.citations?.length > 0 && (
               <div className="citation-chips-row">

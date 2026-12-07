@@ -22,6 +22,7 @@ import {
   renameDocument,
 } from '../api';
 import { EmptyLibraryIllustration } from './bento/Illustrations';
+import { FloatingDocumentStack } from './spatial/FloatingDocument';
 
 const PREVIEW_PAGE_SIZE = 20;
 
@@ -419,9 +420,12 @@ export default function DocumentsView({
           {inspectedDoc && (
             <aside className="doc-preview-col" aria-label="Document inspector and passage preview">
               <div className="doc-preview-head">
-                <div>
-                  <span className="bento-sub-label">Handout inspector</span>
-                  <h2>{inspectedDoc.filename}</h2>
+                <div className="docs-head-with-art">
+                  <FloatingDocumentStack compact countLabel={inspectedDoc.source_type?.toUpperCase() || 'PDF'} />
+                  <div>
+                    <span className="bento-sub-label">Handout inspector</span>
+                    <h2>{inspectedDoc.filename}</h2>
+                  </div>
                 </div>
                 {previewDoc && (
                   <button

@@ -1,6 +1,23 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const WORKSPACE_STORAGE_KEY = 'workshop_ai_workspace_id';
 
+let inMemoryCsrfToken = '';
+
+export function setCsrfToken(token) {
+  inMemoryCsrfToken = String(token || '').trim();
+}
+
+export function getCsrfToken() {
+  if (inMemoryCsrfToken) return inMemoryCsrfToken;
+  if (typeof document === 'undefined') return '';
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)workshop_csrf=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  } catch {
+    return '';
+  }
+}
+
 export function getWorkspaceId() {
   if (typeof window === 'undefined') return 'default';
   try {
@@ -25,15 +42,30 @@ export function setWorkspaceId(newId) {
   }
 }
 
+export function resetWorkspaceId() {
+  if (typeof window === 'undefined') return;
+  try {
+    const fresh = `ws_${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(WORKSPACE_STORAGE_KEY, fresh);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function buildUrl(path) {
   return `${API_BASE}${path}`;
 }
 
 function baseHeaders(extra = {}) {
-  return {
+  const headers = {
     'X-Workspace-Id': getWorkspaceId(),
     ...extra,
   };
+  const csrf = getCsrfToken();
+  if (csrf && !headers['X-CSRF-Token']) {
+    headers['X-CSRF-Token'] = csrf;
+  }
+  return headers;
 }
 
 async function parseErrorResponse(response) {
@@ -60,6 +92,7 @@ async function apiJson(path, options = {}) {
   let response;
   try {
     response = await fetch(buildUrl(path), {
+      credentials: 'include',
       ...options,
       headers: baseHeaders(options.headers || {}),
     });
@@ -141,6 +174,7 @@ export async function uploadHandoutFile(file) {
   try {
     response = await fetch(buildUrl('/api/upload'), {
       method: 'POST',
+      credentials: 'include',
       headers: baseHeaders(),
       body: formData,
     });
@@ -221,6 +255,7 @@ export async function streamChatQuestion({
   try {
     response = await fetch(buildUrl('/api/chat/stream'), {
       method: 'POST',
+      credentials: 'include',
       headers: baseHeaders({
         'Content-Type': 'application/json',
         'X-Request-Id': nextRequestId('stream'),
@@ -474,6 +509,7 @@ export async function transcribeAudioBlob({
   try {
     response = await fetch(buildUrl('/api/audio/transcribe'), {
       method: 'POST',
+      credentials: 'include',
       headers: baseHeaders({ 'X-Request-Id': nextRequestId('whisper') }),
       body: formData,
       signal,
@@ -503,4 +539,73 @@ export async function defineGlossaryTerm({ term, docId } = {}) {
   const params = new URLSearchParams({ term });
   if (docId) params.set('doc_id', docId);
   return apiJson(`/api/glossary/define?${params.toString()}`);
+}
+
+export async function fetchAuthMe() {
+  const res = await apiJson('/api/auth/me');
+  if (res?.csrf_token) setCsrfToken(res.csrf_token);
+  if (res?.user?.default_workspace_id) {
+    setWorkspaceId(res.user.default_workspace_id);
+  }
+  return res;
+}
+
+export async function loginStudent({ email, password }) {
+  const res = await apiJson('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  if (res?.csrf_token) setCsrfToken(res.csrf_token);
+  if (res?.user?.default_workspace_id) {
+    setWorkspaceId(res.user.default_workspace_id);
+  }
+  return res;
+}
+
+export async function registerStudent({ email, password, displayName = '' }) {
+  const res = await apiJson('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, display_name: displayName }),
+  });
+  if (res?.csrf_token) setCsrfToken(res.csrf_token);
+  if (res?.user?.default_workspace_id) {
+    setWorkspaceId(res.user.default_workspace_id);
+  }
+  return res;
+}
+
+export async function loginDemoStudent({ email }) {
+  const res = await apiJson('/api/auth/demo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (res?.csrf_token) setCsrfToken(res.csrf_token);
+  if (res?.user?.default_workspace_id) {
+    setWorkspaceId(res.user.default_workspace_id);
+  }
+  return res;
+}
+
+export async function logoutStudent() {
+  try {
+    return await apiJson('/api/auth/logout', { method: 'POST' });
+  } finally {
+    setCsrfToken('');
+    resetWorkspaceId();
+  }
+}
+
+export async function claimLocalWorkspace(workspaceId) {
+  const res = await apiJson('/api/auth/claim-workspace', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workspace_id: workspaceId }),
+  });
+  if (res?.workspace_id) {
+    setWorkspaceId(res.workspace_id);
+  }
+  return res;
 }

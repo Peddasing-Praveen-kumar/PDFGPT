@@ -15,6 +15,8 @@ import {
   Upload,
 } from 'lucide-react';
 import AIOrb from './bento/AIOrb';
+import KnowledgeCube from './spatial/KnowledgeCube';
+import { FloatingDocumentStack } from './spatial/FloatingDocument';
 import {
   ConnectedNetworkIllustration,
   DocsToKnowledgeIllustration,
@@ -101,11 +103,14 @@ export default function LandingView({
             </div>
 
             <div className="landing-hero-visual-col">
-              <div className="landing-art-card">
-                <DocsToKnowledgeIllustration className="landing-hero-svg" />
+              <div className="landing-art-card landing-spatial-showcase">
+                <div className="landing-spatial-objects">
+                  <FloatingDocumentStack countLabel="PDF" />
+                  <KnowledgeCube size={114} interactive />
+                </div>
                 <div className="landing-art-caption">
                   <strong>Miss a workshop, not the knowledge.</strong>
-                  <span>Raw handouts map directly to cited answers and revision tools.</span>
+                  <span>Raw handouts map directly to cited answers, 3D active recall, and revision tools.</span>
                 </div>
               </div>
 

@@ -19,6 +19,9 @@ import {
 import { fetchAnalytics } from '../api';
 import { useSpeechRecognition } from '../utils/speechController';
 import AIOrb from './bento/AIOrb';
+import SpatialCard from './spatial/SpatialCard';
+import ProgressRing from './spatial/ProgressRing';
+import { FloatingDocumentStack } from './spatial/FloatingDocument';
 import {
   ConnectedNetworkIllustration,
   FlashcardDeckIllustration,
@@ -26,6 +29,13 @@ import {
   OpenNotebookIllustration,
   QuizTrophyIllustration,
 } from './bento/Illustrations';
+
+function formatGreetingPrefix() {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 function formatDocDate(iso) {
   if (!iso) return '';
@@ -66,6 +76,7 @@ export default function OverviewDashboard({
   modelId = 'openai/gpt-oss-20b',
   isAsking = false,
   isUploading = false,
+  userName = '',
   onNavigate,
   onSelectStudioTab,
   onQuickAsk,
@@ -189,6 +200,13 @@ export default function OverviewDashboard({
   const nextIncompleteStep =
     latestRecSteps.find((s) => !latestCompletedIds.includes(s.step_id)) || latestRecSteps[0] || null;
 
+  const weakTopic =
+    (analytics?.topic_performance || []).find((tp) => Number(tp.quiz_avg_pct) < 75) || null;
+  const adaptiveAction = analytics?.adaptive_actions?.[0] || null;
+  const weakTopicCount = (analytics?.topic_performance || []).filter(
+    (tp) => Number(tp.quiz_avg_pct) < 75
+  ).length;
+
   const recentDocs = documents.slice(0, 3);
   const starterPrompts = buildOverviewStarters(activeDoc);
 
@@ -199,11 +217,17 @@ export default function OverviewDashboard({
         <div className="bento-greeting-bar">
           <div>
             <h1 className="overview-greeting-title">
-              {activeDoc ? `Workspace: ${activeDoc.filename}` : 'Ready to study your notes'}
+              {userName
+                ? `${formatGreetingPrefix()}, ${userName}.`
+                : activeDoc
+                  ? `Workspace: ${activeDoc.filename}`
+                  : 'Ready to study your notes'}
             </h1>
             <p className="overview-greeting-sub">
               <strong>Master every workshop.</strong>{' '}
-              Pick up directly from your active notes, recovery milestones, or spaced review.
+              {activeDoc
+                ? `Active source: ${activeDoc.filename}. Pick up from citations, recovery milestones, or spaced review.`
+                : 'Pick up directly from your active notes, recovery milestones, or spaced review.'}
             </p>
           </div>
 
@@ -232,10 +256,11 @@ export default function OverviewDashboard({
 
         {/* Top Workspace Header */}
         <div className="dashboard-bento-grid">
-          {/* LEFT COLUMN (4 cols): 2x2 Color Stats + Recent Docs + Continue Learning */}
+          {/* LEFT COLUMN (4 cols): 2x2 Spatial Color Stats + Recent Docs + Continue Learning */}
           <div className="bento-col bento-col-left">
             <section className="stats-2x2-grid" aria-label="Measured learning statistics">
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="bento-stat-tile tile-soft-gray"
                 onClick={() => onNavigate('documents')}
@@ -250,12 +275,13 @@ export default function OverviewDashboard({
                   <span className="stat-tile-label">Uploaded handouts</span>
                   <strong className="stat-tile-value">{String(docCount).padStart(2, '0')}</strong>
                 </div>
-              </button>
+              </SpatialCard>
 
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="bento-stat-tile tile-golden-yellow"
-                onClick={() => onNavigate('recovery')}
+                onClick={() => onNavigate(weakTopicCount > 0 ? 'analytics' : 'recovery')}
               >
                 <div className="stat-tile-top">
                   <span className="stat-icon-circle">
@@ -265,13 +291,16 @@ export default function OverviewDashboard({
                 </div>
                 <div className="stat-tile-body">
                   <span className="stat-tile-label">
-                    Recovery ({recoverySessionsCount})
+                    {weakTopicCount > 0 ? 'Weak topics' : `Recovery (${recoverySessionsCount})`}
                   </span>
-                  <strong className="stat-tile-value">{recoveryPct}</strong>
+                  <strong className="stat-tile-value">
+                    {weakTopicCount > 0 ? String(weakTopicCount).padStart(2, '0') : recoveryPct}
+                  </strong>
                 </div>
-              </button>
+              </SpatialCard>
 
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="bento-stat-tile tile-periwinkle"
                 onClick={() => onNavigate('quiz')}
@@ -286,9 +315,10 @@ export default function OverviewDashboard({
                   <span className="stat-tile-label">Quiz average</span>
                   <strong className="stat-tile-value">{quizAvg}</strong>
                 </div>
-              </button>
+              </SpatialCard>
 
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="bento-stat-tile tile-orchid-pink"
                 onClick={() => onNavigate('flashcards')}
@@ -300,18 +330,21 @@ export default function OverviewDashboard({
                   <ArrowUpRight size={14} className="tile-arrow-subtle" />
                 </div>
                 <div className="stat-tile-body">
-                  <span className="stat-tile-label">Flashcards</span>
+                  <span className="stat-tile-label">Flashcards ready</span>
                   <strong className="stat-tile-value">
                     {flashcardsReviewed}/{flashcardsTotal}
                   </strong>
                 </div>
-              </button>
+              </SpatialCard>
             </section>
 
             {/* Recent Documents Bento Card */}
-            <section className="bento-card bento-docs-card" aria-label="Recent handouts">
+            <section className="bento-card bento-docs-card depth-level-2" aria-label="Recent handouts">
               <div className="bento-card-head">
-                <h2>Recent handouts</h2>
+                <div className="docs-head-with-art">
+                  <FloatingDocumentStack compact countLabel={activeDoc?.source_type?.toUpperCase() || 'PDF'} />
+                  <h2>Recent handouts</h2>
+                </div>
                 <button
                   type="button"
                   className="text-link-btn"
@@ -435,45 +468,13 @@ export default function OverviewDashboard({
 
               {totalDonutUnits > 0 ? (
                 <div className="donut-split-row">
-                  <div
-                    className="svg-donut-wrap"
-                    role="img"
-                    aria-label={`${donutTitle}: ${donutPct}% (${donutTotalLabel})`}
-                  >
-                    <svg viewBox="0 0 100 100" className="svg-donut">
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r={radius}
-                        fill="none"
-                        stroke="var(--surface-subtle)"
-                        strokeWidth="13"
-                      />
-                      {donutSegments.map((seg) => {
-                        const segPct = (seg.count / totalDonutUnits) * 100;
-                        const dashLen = (segPct / 100) * circumference;
-                        const offset = -((cumulativePct / 100) * circumference);
-                        cumulativePct += segPct;
-                        return (
-                          <circle
-                            key={seg.label}
-                            cx="50"
-                            cy="50"
-                            r={radius}
-                            fill="none"
-                            stroke={seg.color}
-                            strokeWidth="13"
-                            strokeDasharray={`${dashLen} ${circumference}`}
-                            strokeDashoffset={offset}
-                            transform="rotate(-90 50 50)"
-                          />
-                        );
-                      })}
-                    </svg>
-                    <div className="donut-center-metric">
-                      <strong>{donutPct}%</strong>
-                    </div>
-                  </div>
+                  <ProgressRing
+                    percentage={donutPct}
+                    size={96}
+                    strokeWidth={11}
+                    label={donutTitle}
+                    segments={donutSegments}
+                  />
 
                   <ul className="donut-legend-list">
                     {donutSegments.map((seg) => (
@@ -516,47 +517,85 @@ export default function OverviewDashboard({
               )}
             </section>
 
-            {/* Ink Black Featured Card — Next Milestone */}
-            <section className="bento-card bento-black-milestone" aria-label="Your next milestone">
+            {/* Ink Black Featured Card — Study Next (Weak Topic / Adaptive Milestone) */}
+            <section className="bento-card bento-black-milestone depth-level-3" aria-label="Study next recommendation">
               <div className="black-milestone-top">
                 <div className="black-milestone-copy">
-                  <span className="milestone-kicker">Your next milestone</span>
+                  <span className="milestone-kicker">
+                    {weakTopic || adaptiveAction ? 'Study next' : 'Your next milestone'}
+                  </span>
                   <h2>
-                    {nextIncompleteStep
-                      ? nextIncompleteStep.title
-                      : activeDoc
-                        ? 'Launch Missed Workshop Recovery'
-                        : 'Upload Your First Handout'}
+                    {weakTopic
+                      ? `Revise ${weakTopic.topic}`
+                      : adaptiveAction
+                        ? adaptiveAction.title
+                        : nextIncompleteStep
+                          ? nextIncompleteStep.title
+                          : activeDoc
+                            ? 'Launch Missed Workshop Recovery'
+                            : 'Upload Your First Handout'}
                   </h2>
                   <p>
-                    {latestRecovery
-                      ? `${latestRecovery.topic} · ${latestDoneCount}/${latestTotalCount} steps completed`
-                      : activeDoc
-                        ? `Turn ${activeDoc.filename} into a 5–60 min structured catch-up roadmap.`
-                        : 'Add text-based PDF or TXT notes to begin grounded learning.'}
+                    {weakTopic
+                      ? `${weakTopic.quiz_avg_pct}% accuracy across ${weakTopic.attempts} quiz attempt${weakTopic.attempts === 1 ? '' : 's'}. Review flashcards then re-quiz.${activeDoc ? ` Source: ${activeDoc.filename}.` : ''}`
+                      : adaptiveAction
+                        ? adaptiveAction.reason
+                        : latestRecovery
+                          ? `${latestRecovery.topic} · ${latestDoneCount}/${latestTotalCount} steps completed`
+                          : activeDoc
+                            ? `Turn ${activeDoc.filename} into a 5–60 min structured catch-up roadmap.`
+                            : 'Add text-based PDF or TXT notes to begin grounded learning.'}
                   </p>
                 </div>
                 <MilestoneStarIllustration className="milestone-svg" />
               </div>
 
               <div className="black-milestone-footer">
-                <button
-                  type="button"
-                  className="btn hero-btn-light btn-sm"
-                  onClick={() => (activeDoc || latestRecovery ? onNavigate('recovery') : onTriggerUpload())}
-                >
-                  <span>{activeDoc || latestRecovery ? 'Open Recovery' : 'Upload Handout'}</span>
-                  <ArrowUpRight size={15} />
-                </button>
+                <div className="mini-action-row">
+                  <button
+                    type="button"
+                    className="btn hero-btn-light btn-sm"
+                    onClick={() => {
+                      if (weakTopic && activeDoc && onQuickAsk) {
+                        onQuickAsk(`Help me revise ${weakTopic.topic} from my notes`);
+                      } else if (adaptiveAction?.target_view) {
+                        onNavigate(adaptiveAction.target_view);
+                      } else if (activeDoc || latestRecovery) {
+                        onNavigate('recovery');
+                      } else {
+                        onTriggerUpload();
+                      }
+                    }}
+                  >
+                    <span>
+                      {weakTopic && activeDoc
+                        ? 'Ask AI Tutor'
+                        : activeDoc || latestRecovery
+                          ? 'Open Recovery'
+                          : 'Upload Handout'}
+                    </span>
+                    <ArrowUpRight size={15} />
+                  </button>
+                  {weakTopic && (
+                    <button
+                      type="button"
+                      className="btn hero-btn-ghost-dark btn-sm"
+                      onClick={() => onNavigate('flashcards')}
+                    >
+                      Flashcards
+                    </button>
+                  )}
+                </div>
                 <span className="milestone-real-badge">
                   {analytics?.quiz_attempts_count ? `${analytics.quiz_attempts_count} quizzes recorded` : 'Ready to start'}
                 </span>
               </div>
             </section>
 
-            {/* Colorful Studio Bento 2x2 */}
+            {/* Colorful Studio Bento 2x2 with Spatial Tilt */}
             <section className="studio-mini-bento" aria-label="Learning Studio tools">
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="studio-feature-tile tile-orange"
                 onClick={() => onNavigate('quiz')}
@@ -570,9 +609,10 @@ export default function OverviewDashboard({
                   <strong>Test Yourself</strong>
                   <small>Deterministic + AI feedback</small>
                 </div>
-              </button>
+              </SpatialCard>
 
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="studio-feature-tile tile-lavender"
                 onClick={() => onNavigate('mindmap')}
@@ -586,9 +626,10 @@ export default function OverviewDashboard({
                   <strong>Concept Graph</strong>
                   <small>Node-linked evidence</small>
                 </div>
-              </button>
+              </SpatialCard>
 
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="studio-feature-tile tile-pink"
                 onClick={() => onNavigate('flashcards')}
@@ -600,11 +641,12 @@ export default function OverviewDashboard({
                 <FlashcardDeckIllustration className="studio-tile-art" />
                 <div className="studio-tile-foot">
                   <strong>Active Recall</strong>
-                  <small>SM-2 interval review</small>
+                  <small>3D SM-2 interval review</small>
                 </div>
-              </button>
+              </SpatialCard>
 
-              <button
+              <SpatialCard
+                as="button"
                 type="button"
                 className="studio-feature-tile tile-yellow"
                 onClick={() => {
@@ -624,7 +666,7 @@ export default function OverviewDashboard({
                   <strong>AI Guides &amp; Tutor</strong>
                   <small>One-page synthesis</small>
                 </div>
-              </button>
+              </SpatialCard>
             </section>
           </div>
 

@@ -1,54 +1,37 @@
-# Performance Report — Workshop AI 6.0
+# Performance Report — Workshop AI 7.0 (`design/workshop-ai-v7-spatial`)
 
-## 1. DOM & UI Rendering Scalability (`SourcePanel.jsx`, `DocumentsView.jsx`)
+## 1. Zero-Bloat 3D Strategy & Production Bundle Split (`vite build`)
 
-Before v6.0, loading a long lab manual such as `ws_rg434yr5` (`CN Lab Manual (1) (2).pdf`, 54 pages) mounted **`200` `.indexed-passage-item` cards synchronously** into the Chat Evidence Panel DOM.
-
-- **Paginated Evidence Windowing (`SourcePanel.jsx`):**
-  - Set `PASSAGES_PAGE_SIZE = 25` with incremental `Show more` (`+25` per click) and `Show all` controls, plus `data-testid="source-location-filter"` page filtering.
-  - Verified live in Playwright (`verify_v60_viewports.mjs`):
-    - Initial rendered `.indexed-passage-item` nodes: **`25`** (`87.5%` reduction in initial Chat passage DOM nodes on the `200`-passage CN manual).
-    - After clicking `Show more`: **`50`** nodes.
-- **Document Library Preview Windowing (`DocumentsView.jsx`):**
-  - Paginates inspector passages (`20/200` initial slice shown cleanly in `02_documents_light_1366.png`).
-
----
-
-## 2. Vite Production Bundle & Code Splitting (`npm run build`)
-
-Executed on `vite v6.4.6` (`11.13s`, 2740 modules transformed, self-hosted Latin fonts):
-- **Core Entry Shell:** `dist/assets/index-DO7lcxt0.js` (`496.42 kB` / `155.88 kB` gzip) and `dist/assets/index-BpjY-5RC.css` (`77.89 kB` / `14.25 kB` gzip).
-- **Route/Feature Lazy Chunks (`React.lazy`):**
-  - `ResearchView`: `7.29 kB` (`2.63 kB` gzip)
-  - `DiagnosticsView`: `8.35 kB` (`2.69 kB` gzip)
-  - `ConceptLabView`: `14.88 kB` (`5.06 kB` gzip)
-  - `OverviewDashboard`: `18.14 kB` (`5.23 kB` gzip)
-  - `EvalLabView`: `25.36 kB` (`7.81 kB` gzip)
-  - `AnalyticsView`: `27.12 kB` (`8.91 kB` gzip)
+Executed on `vite v6.4.6` (`15.23s`, `2747` modules transformed, zero CSS minify warnings):
+- **Core Entry Bundle:**
+  - `dist/assets/index-BIVIGSZD.js`: **`507.05 kB`** (`158.78 kB` gzip)
+  - `dist/assets/index-COvyFBR2.css`: **`92.93 kB`** (`17.16 kB` gzip)
+- **Self-Hosted Font Payload:** Latin `.woff2` files for `Outfit` (`600`/`700`), `Plus Jakarta Sans` (`400`/`500`/`600`/`700`), and `JetBrains Mono` (`400`).
+- **Lazy Code-Split Chunks (`React.lazy`):**
+  - `LoginView`: `7.43 kB` (`2.70 kB` gzip)
+  - `SpatialLab3DScene` (interactive 3D lab projection + SVG fallback): `6.46 kB` (`2.79 kB` gzip)
+  - `FlashcardsView`: `6.36 kB` (`2.38 kB` gzip)
+  - `KnowledgeCube`: `2.88 kB` (`1.26 kB` gzip)
+  - `SpatialCard`: `1.56 kB` (`0.71 kB` gzip)
+  - `FloatingDocument`: `1.31 kB` (`0.49 kB` gzip)
+  - `ProgressRing`: `1.26 kB` (`0.68 kB` gzip)
+  - `OverviewDashboard`: `19.10 kB` (`5.58 kB` gzip)
   - `MindMapView`: `245.13 kB` (`83.79 kB` gzip) + `15.14 kB` CSS
   - `BarChart` (`recharts`): `423.93 kB` (`121.21 kB` gzip)
 
-*(New Phase 1, 5, and 6 UI modules add zero eager weight to the core landing/chat bundle.)*
+Notice initial AI Chat loading pays **zero heavy Three.js/WebGL bundle cost** (`LoginView` & `SpatialLab3DScene` load only on demand).
 
 ---
 
-## 3. Backend Memory, Indexing & Retrieval Latency
+## 2. UI Runtime & Animation Efficiency
 
-Measured live against Uvicorn + FastAPI (`sentence-transformers/all-MiniLM-L6-v2` + `faiss-cpu`, single-worker lightweight mode):
-- **Process Memory (`process_memory_mb`):** `625.3 MB` observed after executing the 54-case real-embedding benchmark (comparing directly against the `579.2 MB` idle -> `705.0 MB` benchmark load baseline in `BASELINE_REPORT.md`).
-- **Benchmark Corpus Indexing Time (`indexing_total_ms`):** `582.53 ms` across the evaluation fixture corpus.
-- **54-Case Retrieval Latency:**
-  - Baseline FAISS: `p50 = 11.60 ms`, `p95 = 14.93 ms`
-  - Hybrid (`FAISS + BM25 RRF`): `p50 = 12.72 ms`, `p95 = 18.63 ms`
-  - Hybrid + Lightweight Reranker: `p50 = 10.61 ms`, `p95 = 13.96 ms`
-- **Live Groq End-to-End Latencies Observed:**
-  - `/api/diagnostics/probe` (`include_completion: true`, `openai/gpt-oss-20b`): `389.4 ms`.
-  - `/api/diagnostics/probe` (`/v1/models`): `304.4–369.7 ms`.
-  - Live `/api/chat` (`chat` trace records in `06_diagnostics_1366.png`): `441.3–553.7 ms`.
+- **Pointer-Tilt Without React Re-Renders (`SpatialCard.jsx`):** Uses `requestAnimationFrame` updating CSS variables (`--tilt-rx`, `--tilt-ry`, `--glare-x`, `--glare-y`) directly on DOM elements only on `(hover: hover) and (pointer: fine)` viewports; zero React state updates per mouse move.
+- **Animation Lifecycle Pruning:** `KnowledgeCube.jsx`, `AIOrb.jsx`, and `SpatialLab3DScene.jsx` pause CSS/RAF loops via `IntersectionObserver` (when offscreen), `document.visibilityState` (`visibilitychange`), `Essential` graphics quality mode, or `prefers-reduced-motion: reduce`. `SpatialLab3DScene.jsx` cancels pending `requestAnimationFrame` cleanly on unmount.
+- **Chat Evidence DOM Scalability (`SourcePanel.jsx`):** Retains `PASSAGES_PAGE_SIZE = 25` windowing (`200 -> 25` initial passage nodes on `CN Lab Manual (1) (2).pdf`).
+- *(Honest scope note: GPU/compositor FPS frame profiling was not separately instrumented in Chrome Perfetto; smoothness was maintained via `transform`/`opacity`-only transitions and measured React build/DOM checks.)*
 
 ---
 
-## 4. Animation & Runtime Resource Restraint
+## 3. Protected Backend Metrics
 
-- `AIOrb.jsx` pauses CSS/SVG transforms whenever scrolled offscreen (`IntersectionObserver`), backgrounded (`document.visibilityState`), or when `prefers-reduced-motion: reduce` matches (`0.01ms` transition/animation clamp in `styles.css`).
-- External research lookups cache sanitized payloads in SQLite `external_cache` (`SCHEMA_VERSION = 2`) to eliminate redundant upstream HTTP requests.
+Core RAG runtime files (`parser.py`, `vector_store.py`, `retrieval.py`, `llm.py`) remain byte-for-byte unchanged (`CORE_PROTECTION_REPORT.md`), preserving measured v6.0 indexing (`582.53 ms`), 54-case Hybrid+Rerank latency (`p50 = 10.61 ms`, `p95 = 13.96 ms`), and `~625.3 MB` Python process footprint.

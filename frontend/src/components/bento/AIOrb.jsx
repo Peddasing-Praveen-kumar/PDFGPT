@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
+import { useMotionPreferences } from '../spatial/MotionPreferences';
 
 /**
- * Signature luminous organic AI orb inspired by the reference UI.
- * Pauses motion automatically when offscreen, when the tab is hidden, or under prefers-reduced-motion.
+ * Dimensional Intelligence Orb with translucent glass rings, specular highlight,
+ * and strict state gating. Pauses when offscreen, tab hidden, Essential mode, or reduced motion.
  */
 export default function AIOrb({
   state = 'idle',
@@ -42,13 +43,14 @@ export default function AIOrb({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  const isPaused = !inView || !tabVisible || state === 'disabled';
+  const { allowContinuousMotion, effectiveMode } = useMotionPreferences();
+  const isPaused = !inView || !tabVisible || state === 'disabled' || !allowContinuousMotion;
   const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick);
 
   return (
     <div
       ref={containerRef}
-      className={`ai-orb-card ai-orb-${size} orb-state-${state} ${isPaused ? 'orb-paused' : ''}`}
+      className={`ai-orb-card ai-orb-${size} orb-state-${state} orb-graphics-${effectiveMode} ${isPaused ? 'orb-paused' : ''}`}
       data-orb-state={state}
     >
       {modelLabel && (

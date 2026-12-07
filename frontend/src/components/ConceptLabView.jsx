@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { FlaskConical, Network, RotateCcw, SlidersHorizontal, StepForward, TrendingUp } from 'lucide-react';
 import { askTutor } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
+
+const SpatialLab3DScene = lazy(() => import('./spatial/SpatialLab3DScene'));
 
 const SAMPLE_MPG_ROWS = [
   { car: 'chevrolet chevelle', hp: 130, mpg: 18 },
@@ -454,6 +456,15 @@ export default function ConceptLabView({ activeDoc, documents = [], modelId }) {
             </section>
           </div>
         )}
+
+        <Suspense fallback={null}>
+          <SpatialLab3DScene
+            lab={labTab === 'graph' ? 'traversal' : labTab}
+            subnetData={subnet}
+            regressionData={{ points: regression.usable }}
+            traversalOrder={curAlgoStep.visited}
+          />
+        </Suspense>
 
         {(activeDoc || documents.length > 0) && (
           <section className="bento-card">

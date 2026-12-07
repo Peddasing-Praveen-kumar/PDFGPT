@@ -1,34 +1,38 @@
-/* Workshop AI 6.0 — Unslop Editorial Bento Design System Tokens
- * Spacing, typography, hairline borders, and quiet UI rhythm informed by Damir Sokolovsky's Unslop methodology (CC BY 4.0).
+/* Workshop AI 7.0 — Spatial Intelligence Design System Tokens
+ * Color grading, depth hierarchy, and unslopped editorial discipline informed by Damir Sokolovsky's Unslop (CC BY 4.0).
  */
 
 :root {
-  /* Brand & Reference Palette — Light Mode */
-  --canvas-blue: #eef1f7;
+  /* Foundation Palette — Light Mode (Workshop AI 7.0) */
+  --canvas-blue: #f2f1f8;
+  --soft-lavender: #dcd7fa;
   --surface: #ffffff;
-  --surface-subtle: #f5f6fa;
+  --surface-subtle: #f7f6fc;
   --surface-elevated: #ffffff;
-  --ink-black: #0f1115;
+  --ink-black: #161525;
 
-  --text: #171717;
-  --text-secondary: #525866;
-  --text-muted: #687082;
-  --text-on-subtle-muted: #525866;
+  --text: #161525;
+  --text-secondary: #515568;
+  --text-muted: #666a7e;
+  --text-on-subtle-muted: #515568;
 
-  --border: rgba(17, 17, 17, 0.09);
-  --border-strong: rgba(17, 17, 17, 0.16);
+  --border: #e4e1ed;
+  --border-hairline: rgba(22, 21, 37, 0.08);
+  --border-strong: rgba(22, 21, 37, 0.16);
 
-  /* Creative Bento Accents (paired strictly with dark readable --on-accent ink) */
-  --periwinkle: #97b5fa;
-  --periwinkle-soft: #b5caf8;
-  --periwinkle-tint: #eef3fe;
-  --yellow: #efbe50;
-  --peach-soft: #fde7c8;
-  --pink: #e995f5;
+  /* Spatial Accents (paired cleanly with dark readable --on-accent ink) */
+  --periwinkle: #97a9fa;
+  --periwinkle-soft: #b8c4fc;
+  --periwinkle-tint: #eef1fe;
+  --orchid: #da8ef2;
+  --pink: #da8ef2;
+  --yellow: #f3c65d;
+  --peach-soft: #ffd2ba;
   --orange: #f78d2d;
-  --mint: #c7ebd7;
-  --lavender: #e8ddfb;
-  --on-accent: #111111;
+  --mint: #bce5d7;
+  --lavender: #dcd7fa;
+  --electric-blue: #5478f4;
+  --on-accent: #161525;
 
   /* Semantic Status Colors */
   --success: #16a34a;
@@ -98,9 +102,20 @@
   --radius-shell: 34px;
   --radius-pill: 9999px;
 
-  --shadow-shell: 0 24px 60px rgba(17, 24, 39, 0.08);
-  --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.04);
-  --shadow-md: 0 10px 26px rgba(17, 24, 39, 0.07);
+  --shadow-shell: 0 24px 64px rgba(22, 21, 37, 0.08), 0 4px 16px rgba(22, 21, 37, 0.04);
+  --shadow-sm: 0 2px 6px rgba(22, 21, 37, 0.045);
+  --shadow-md: 0 12px 28px rgba(22, 21, 37, 0.075), 0 2px 6px rgba(22, 21, 37, 0.04);
+
+  /* Spatial 3D Depth Hierarchy & Motion Timing (Section 9 & 27) */
+  --spatial-perspective: 1100px;
+  --tilt-max-deg: 4.5deg;
+  --transform-intensity: 1;
+  --shadow-depth-0: none;
+  --shadow-depth-1: 0 2px 6px rgba(22, 21, 37, 0.04);
+  --shadow-depth-2: 0 10px 24px rgba(22, 21, 37, 0.07), 0 2px 6px rgba(22, 21, 37, 0.035);
+  --shadow-depth-3: 0 22px 46px rgba(22, 21, 37, 0.12), 0 8px 18px rgba(84, 120, 244, 0.09);
+  --shadow-depth-4: 0 30px 72px rgba(22, 21, 37, 0.18), 0 8px 24px rgba(22, 21, 37, 0.08);
+  --light-glare: radial-gradient(240px circle at var(--glare-x, 50%) var(--glare-y, 35%), rgba(255, 255, 255, 0.42), transparent 65%);
 
   --z-header: 30;
   --z-popover: 45;
@@ -108,49 +123,58 @@
   --z-drawer: 60;
   --z-modal: 75;
 
-  --duration-btn: 150ms;
-  --duration-fast: 175ms;
-  --duration-base: 220ms;
+  --motion-press: 140ms;
+  --motion-hover: 190ms;
+  --motion-panel: 240ms;
+  --motion-page: 210ms;
+  --motion-flip: 420ms;
+  --duration-btn: 145ms;
+  --duration-fast: 185ms;
+  --duration-base: 240ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --focus-ring: 0 0 0 3px rgba(29, 78, 216, 0.34);
+  --focus-ring: 0 0 0 3px rgba(84, 120, 244, 0.36);
 }
 
 [data-theme='dark'] {
-  --canvas-blue: #0b0f1a;
-  --surface: #121722;
-  --surface-subtle: #1c2231;
-  --surface-elevated: #171d2b;
-  --ink-black: #080808;
+  --canvas-blue: #0d0e18;
+  --soft-lavender: #1d1f35;
+  --surface: #141624;
+  --surface-subtle: #1c1f32;
+  --surface-elevated: #191c2d;
+  --ink-black: #0a0b12;
 
-  --text: #f3f4f6;
-  --text-secondary: #c7cdd8;
-  --text-muted: #939cad;
-  --text-on-subtle-muted: #c7cdd8;
+  --text: #f4f3fb;
+  --text-secondary: #c6c8db;
+  --text-muted: #9397b0;
+  --text-on-subtle-muted: #c6c8db;
 
-  --border: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border: rgba(220, 215, 250, 0.11);
+  --border-hairline: rgba(220, 215, 250, 0.1);
+  --border-strong: rgba(220, 215, 250, 0.2);
 
   /* Saturated pastel surfaces remain legible with dark --on-accent ink,
      while dark tints use high-contrast pale text where needed */
-  --periwinkle: #8aaaf8;
-  --periwinkle-soft: #9bb7f9;
-  --periwinkle-tint: #1f2942;
-  --yellow: #eab543;
-  --peach-soft: #f5c68a;
-  --pink: #e28bee;
-  --orange: #f48729;
-  --mint: #b2e2c7;
-  --lavender: #d8caf8;
-  --on-accent: #111111;
+  --periwinkle: #97a9fa;
+  --periwinkle-soft: #b2bffe;
+  --periwinkle-tint: #202642;
+  --orchid: #da8ef2;
+  --yellow: #f3c65d;
+  --peach-soft: #ffd2ba;
+  --pink: #da8ef2;
+  --orange: #f78d2d;
+  --mint: #bce5d7;
+  --lavender: #dcd7fa;
+  --electric-blue: #7b98ff;
+  --on-accent: #161525;
 
-  --cta-bg: #f9fafb;
-  --cta-fg: #080808;
-  --cta-hover: #e5e7eb;
-  --primary: #f9fafb;
-  --primary-hover: #e5e7eb;
-  --primary-ink: #b5caf8;
-  --primary-soft: rgba(151, 181, 250, 0.16);
+  --cta-bg: #f4f3fb;
+  --cta-fg: #161525;
+  --cta-hover: #e5e4f3;
+  --primary: #f4f3fb;
+  --primary-hover: #e5e4f3;
+  --primary-ink: #b8c4fc;
+  --primary-soft: rgba(151, 169, 250, 0.18);
 
   --verified: #4ade80;
   --verified-bg: rgba(22, 163, 74, 0.18);
@@ -168,8 +192,13 @@
   --info-bg: rgba(59, 130, 246, 0.18);
   --info-border: rgba(147, 197, 253, 0.38);
 
-  --shadow-shell: 0 28px 70px rgba(0, 0, 0, 0.55);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-shell: 0 28px 72px rgba(0, 0, 0, 0.58);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.45);
-  --focus-ring: 0 0 0 3px rgba(151, 181, 250, 0.45);
+  --shadow-depth-1: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-depth-2: 0 12px 28px rgba(0, 0, 0, 0.44);
+  --shadow-depth-3: 0 22px 48px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(151, 169, 250, 0.14);
+  --shadow-depth-4: 0 30px 76px rgba(0, 0, 0, 0.68);
+  --light-glare: radial-gradient(240px circle at var(--glare-x, 50%) var(--glare-y, 35%), rgba(220, 215, 250, 0.14), transparent 68%);
+  --focus-ring: 0 0 0 3px rgba(151, 169, 250, 0.48);
 }

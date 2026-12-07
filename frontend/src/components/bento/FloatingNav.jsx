@@ -18,15 +18,20 @@ import {
   GraduationCap,
   Layers,
   Loader2,
+  LogIn,
+  LogOut,
   Menu,
   MessageSquareText,
   Moon,
   Search,
+  SlidersHorizontal,
   Sun,
   Upload,
+  User,
   X,
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
+import { GRAPHICS_MODES, useMotionPreferences } from '../spatial/MotionPreferences';
 
 const BASE_STUDIO_ITEMS = [
   { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'yellow' },
@@ -63,6 +68,10 @@ export default function FloatingNav({
   onOpenPasteModal,
   theme,
   onToggleTheme,
+  authUser = null,
+  authAvailable = false,
+  onOpenLogin,
+  onSignOut,
 }) {
   const studioItems =
     features.concept_labs !== false
@@ -87,15 +96,18 @@ export default function FloatingNav({
   const [studioOpen, setStudioOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [modelEditorOpen, setModelEditorOpen] = useState(false);
+  const [graphicsOpen, setGraphicsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [draftModel, setDraftModel] = useState(modelId);
+  const graphicsWrapperRef = useRef(null);
+  const { graphicsMode, effectiveMode, reducedMotion, setGraphicsMode } = useMotionPreferences();
 
   useEffect(() => {
     setDraftModel(modelId);
   }, [modelId]);
 
   useEffect(() => {
-    const anyOpen = studioOpen || insightsOpen || modelEditorOpen || mobileMenuOpen;
+    const anyOpen = studioOpen || insightsOpen || modelEditorOpen || graphicsOpen || mobileMenuOpen;
     if (!anyOpen) return undefined;
 
     const handleKeyDown = (e) => {
@@ -103,6 +115,7 @@ export default function FloatingNav({
         setStudioOpen(false);
         setInsightsOpen(false);
         setModelEditorOpen(false);
+        setGraphicsOpen(false);
         if (mobileMenuOpen) {
           setMobileMenuOpen(false);
           mobileToggleRef.current?.focus();
@@ -119,6 +132,9 @@ export default function FloatingNav({
       if (modelEditorOpen && modelWrapperRef.current && !modelWrapperRef.current.contains(e.target)) {
         setModelEditorOpen(false);
       }
+      if (graphicsOpen && graphicsWrapperRef.current && !graphicsWrapperRef.current.contains(e.target)) {
+        setGraphicsOpen(false);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -127,7 +143,7 @@ export default function FloatingNav({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleOutside);
     };
-  }, [studioOpen, insightsOpen, modelEditorOpen, mobileMenuOpen]);
+  }, [studioOpen, insightsOpen, modelEditorOpen, graphicsOpen, mobileMenuOpen]);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -393,6 +409,78 @@ export default function FloatingNav({
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
+          <div className="model-wrapper" ref={graphicsWrapperRef}>
+            <button
+              type="button"
+              className="icon-pill-btn graphics-pill-btn"
+              onClick={() => setGraphicsOpen((o) => !o)}
+              aria-label={`Graphics quality: ${effectiveMode}`}
+              title={`Graphics quality: ${graphicsMode}${reducedMotion ? ' (Reduced motion active)' : ''}`}
+              data-testid="graphics-mode-trigger"
+            >
+              <SlidersHorizontal size={15} />
+            </button>
+
+            {graphicsOpen && (
+              <div className="model-popover graphics-popover" role="menu" aria-label="Graphics quality mode">
+                <span className="popover-label">Spatial Graphics Quality</span>
+                {reducedMotion && (
+                  <p className="muted-sm" style={{ margin: '2px 0 6px', fontSize: '0.76rem' }}>
+                    OS reduced-motion is enabled; continuous effects paused.
+                  </p>
+                )}
+                {GRAPHICS_MODES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={graphicsMode === m}
+                    className={`dropdown-item-btn ${graphicsMode === m ? 'active' : ''}`}
+                    onClick={() => {
+                      setGraphicsMode(m);
+                      setGraphicsOpen(false);
+                    }}
+                    data-testid={`graphics-mode-${m}`}
+                  >
+                    <span style={{ textTransform: 'capitalize' }}>{m}</span>
+                    <small className="muted-sm" style={{ marginLeft: 'auto' }}>
+                      {m === 'essential' ? 'Static' : m === 'balanced' ? 'CSS 3D' : 'Full 3D'}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {authUser ? (
+            <div className="nav-auth-group">
+              <span className="nav-student-badge" title={authUser.email}>
+                <User size={13} />
+                <span className="student-name-text">{authUser.display_name}</span>
+              </span>
+              <button
+                type="button"
+                className="icon-pill-btn signout-pill-btn"
+                onClick={() => onSignOut?.()}
+                aria-label="Sign out"
+                title="Sign out"
+                data-testid="nav-signout-btn"
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          ) : authAvailable && onOpenLogin ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm nav-signin-btn"
+              onClick={onOpenLogin}
+              data-testid="nav-signin-btn"
+            >
+              <LogIn size={14} />
+              <span className="hide-md-label">Sign in</span>
+            </button>
+          ) : null}
+
           <div className="model-wrapper" ref={modelWrapperRef}>
             <button
               type="button"
@@ -566,6 +654,32 @@ export default function FloatingNav({
                     </button>
                   );
                 })}
+
+                {authUser ? (
+                  <button
+                    type="button"
+                    className="mobile-nav-btn"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onSignOut?.();
+                    }}
+                  >
+                    <LogOut size={16} />
+                    <span>Sign out ({authUser.display_name})</span>
+                  </button>
+                ) : authAvailable && onOpenLogin ? (
+                  <button
+                    type="button"
+                    className="mobile-nav-btn"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenLogin();
+                    }}
+                  >
+                    <LogIn size={16} />
+                    <span>Student Sign in</span>
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>

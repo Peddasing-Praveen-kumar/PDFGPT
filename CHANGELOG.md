@@ -1,5 +1,24 @@
 # Changelog — Workshop AI
 
+## [7.0.0] — Spatial Intelligence, Premium 3D Login & Real Authentication (`design/workshop-ai-v7-spatial`)
+
+### Added
+- **Additive Student Authentication & Strict Workspace Isolation (`backend/app/auth.py`, `backend/app/main.py`, `backend/requirements.txt`):**
+  - Implemented `argon2-cffi` (`$argon2id$`) salted password hashing, timing-equalized credential verification (`_DUMMY_PASSWORD_HASH`), opaque `secrets.token_urlsafe(32)` SHA-256-hashed sessions, `HttpOnly`/`SameSite` cookies + `X-CSRF-Token` validation, sliding-window login rate limiting (`429 auth_rate_limited`), and `/api/auth/{register,login,demo,logout,me,claim-workspace}` routes.
+  - Enforced server-side `workspace_owners` isolation (`401`/`403` on unauthorized/spoofed `X-Workspace-Id`), isolated fresh accounts (`ws_u_*`), protected existing unassigned local workspaces (`ws_zldo5vp9`, `ws_rg434yr5`) against auto-assignment, and separated production lockdown (`AUTH_REQUIRED=true`, `AUTH_ALLOW_DEMO_LOGIN=false`) from optional local demo mode.
+- **Spatial 3D Component System & Graphics Quality Engine (`frontend/src/components/spatial/`):**
+  - Added [`MotionPreferences.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/MotionPreferences.jsx) (`essential | balanced | immersive` modes + OS `prefers-reduced-motion` sync), [`KnowledgeCube.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/KnowledgeCube.jsx) (6-face interactive CSS 3D cube: `PDF`, `AI`, `Q&A`, `Learn`, `Notes`, `Review`), [`SpatialCard.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/SpatialCard.jsx) (`requestAnimationFrame` CSS-variable pointer tilt without React re-renders), [`FloatingDocument.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/FloatingDocument.jsx), [`DepthSurface.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/DepthSurface.jsx), [`ProgressRing.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/ProgressRing.jsx), [`SpatialLab3DScene.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/SpatialLab3DScene.jsx) (interactive Concept Lab 3D projection + WebGL-unavailable SVG fallback), and [`LoginView.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/LoginView.jsx) (`"Your notes. Your scores. Only yours."` split-panel authentication UI with Show/Hide password toggle).
+
+### Changed
+- **Advanced Color Grading & 4-Level Depth Tokens (`frontend/src/styles/tokens.css`, `frontend/src/styles.css`):** Adopted Section 7 palette (`#161525` ink, `#F2F1F8` canvas, `#DCD7FA` lavender, `#97A9FA` periwinkle, `#DA8EF2` orchid, `#F3C65D` golden amber, `#FFD2BA` peach, `#BCE5D7` mint, `#5478F4` electric blue), independent dark mode, and depth shadows `depth-level-0`..`4`.
+- **Two-Sided CSS 3D Flashcards (`FlashcardsView.jsx`, `styles.css`):** Replaced flat text swap with genuine 3D `perspective: 1200px` front/back opaque cards (`backface-visibility: hidden`), `420ms` Y-rotation, and non-animated `flat-flip` Essential/reduced-motion fallback.
+- **Dashboard, Navigation, Quiz, Library & Concept Labs (`FloatingNav.jsx`, `OverviewDashboard.jsx`, `DocumentsView.jsx`, `QuizLabView.jsx`, `ConceptLabView.jsx`, `AnalyticsView.jsx`, `LandingView.jsx`, `App.jsx`, `api.js`):**
+  - Kept desktop top navigation strictly on one crisp row (`1025px+`), added Graphics Quality & Student Sign-in/Sign-out controls, upgraded Overview with personalized greeting + weak-topic `Study next` card + `ProgressRing` + `SpatialCard` tiles, fixed `App.jsx` mount microtask `setActiveDoc` race, resolved `390px` mobile Login grid clipping and `320px` header edge tightness.
+
+### Documentation & Tests
+- Added [`backend/tests/test_phase7_auth_security.py`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/backend/tests/test_phase7_auth_security.py) (`43 passed` total pytest) and [`frontend/src/__tests__/WorkshopAI_v70_Spatial.test.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/__tests__/WorkshopAI_v70_Spatial.test.jsx) (`10` files / `33 passed` total Vitest).
+- Published [`SPATIAL_DESIGN_SYSTEM.md`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/SPATIAL_DESIGN_SYSTEM.md), [`LOGIN_SECURITY_REPORT.md`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/LOGIN_SECURITY_REPORT.md), [`THREE_D_EFFECTS_REPORT.md`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/THREE_D_EFFECTS_REPORT.md), [`VISUAL_AUDIT_V7.md`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/VISUAL_AUDIT_V7.md), [`CORE_PROTECTION_REPORT.md`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/CORE_PROTECTION_REPORT.md), and updated `PERFORMANCE_REPORT.md`, `TEST_REPORT.md`, `README.md`.
+
 ## [6.0.0] — Intelligent Learning Operating System (`feat/workshop-ai-v6.0`)
 
 ### Added

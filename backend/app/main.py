@@ -8,13 +8,24 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any, Optional
 
 import httpx
-from fastapi import Body, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
+
+from .auth import (
+    AuthError,
+    AuthService,
+    ClaimWorkspaceRequest,
+    DemoLoginRequest,
+    LoginRequest,
+    RegisterRequest,
+    auth_error_response,
+)
 
 from .config import Settings, get_groq_api_key, get_settings
 from .evaluation import CORE_EVAL_CASES, RAG_EVAL_CASES, run_retrieval_benchmark
@@ -95,6 +106,9 @@ def _error_response(status_code: int, error_type: str, message: str) -> JSONResp
     )
 
 
+_authorized_workspace_var: ContextVar[Optional[str]] = ContextVar("_authorized_workspace_var", default=None)
+
+
 def create_app(
     *,
     settings: Optional[Settings] = None,
@@ -102,6 +116,7 @@ def create_app(
     groq_http_client: Optional[httpx.Client] = None,
     research_http_client: Optional[httpx.Client] = None,
     storage: Optional[SQLiteStorage] = None,
+    auth_service: Optional[AuthService] = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     if store is not None:
@@ -121,6 +136,7 @@ def create_app(
         )
 
     rate_limiter = SlidingWindowRateLimiter(max_requests_per_minute=cfg.rate_limit_rpm)
+    auth = auth_service or AuthService(storage=db)
     provider_runtime = ProviderRuntime(
         connect_timeout=cfg.groq_connect_timeout,
         read_timeout=cfg.groq_read_timeout,
@@ -141,8 +157,8 @@ def create_app(
         provider_runtime.close()
 
     app = FastAPI(
-        title="Workshop AI — Intelligent Learning Operating System API",
-        version="6.0.0",
+        title="Workshop AI — Spatial Intelligence API",
+        version="7.0.0",
         lifespan=lifespan,
     )
 
@@ -161,9 +177,34 @@ def create_app(
         req_id = (request.headers.get("X-Request-Id") or "").strip()[:48] or f"req_{uuid.uuid4().hex[:10]}"
         tok_rt = current_provider_runtime.set(provider_runtime)
         tok_id = current_request_id.set(req_id)
+        tok_ws = None
+        path = request.url.path or ""
+
         try:
+            if request.method.upper() != "OPTIONS" and path.startswith("/api/"):
+                # Public auth & non-sensitive catalog routes handle auth softly inside their handlers.
+                is_public_path = (
+                    path in ("/api/auth/register", "/api/auth/login", "/api/auth/demo", "/api/auth/me", "/api/auth/logout", "/api/auth/claim-workspace", "/api/health", "/api/models", "/api/eval/dataset")
+                )
+                if not is_public_path:
+                    raw_hdr = request.headers.get("X-Workspace-Id")
+                    clean_hdr = validate_workspace_id(raw_hdr) if (raw_hdr is not None and raw_hdr.strip()) else None
+                    try:
+                        auth_ws, _user = auth.authorize_workspace(request, clean_hdr)
+                    except AuthError as exc:
+                        resp = auth_error_response(exc)
+                        resp.headers["X-Request-Id"] = req_id
+                        return resp
+                    tok_ws = _authorized_workspace_var.set(auth_ws)
+
             response = await call_next(request)
+        except HTTPException as exc:
+            resp = _error_response(exc.status_code, "invalid_request", str(exc.detail))
+            resp.headers["X-Request-Id"] = req_id
+            return resp
         finally:
+            if tok_ws is not None:
+                _authorized_workspace_var.reset(tok_ws)
             current_request_id.reset(tok_id)
             current_provider_runtime.reset(tok_rt)
         response.headers["X-Request-Id"] = req_id
@@ -173,8 +214,12 @@ def create_app(
     app.state.note_store = note_store
     app.state.storage = db
     app.state.provider_runtime = provider_runtime
+    app.state.auth_service = auth
 
     def _ws(x_workspace_id: Optional[str]) -> str:
+        scoped = _authorized_workspace_var.get()
+        if scoped is not None:
+            return scoped
         return validate_workspace_id(x_workspace_id)
 
     def _check_rate_limit(request: Request, bucket: str) -> Optional[JSONResponse]:
@@ -193,15 +238,22 @@ def create_app(
         return requested
 
     @app.get("/api/health", response_model=HealthResponse)
-    def health(x_workspace_id: Optional[str] = Header(default=None)) -> HealthResponse:
-        ws = _ws(x_workspace_id)
-        docs = note_store.list_documents(workspace_id=ws, include_passages=False)
+    def health(request: Request, x_workspace_id: Optional[str] = Header(default=None)) -> HealthResponse:
+        raw_hdr = validate_workspace_id(x_workspace_id) if (x_workspace_id and x_workspace_id.strip()) else None
+        try:
+            ws, _user = auth.authorize_workspace(request, raw_hdr)
+            docs = note_store.list_documents(workspace_id=ws, include_passages=False)
+            active_meta = note_store.get_active_metadata(include_passages=True, workspace_id=ws)
+        except AuthError:
+            # Render/public healthchecks must remain 200 OK while leaking zero private documents.
+            docs = []
+            active_meta = None
         return HealthResponse(
             status="ok",
             embedding_model=cfg.embedding_model,
             default_groq_model=cfg.groq_model,
             groq_key_configured=bool(get_groq_api_key()),
-            active_document=note_store.get_active_metadata(include_passages=True, workspace_id=ws),
+            active_document=active_meta,
             lightweight_mode=cfg.lightweight_mode,
             enable_hybrid_retrieval=cfg.enable_hybrid_retrieval,
             enable_cross_encoder=cfg.enable_cross_encoder,
@@ -210,6 +262,9 @@ def create_app(
                 "whisper_transcription": cfg.enable_whisper_transcription,
                 "public_research": cfg.enable_public_research,
                 "concept_labs": cfg.enable_concept_labs,
+                "auth_available": True,
+                "auth_required": auth.auth_required,
+                "demo_login_enabled": auth.allow_demo_login,
             },
         )
 
@@ -1365,6 +1420,109 @@ def create_app(
             )
         except ValueError as exc:
             return _error_response(400, "invalid_glossary_term", str(exc))
+
+    # ---------- Additive Authentication & Student Ownership Isolation Routes ----------
+
+    def _client_key(request: Request, suffix: str = "") -> str:
+        host = request.client.host if request.client else "local"
+        return f"{host}:{suffix}".strip(":")
+
+    @app.get("/api/auth/me", response_model=None)
+    def auth_me(request: Request) -> dict[str, Any] | JSONResponse:
+        try:
+            sess = auth.validate_session(request, enforce_csrf_on_mutation=False)
+        except AuthError:
+            sess = None
+        return {
+            "authenticated": sess is not None,
+            "user": sess["user"] if sess else None,
+            "csrf_token": sess["csrf_token"] if sess else None,
+            "expires_at": sess["expires_at"] if sess else None,
+            "auth_required": auth.auth_required,
+            "demo_login_enabled": auth.allow_demo_login,
+            "demo_accounts": auth.list_demo_accounts(),
+        }
+
+    @app.post("/api/auth/register", response_model=None)
+    def auth_register(request: Request, response: Response, payload: RegisterRequest) -> dict[str, Any] | JSONResponse:
+        try:
+            auth.check_auth_rate_limit(_client_key(request, f"reg:{payload.email.strip().lower()}"))
+            user = auth.register_user(
+                email=payload.email,
+                password=payload.password,
+                display_name=payload.display_name,
+            )
+            sess = auth.create_session(user["user_id"])
+            auth.set_session_cookies(response, sess)
+            return {
+                "authenticated": True,
+                "user": user,
+                "csrf_token": sess["csrf_token"],
+                "expires_at": sess["expires_at"],
+            }
+        except AuthError as exc:
+            return auth_error_response(exc)
+
+    @app.post("/api/auth/login", response_model=None)
+    def auth_login(request: Request, response: Response, payload: LoginRequest) -> dict[str, Any] | JSONResponse:
+        try:
+            auth.check_auth_rate_limit(_client_key(request, f"login:{payload.email.strip().lower()}"))
+            user = auth.authenticate_password(email=payload.email, password=payload.password)
+            sess = auth.create_session(user["user_id"])
+            auth.set_session_cookies(response, sess)
+            return {
+                "authenticated": True,
+                "user": user,
+                "csrf_token": sess["csrf_token"],
+                "expires_at": sess["expires_at"],
+            }
+        except AuthError as exc:
+            return auth_error_response(exc)
+
+    @app.post("/api/auth/demo", response_model=None)
+    def auth_demo_login(request: Request, response: Response, payload: DemoLoginRequest) -> dict[str, Any] | JSONResponse:
+        try:
+            auth.check_auth_rate_limit(_client_key(request, "demo"))
+            user = auth.authenticate_demo(email=payload.email)
+            sess = auth.create_session(user["user_id"])
+            auth.set_session_cookies(response, sess)
+            return {
+                "authenticated": True,
+                "user": user,
+                "csrf_token": sess["csrf_token"],
+                "expires_at": sess["expires_at"],
+            }
+        except AuthError as exc:
+            return auth_error_response(exc)
+
+    @app.post("/api/auth/logout", response_model=None)
+    def auth_logout(request: Request, response: Response) -> dict[str, Any] | JSONResponse:
+        try:
+            sess = auth.validate_session(request, enforce_csrf_on_mutation=True)
+            if sess is not None:
+                auth.revoke_session(request)
+        except AuthError as exc:
+            # Expired or missing session still clears cookies cleanly; reject only bad CSRF on live session.
+            if exc.error_type == "csrf_failed":
+                return auth_error_response(exc)
+        auth.clear_session_cookies(response)
+        return {"authenticated": False, "user": None}
+
+    @app.post("/api/auth/claim-workspace", response_model=None)
+    def auth_claim_workspace(request: Request, payload: ClaimWorkspaceRequest) -> dict[str, Any] | JSONResponse:
+        try:
+            sess = auth.validate_session(request, enforce_csrf_on_mutation=True)
+            if sess is None:
+                return _error_response(401, "authentication_required", "Sign in before claiming a local workspace.")
+            clean_ws = validate_workspace_id(payload.workspace_id)
+            claimed = auth.claim_workspace(user_id=sess["user"]["user_id"], workspace_id=clean_ws)
+            return {
+                "workspace_id": claimed,
+                "owner_user_id": sess["user"]["user_id"],
+                "owned_workspaces": auth.list_user_workspaces(sess["user"]["user_id"]),
+            }
+        except AuthError as exc:
+            return auth_error_response(exc)
 
     return app
 

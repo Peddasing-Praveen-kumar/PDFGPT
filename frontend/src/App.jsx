@@ -1,13 +1,16 @@
 import React, { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import {
+  fetchAuthMe,
   fetchConversationMessages,
   fetchConversations,
   fetchDocuments,
   fetchHealth,
   fetchModels,
+  logoutStudent,
   sendChatQuestion,
   sendMessageFeedback,
+  setWorkspaceId,
   streamChatQuestion,
   uploadHandoutFile,
   uploadPastedNotes,
@@ -18,6 +21,9 @@ import SourcePanel from './components/SourcePanel';
 import FloatingNav from './components/bento/FloatingNav';
 import StudioSubNav from './components/bento/StudioSubNav';
 import CommandPalette from './components/CommandPalette';
+import { MotionPreferencesProvider } from './components/spatial/MotionPreferences';
+
+const LoginView = lazy(() => import('./components/LoginView'));
 
 const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
 const LandingView = lazy(() => import('./components/LandingView'));
@@ -104,8 +110,15 @@ class ViewErrorBoundary extends Component {
   }
 }
 
-export default function App() {
+function AppWorkspace() {
   const [activeView, setActiveView] = useState('chat');
+  const [authUser, setAuthUser] = useState(null);
+  const [authMeta, setAuthMeta] = useState({
+    auth_available: false,
+    auth_required: false,
+    demo_login_enabled: false,
+    demo_accounts: [],
+  });
   const [studioSubTab, setStudioSubTab] = useState('tutor');
   const [sourceCollapsed, setSourceCollapsed] = useState(false);
 
@@ -204,21 +217,59 @@ export default function App() {
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
+
+    const applyWorkspaceData = (healthData) => {
+      if (!healthData || cancelled) return;
+      if (healthData.default_groq_model) {
+        setDefaultModelId(healthData.default_groq_model);
+        setModelId(healthData.default_groq_model);
+      }
+      setGroqKeyConfigured(Boolean(healthData.groq_key_configured));
+      if (healthData.features && typeof healthData.features === 'object') {
+        setFeatures((prev) => ({ ...prev, ...healthData.features }));
+      }
+      if (healthData.active_document) {
+        setActiveDoc(healthData.active_document);
+      }
+      refreshLibraryAndConversations();
+    };
+
     fetchHealth()
       .then((data) => {
         if (cancelled) return;
-        if (data.default_groq_model) {
-          setDefaultModelId(data.default_groq_model);
-          setModelId(data.default_groq_model);
+        const authAvailable = Boolean(data?.features?.auth_available);
+        if (!authAvailable) {
+          applyWorkspaceData(data);
+          return;
         }
-        setGroqKeyConfigured(Boolean(data.groq_key_configured));
-        if (data.features && typeof data.features === 'object') {
-          setFeatures((prev) => ({ ...prev, ...data.features }));
-        }
-        if (data.active_document) {
-          setActiveDoc(data.active_document);
-        }
-        refreshLibraryAndConversations();
+        fetchAuthMe()
+          .catch(() => null)
+          .then(async (me) => {
+            if (cancelled) return;
+            if (me) {
+              setAuthMeta({
+                auth_available: true,
+                auth_required: Boolean(me.auth_required),
+                demo_login_enabled: Boolean(me.demo_login_enabled),
+                demo_accounts: me.demo_accounts || [],
+              });
+              if (me.authenticated && me.user) {
+                setAuthUser(me.user);
+                setWorkspaceId(me.user.default_workspace_id);
+                const refreshedHealth = await fetchHealth().catch(() => data);
+                applyWorkspaceData(refreshedHealth);
+                setActiveView((prev) => (prev === 'login' ? 'overview' : prev));
+                return;
+              }
+              const hasLocalGuest =
+                typeof window !== 'undefined' &&
+                window.sessionStorage?.getItem('workshop_ai_local_guest') === '1';
+              if (me.auth_required || !hasLocalGuest) {
+                setActiveView('login');
+              }
+            }
+            applyWorkspaceData(data);
+          });
       })
       .catch(() => {
         if (!cancelled) {
@@ -231,6 +282,89 @@ export default function App() {
       abortControllerRef.current?.abort();
     };
   }, []);
+
+  const handleAuthSuccess = async (payload) => {
+    resetInFlightChat();
+    setMessages([]);
+    setSelectedCitation(null);
+    setSelectedDocIds([]);
+    setConversations([]);
+    setConversationId(null);
+    setDocuments([]);
+    setActiveDoc(null);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage?.removeItem('workshop_ai_local_guest');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (payload?.user) {
+      setAuthUser(payload.user);
+      setWorkspaceId(payload.user.default_workspace_id);
+    }
+    try {
+      const h = await fetchHealth();
+      if (h?.active_document) setActiveDoc(h.active_document);
+      await refreshLibraryAndConversations();
+    } catch {
+      // Non-fatal follow-up refresh
+    }
+    setActiveView('overview');
+  };
+
+  const handleContinueLocalWorkspace = async () => {
+    if (authMeta.auth_required) return;
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage?.setItem('workshop_ai_local_guest', '1');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    try {
+      const h = await fetchHealth();
+      setActiveDoc(h?.active_document || null);
+      await refreshLibraryAndConversations();
+    } catch {
+      // Ignore refresh error
+    }
+    setActiveView('overview');
+  };
+
+  const handleSignOut = async () => {
+    resetInFlightChat();
+    try {
+      await logoutStudent();
+    } catch {
+      // Clear local session state cleanly even if network fails
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage?.removeItem('workshop_ai_local_guest');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setAuthUser(null);
+    setMessages([]);
+    setSelectedCitation(null);
+    setSelectedDocIds([]);
+    setConversations([]);
+    setConversationId(null);
+    setDocuments([]);
+    setActiveDoc(null);
+    const me = await fetchAuthMe().catch(() => null);
+    if (me) {
+      setAuthMeta({
+        auth_available: true,
+        auth_required: Boolean(me.auth_required),
+        demo_login_enabled: Boolean(me.demo_login_enabled),
+        demo_accounts: me.demo_accounts || [],
+      });
+    }
+    setActiveView('login');
+  };
 
   const handleDocumentReady = (docMeta) => {
     resetInFlightChat();
@@ -544,6 +678,22 @@ export default function App() {
     return { answerCitations: [], latestAssistantMsgId: null };
   }, [messages, selectedCitation?.messageId, activeDoc]);
 
+  if (activeView === 'login') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="periwinkle-outer-canvas login-canvas-bg">
+          <Suspense fallback={<ViewLoader />}>
+            <LoginView
+              authMeta={authMeta}
+              onAuthSuccess={handleAuthSuccess}
+              onContinueLocal={authMeta.auth_required ? undefined : handleContinueLocalWorkspace}
+            />
+          </Suspense>
+        </div>
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="periwinkle-outer-canvas">
@@ -568,6 +718,10 @@ export default function App() {
             onOpenPasteModal={() => setPasteModalOpen(true)}
             theme={theme}
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            authUser={authUser}
+            authAvailable={Boolean(authMeta.auth_available)}
+            onOpenLogin={() => setActiveView('login')}
+            onSignOut={handleSignOut}
           />
 
           <div className="shell-main-body">
@@ -649,6 +803,7 @@ export default function App() {
                         modelId={modelId}
                         isAsking={isAsking}
                         isUploading={isUploading}
+                        userName={authUser?.display_name || ''}
                         onNavigate={setActiveView}
                         onSelectStudioTab={handleOpenStudioTab}
                         onQuickAsk={handleQuickAskFromOverview}
@@ -743,5 +898,13 @@ export default function App() {
         />
       </div>
     </MotionConfig>
+  );
+}
+
+export default function App() {
+  return (
+    <MotionPreferencesProvider>
+      <AppWorkspace />
+    </MotionPreferencesProvider>
   );
 }

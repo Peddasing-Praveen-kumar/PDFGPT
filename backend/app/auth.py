@@ -1,0 +1,623 @@
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import secrets
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from fastapi import Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from .security import RateLimitExceededError, SlidingWindowRateLimiter
+from .storage import SQLiteStorage
+
+AUTH_SCHEMA_VERSION = 1
+SESSION_COOKIE_NAME = "workshop_session"
+CSRF_COOKIE_NAME = "workshop_csrf"
+CSRF_HEADER_NAME = "x-csrf-token"
+
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,180}\.[A-Za-z]{2,24}$")
+_PASSWORD_HASHER = PasswordHasher(
+    time_cost=2,
+    memory_cost=65536,
+    parallelism=2,
+    hash_len=32,
+    salt_len=16,
+)
+# Constant-time fallback hash used to equalize timing when email lookup misses.
+_DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash("Workshop7_TimingGuard_!987654")
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _utc_iso(dt: Optional[datetime] = None) -> str:
+    return (dt or _utc_now()).isoformat()
+
+
+def _parse_iso(ts: str) -> datetime:
+    parsed = datetime.fromisoformat(ts)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+def _hash_session_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def normalize_email(email: str) -> str:
+    return (email or "").strip().lower()
+
+
+def validate_email(email: str) -> str:
+    clean = normalize_email(email)
+    if not clean or len(clean) > 254 or not _EMAIL_RE.match(clean):
+        raise ValueError("Enter a valid email address.")
+    return clean
+
+
+def validate_password_strength(password: str) -> str:
+    pw = password or ""
+    if len(pw) < 8:
+        raise ValueError("Password must be at least 8 characters long.")
+    if len(pw) > 128:
+        raise ValueError("Password must be at most 128 characters.")
+    if not any(ch.isalpha() for ch in pw) or not any(ch.isdigit() for ch in pw):
+        raise ValueError("Password must include at least one letter and one digit.")
+    return pw
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+    display_name: str = Field(default="", max_length=80)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class DemoLoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+
+
+class ClaimWorkspaceRequest(BaseModel):
+    workspace_id: str = Field(..., min_length=2, max_length=64)
+
+
+class AuthError(Exception):
+    def __init__(self, status_code: int, error_type: str, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.error_type = error_type
+        self.message = message
+
+
+class AuthService:
+    """
+    Additive, self-contained Argon2id authentication & workspace isolation layer.
+    Reuses existing SQLite database connection without altering existing core RAG tables.
+    """
+
+    def __init__(
+        self,
+        storage: SQLiteStorage,
+        *,
+        auth_required: Optional[bool] = None,
+        allow_demo_login: Optional[bool] = None,
+        cookie_secure: Optional[bool] = None,
+        cookie_samesite: Optional[str] = None,
+        session_ttl_hours: Optional[int] = None,
+    ) -> None:
+        self._storage = storage
+        self._conn = storage._conn
+        self._lock = getattr(storage, "_lock", threading.RLock())
+
+        env_name = os.getenv("ENVIRONMENT", "").strip().lower()
+        is_prod = env_name in ("prod", "production")
+
+        self.auth_required: bool = (
+            auth_required if auth_required is not None else _env_bool("AUTH_REQUIRED", False)
+        )
+        default_demo = (not is_prod) and (not self.auth_required)
+        self.allow_demo_login: bool = (
+            allow_demo_login if allow_demo_login is not None else _env_bool("AUTH_ALLOW_DEMO_LOGIN", default_demo)
+        )
+        # Never permit demo fallback in explicit production mode even if misconfigured.
+        if is_prod and allow_demo_login is None:
+            self.allow_demo_login = False
+
+        self.cookie_secure: bool = (
+            cookie_secure if cookie_secure is not None else _env_bool("AUTH_COOKIE_SECURE", is_prod)
+        )
+        samesite = (cookie_samesite or os.getenv("AUTH_COOKIE_SAMESITE", "lax")).strip().lower()
+        if samesite not in ("lax", "strict", "none"):
+            samesite = "lax"
+        if samesite == "none" and not self.cookie_secure:
+            samesite = "lax"
+        self.cookie_samesite = samesite
+        self.session_ttl_hours = max(1, min(720, session_ttl_hours or _env_int("AUTH_SESSION_TTL_HOURS", 72)))
+        self._rate_limiter = SlidingWindowRateLimiter(
+            max_requests_per_minute=max(5, _env_int("AUTH_RATE_LIMIT_RPM", 10))
+        )
+
+        self._migrate()
+        if self.allow_demo_login:
+            self._ensure_demo_accounts()
+
+    def _migrate(self) -> None:
+        with self._lock:
+            cur = self._conn.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS auth_schema_version (
+                    version INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS auth_users (
+                    user_id TEXT PRIMARY KEY,
+                    email TEXT UNIQUE NOT NULL,
+                    display_name TEXT NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    default_workspace_id TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'student',
+                    is_demo INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS auth_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    token_hash TEXT UNIQUE NOT NULL,
+                    csrf_token TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    revoked_at TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_auth_sessions_token
+                ON auth_sessions (token_hash)
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS workspace_owners (
+                    workspace_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    claimed_at TEXT NOT NULL
+                )
+                """
+            )
+            existing = cur.execute(
+                "SELECT version FROM auth_schema_version ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            if existing is None or int(existing["version"]) < AUTH_SCHEMA_VERSION:
+                cur.execute(
+                    "INSERT INTO auth_schema_version (version, updated_at) VALUES (?, ?)",
+                    (AUTH_SCHEMA_VERSION, _utc_iso()),
+                )
+            self._conn.commit()
+
+    def get_auth_schema_version(self) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT version FROM auth_schema_version ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            return int(row["version"]) if row else 0
+
+    def _ensure_demo_accounts(self) -> None:
+        demo_specs = [
+            (
+                "usr_demo_aarav",
+                "aarav@student.edu",
+                "Aarav",
+                "Workshop7!Aarav2026",
+                "ws_demo_aarav",
+            ),
+            (
+                "usr_demo_meera",
+                "meera@student.edu",
+                "Meera",
+                "Workshop7!Meera2026",
+                "ws_demo_meera",
+            ),
+        ]
+        now = _utc_iso()
+        with self._lock:
+            for user_id, email, display_name, pw, ws_id in demo_specs:
+                row = self._conn.execute(
+                    "SELECT user_id FROM auth_users WHERE email = ?",
+                    (email,),
+                ).fetchone()
+                if row is None:
+                    pw_hash = _PASSWORD_HASHER.hash(pw)
+                    self._conn.execute(
+                        """
+                        INSERT INTO auth_users (
+                            user_id, email, display_name, password_hash,
+                            default_workspace_id, role, is_demo, created_at
+                        ) VALUES (?, ?, ?, ?, ?, 'student', 1, ?)
+                        """,
+                        (user_id, email, display_name, pw_hash, ws_id, now),
+                    )
+                    self._conn.execute(
+                        """
+                        INSERT OR IGNORE INTO workspace_owners (workspace_id, user_id, claimed_at)
+                        VALUES (?, ?, ?)
+                        """,
+                        (ws_id, user_id, now),
+                    )
+            self._conn.commit()
+
+    def list_demo_accounts(self) -> list[dict[str, str]]:
+        if not self.allow_demo_login:
+            return []
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT email, display_name FROM auth_users WHERE is_demo = 1 ORDER BY email ASC"
+            ).fetchall()
+            return [{"email": r["email"], "display_name": r["display_name"]} for r in rows]
+
+    def check_auth_rate_limit(self, key: str) -> None:
+        try:
+            self._rate_limiter.check(key)
+        except RateLimitExceededError as exc:
+            raise AuthError(429, "auth_rate_limited", str(exc)) from exc
+
+    def _public_user_dict(self, row: Any) -> dict[str, Any]:
+        return {
+            "user_id": row["user_id"],
+            "email": row["email"],
+            "display_name": row["display_name"],
+            "default_workspace_id": row["default_workspace_id"],
+            "role": row["role"],
+            "is_demo": bool(row["is_demo"]),
+        }
+
+    def register_user(self, *, email: str, password: str, display_name: str = "") -> dict[str, Any]:
+        try:
+            clean_email = validate_email(email)
+            validate_password_strength(password)
+        except ValueError as exc:
+            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
+
+        clean_name = (display_name or "").strip()[:80]
+        if not clean_name:
+            clean_name = clean_email.split("@", 1)[0].replace(".", " ").title()[:40] or "Student"
+
+        pw_hash = _PASSWORD_HASHER.hash(password)
+        user_id = f"usr_{secrets.token_hex(8)}"
+        # Isolated fresh private workspace; never inherits existing unassigned documents.
+        default_ws = f"ws_u_{secrets.token_hex(6)}"
+        now = _utc_iso()
+
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT user_id FROM auth_users WHERE email = ?",
+                (clean_email,),
+            ).fetchone()
+            if existing is not None:
+                raise AuthError(409, "email_exists", "An account with this email already exists.")
+            self._conn.execute(
+                """
+                INSERT INTO auth_users (
+                    user_id, email, display_name, password_hash,
+                    default_workspace_id, role, is_demo, created_at
+                ) VALUES (?, ?, ?, ?, ?, 'student', 0, ?)
+                """,
+                (user_id, clean_email, clean_name, pw_hash, default_ws, now),
+            )
+            self._conn.execute(
+                """
+                INSERT INTO workspace_owners (workspace_id, user_id, claimed_at)
+                VALUES (?, ?, ?)
+                """,
+                (default_ws, user_id, now),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM auth_users WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+            return self._public_user_dict(row)
+
+    def authenticate_password(self, *, email: str, password: str) -> dict[str, Any]:
+        clean_email = normalize_email(email)
+        pw = password or ""
+        if not clean_email or not pw:
+            raise AuthError(401, "invalid_credentials", "Invalid email or password.")
+
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM auth_users WHERE email = ?",
+                (clean_email,),
+            ).fetchone()
+
+        if row is None:
+            # Constant-time dummy verify to mitigate email-enumeration timing leaks.
+            try:
+                _PASSWORD_HASHER.verify(_DUMMY_PASSWORD_HASH, pw)
+            except (VerifyMismatchError, VerificationError, InvalidHashError):
+                pass
+            raise AuthError(401, "invalid_credentials", "Invalid email or password.")
+
+        # Production mode refuses demo accounts on password login too when demo is disabled.
+        if bool(row["is_demo"]) and not self.allow_demo_login:
+            raise AuthError(403, "demo_disabled", "Demo accounts are disabled in this environment.")
+
+        try:
+            _PASSWORD_HASHER.verify(row["password_hash"], pw)
+        except (VerifyMismatchError, VerificationError, InvalidHashError) as exc:
+            raise AuthError(401, "invalid_credentials", "Invalid email or password.") from exc
+
+        if _PASSWORD_HASHER.check_needs_rehash(row["password_hash"]):
+            new_hash = _PASSWORD_HASHER.hash(pw)
+            with self._lock:
+                self._conn.execute(
+                    "UPDATE auth_users SET password_hash = ? WHERE user_id = ?",
+                    (new_hash, row["user_id"]),
+                )
+                self._conn.commit()
+
+        return self._public_user_dict(row)
+
+    def authenticate_demo(self, *, email: str) -> dict[str, Any]:
+        if not self.allow_demo_login:
+            raise AuthError(403, "demo_disabled", "Demo quick-sign-in is disabled in production mode.")
+        clean_email = normalize_email(email)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM auth_users WHERE email = ? AND is_demo = 1",
+                (clean_email,),
+            ).fetchone()
+        if row is None:
+            raise AuthError(404, "demo_account_not_found", "Requested demo student account was not found.")
+        return self._public_user_dict(row)
+
+    def create_session(self, user_id: str) -> dict[str, Any]:
+        raw_token = secrets.token_urlsafe(32)
+        csrf_token = secrets.token_urlsafe(24)
+        session_id = f"sess_{secrets.token_hex(8)}"
+        token_hash = _hash_session_token(raw_token)
+        now = _utc_now()
+        expires = now + timedelta(hours=self.session_ttl_hours)
+
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO auth_sessions (
+                    session_id, token_hash, csrf_token, user_id, expires_at, revoked_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, NULL, ?)
+                """,
+                (session_id, token_hash, csrf_token, user_id, _utc_iso(expires), _utc_iso(now)),
+            )
+            self._conn.commit()
+
+        return {
+            "session_id": session_id,
+            "session_token": raw_token,
+            "csrf_token": csrf_token,
+            "expires_at": _utc_iso(expires),
+        }
+
+    def set_session_cookies(self, response: Response, session: dict[str, Any]) -> None:
+        max_age = self.session_ttl_hours * 3600
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=session["session_token"],
+            max_age=max_age,
+            httponly=True,
+            secure=self.cookie_secure,
+            samesite=self.cookie_samesite,
+            path="/",
+        )
+        response.set_cookie(
+            key=CSRF_COOKIE_NAME,
+            value=session["csrf_token"],
+            max_age=max_age,
+            httponly=False,
+            secure=self.cookie_secure,
+            samesite=self.cookie_samesite,
+            path="/",
+        )
+
+    def clear_session_cookies(self, response: Response) -> None:
+        response.delete_cookie(key=SESSION_COOKIE_NAME, path="/", samesite=self.cookie_samesite)
+        response.delete_cookie(key=CSRF_COOKIE_NAME, path="/", samesite=self.cookie_samesite)
+
+    def _extract_raw_token(self, request: Request) -> tuple[Optional[str], bool]:
+        auth_hdr = (request.headers.get("Authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            tok = auth_hdr[7:].strip()
+            if tok:
+                return tok, False
+        cookie_tok = (request.cookies.get(SESSION_COOKIE_NAME) or "").strip()
+        if cookie_tok:
+            return cookie_tok, True
+        return None, False
+
+    def validate_session(
+        self,
+        request: Request,
+        *,
+        enforce_csrf_on_mutation: bool = True,
+    ) -> Optional[dict[str, Any]]:
+        raw_token, via_cookie = self._extract_raw_token(request)
+        if not raw_token:
+            return None
+
+        token_hash = _hash_session_token(raw_token)
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT s.session_id, s.csrf_token, s.expires_at, s.revoked_at,
+                       u.user_id, u.email, u.display_name, u.default_workspace_id, u.role, u.is_demo
+                FROM auth_sessions s
+                JOIN auth_users u ON u.user_id = s.user_id
+                WHERE s.token_hash = ?
+                """,
+                (token_hash,),
+            ).fetchone()
+
+        if row is None or row["revoked_at"] is not None:
+            raise AuthError(401, "invalid_session", "Your sign-in session is invalid or has ended.")
+
+        if _parse_iso(row["expires_at"]) <= _utc_now():
+            with self._lock:
+                self._conn.execute(
+                    "UPDATE auth_sessions SET revoked_at = ? WHERE session_id = ?",
+                    (_utc_iso(), row["session_id"]),
+                )
+                self._conn.commit()
+            raise AuthError(401, "session_expired", "Your sign-in session expired. Please sign in again.")
+
+        if via_cookie and enforce_csrf_on_mutation and request.method.upper() in ("POST", "PUT", "PATCH", "DELETE"):
+            header_csrf = (request.headers.get(CSRF_HEADER_NAME) or "").strip()
+            if not header_csrf or not secrets.compare_digest(header_csrf, row["csrf_token"]):
+                raise AuthError(403, "csrf_failed", "Security verification failed (CSRF token missing or invalid).")
+
+        return {
+            "session_id": row["session_id"],
+            "csrf_token": row["csrf_token"],
+            "expires_at": row["expires_at"],
+            "user": self._public_user_dict(row),
+        }
+
+    def revoke_session(self, request: Request) -> bool:
+        raw_token, _ = self._extract_raw_token(request)
+        if not raw_token:
+            return False
+        token_hash = _hash_session_token(raw_token)
+        with self._lock:
+            res = self._conn.execute(
+                "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL",
+                (_utc_iso(), token_hash),
+            )
+            self._conn.commit()
+            return res.rowcount > 0
+
+    def get_workspace_owner(self, workspace_id: str) -> Optional[str]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id FROM workspace_owners WHERE workspace_id = ?",
+                (workspace_id,),
+            ).fetchone()
+            return row["user_id"] if row else None
+
+    def list_user_workspaces(self, user_id: str) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT workspace_id FROM workspace_owners WHERE user_id = ? ORDER BY claimed_at ASC",
+                (user_id,),
+            ).fetchall()
+            return [r["workspace_id"] for r in rows]
+
+    def claim_workspace(self, *, user_id: str, workspace_id: str) -> str:
+        clean_ws = (workspace_id or "").strip()
+        if not clean_ws:
+            raise AuthError(400, "invalid_workspace", "Workspace ID is required.")
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT user_id FROM workspace_owners WHERE workspace_id = ?",
+                (clean_ws,),
+            ).fetchone()
+            if existing is not None:
+                if existing["user_id"] == user_id:
+                    return clean_ws
+                raise AuthError(403, "workspace_already_owned", "This workspace belongs to another student account.")
+            self._conn.execute(
+                "INSERT INTO workspace_owners (workspace_id, user_id, claimed_at) VALUES (?, ?, ?)",
+                (clean_ws, user_id, _utc_iso()),
+            )
+            self._conn.commit()
+        return clean_ws
+
+    def authorize_workspace(
+        self,
+        request: Request,
+        requested_workspace_id: Optional[str],
+    ) -> tuple[str, Optional[dict[str, Any]]]:
+        """
+        Enforce strict server-side student isolation:
+        - Invalid/expired session token -> 401 always.
+        - Owned workspace -> caller MUST be authenticated owner (401 if anon, 403 if wrong student).
+        - Unowned workspace while authenticated -> allowed ONLY if it is user's default_workspace_id;
+          existing unowned local workspaces (like ws_zldo5vp9) are NEVER implicitly exposed to other users (403).
+        - If auth_required=True -> unauthenticated callers are blocked with 401.
+        """
+        session_info = self.validate_session(request, enforce_csrf_on_mutation=True)
+        user = session_info["user"] if session_info else None
+        raw_req = (requested_workspace_id or "").strip()
+
+        if user is not None:
+            ws_id = raw_req or user["default_workspace_id"]
+            owner = self.get_workspace_owner(ws_id)
+            if owner is not None:
+                if owner != user["user_id"]:
+                    raise AuthError(
+                        403,
+                        "workspace_forbidden",
+                        "You do not have permission to access another student's workspace.",
+                    )
+                return ws_id, user
+            if ws_id == user["default_workspace_id"]:
+                return ws_id, user
+            # Unowned local workspaces cannot be accessed by another authenticated student without explicit migration.
+            raise AuthError(
+                403,
+                "workspace_unclaimed",
+                "Workspace access denied. Use your personal workspace or claim your local workspace explicitly.",
+            )
+
+        # Caller is unauthenticated.
+        if self.auth_required:
+            raise AuthError(401, "authentication_required", "Sign in to access this workspace.")
+
+        ws_id = raw_req or "default"
+        owner = self.get_workspace_owner(ws_id)
+        if owner is not None:
+            raise AuthError(401, "authentication_required", "This workspace is protected. Please sign in to access it.")
+        return ws_id, None
+
+
+def auth_error_response(exc: AuthError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error_type": exc.error_type, "message": exc.message},
+    )

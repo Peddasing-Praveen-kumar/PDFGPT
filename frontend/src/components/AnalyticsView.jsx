@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { fetchAnalytics } from '../api';
+import SpatialCard from './spatial/SpatialCard';
 
 export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }) {
   const [data, setData] = useState(null);
@@ -66,26 +67,26 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
         {data ? (
           <>
             <div className="kpi-grid">
-              <div className="bento-kpi-tile kpi-bg-gray">
+              <SpatialCard className="bento-kpi-tile kpi-bg-gray">
                 <div className="kpi-value">{data.documents_count}</div>
                 <div className="kpi-label">Documents ({data.passages_count} passages)</div>
-              </div>
-              <div className="bento-kpi-tile kpi-bg-yellow">
+              </SpatialCard>
+              <SpatialCard className="bento-kpi-tile kpi-bg-yellow">
                 <div className="kpi-value">{data.recovery_completion_pct}%</div>
                 <div className="kpi-label">Recovery Progress ({data.recovery_sessions_count} sessions)</div>
-              </div>
-              <div className="bento-kpi-tile kpi-bg-periwinkle">
+              </SpatialCard>
+              <SpatialCard className="bento-kpi-tile kpi-bg-periwinkle">
                 <div className="kpi-value">
                   {data.average_quiz_score_pct !== null ? `${data.average_quiz_score_pct}%` : '—'}
                 </div>
                 <div className="kpi-label">Quiz Accuracy ({data.quiz_attempts_count} attempts)</div>
-              </div>
-              <div className="bento-kpi-tile kpi-bg-orange">
+              </SpatialCard>
+              <SpatialCard className="bento-kpi-tile kpi-bg-orange">
                 <div className="kpi-value">
                   {data.flashcards_reviewed}/{data.flashcards_total}
                 </div>
                 <div className="kpi-label">Flashcards Reviewed</div>
-              </div>
+              </SpatialCard>
             </div>
 
             <div className="analytics-grid">
