@@ -12,7 +12,7 @@ export function FloatingDocumentStack({ compact = false, countLabel = 'PDF', cla
     >
       <div className="doc-sheet sheet-back" />
       <div className="doc-sheet sheet-mid">
-        <span className="doc-sheet-tag">NOTES</span>
+        <span className="doc-sheet-tag">EMBER</span>
       </div>
       <div className="doc-sheet sheet-front">
         <div className="doc-front-fold" />

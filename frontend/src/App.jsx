@@ -759,7 +759,6 @@ function AppWorkspace() {
   if (activeView === 'login') {
     return (
       <MotionConfig reducedMotion="user">
-        <CinematicIntro />
         <div className="periwinkle-outer-canvas login-canvas-bg">
           <Suspense fallback={<ViewLoader />}>
             <LoginView
@@ -775,7 +774,6 @@ function AppWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <CinematicIntro />
       <div className="periwinkle-outer-canvas">
         <AmbientBackground />
         <div className={`creative-app-shell ${activeView === 'chat' ? 'shell-chat-focus' : ''}`}>
@@ -1023,6 +1021,7 @@ export default function App() {
   return (
     <MotionPreferencesProvider>
       <OrbStateProvider>
+        <CinematicIntro />
         <AppWorkspace />
       </OrbStateProvider>
     </MotionPreferencesProvider>

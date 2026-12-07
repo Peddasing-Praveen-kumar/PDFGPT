@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Line, OrbitControls } from '@react-three/drei';
 import SpatialCanvasWrapper from './SpatialCanvasWrapper';
+import { EmberStudioLighting } from './SceneMaterials';
 import { useMotionPreferences } from '../MotionPreferences';
 
 function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelectNode }) {
@@ -38,9 +39,7 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
 
   return (
     <>
-      <ambientLight intensity={0.95} />
-      <directionalLight position={[4, 5, 5]} intensity={1.1} color="#ffffff" />
-      <pointLight position={[-3, 2, 2]} intensity={0.8} color="#5374f4" />
+      <EmberStudioLighting intensityScale={0.96} />
       <OrbitControls enablePan={false} minDistance={2.8} maxDistance={8.5} />
 
       <group ref={groupRef}>
@@ -53,7 +52,7 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
             <Line
               key={e.id || `${e.source}-${e.target}`}
               points={[pA, pB]}
-              color={inferred ? '#f59e0b' : '#a5b8ff'}
+              color={inferred ? '#FFB347' : '#C2410C'}
               lineWidth={inferred ? 1.2 : 1.8}
               dashed={inferred}
               dashScale={4}
@@ -68,16 +67,16 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
           const isInferred = Boolean(n.supplementary || n.evidence_kind === 'inferred');
           const mastery = n.masteryStatus;
           const color = isSelected
-            ? '#f3c65d'
+            ? '#FF6B00'
             : mastery === 'weak'
-              ? '#f97360'
+              ? '#B42318'
               : mastery === 'mastered'
-                ? '#34d399'
+                ? '#2A6F4E'
                 : isInferred
-                  ? '#ffd2ba'
+                  ? '#FFB347'
                   : isRoot
-                    ? '#5374f4'
-                    : '#a5b8ff';
+                    ? '#FF6B00'
+                    : '#242321';
 
           return (
             <group key={n.id} position={pos}>
@@ -90,8 +89,8 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
                 <sphereGeometry args={[isRoot ? 0.34 : isSelected ? 0.27 : 0.21, 24, 24]} />
                 <meshStandardMaterial
                   color={color}
-                  roughness={0.22}
-                  metalness={0.18}
+                  roughness={0.24}
+                  metalness={0.28}
                 />
               </mesh>
               <Html distanceFactor={8} position={[0, isRoot ? 0.44 : 0.32, 0]} center>

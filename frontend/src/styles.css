@@ -1629,8 +1629,9 @@ h3,
   align-items: center;
   padding: var(--space-8);
   border-radius: var(--radius-lg);
-  background: var(--periwinkle-tint);
+  background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .bento-eyebrow-pill {
@@ -1639,7 +1640,9 @@ h3,
   gap: 6px;
   padding: 6px 13px;
   border-radius: var(--radius-pill);
-  background: var(--yellow);
+  background: var(--pale-sage-soft);
+  border: 1px solid var(--info-border);
+  color: var(--brand-orange-dark);
   color: #111111;
   font-size: 0.8rem;
   font-weight: 700;
@@ -2417,8 +2420,8 @@ h3,
 
 .md-heading {
   margin: 12px 0 6px;
-  font-family: 'Outfit', inherit;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 600;
   line-height: 1.3;
   color: var(--text-primary, var(--ink));
 }
@@ -3523,19 +3526,21 @@ h3,
 .flashcard-face-front {
   background: var(--surface);
   color: var(--text);
+  border-color: var(--border-strong);
   transform: rotateY(0deg);
 }
 
 .flashcard-face-back {
-  background: #f5ecfd;
-  color: #161525;
+  background: #fff5ec;
+  color: #242321;
+  border-color: var(--brand-orange);
   transform: rotateY(180deg);
 }
 
 [data-theme='dark'] .flashcard-face-back {
-  background: #271f3b;
-  color: #f4f3fb;
-  border-color: var(--periwinkle-soft);
+  background: #281e17;
+  color: #f6f3ee;
+  border-color: var(--brand-orange-light);
 }
 
 /* Accessible non-animated fallback when Essential mode or prefers-reduced-motion is active */
@@ -4168,8 +4173,8 @@ h3,
 }
 
 .source-tab-btn.active {
-  background: var(--periwinkle-soft, rgba(99, 102, 241, 0.14));
-  color: var(--ink);
+  background: var(--brand-peach);
+  color: var(--brand-orange-ink);
 }
 
 .source-cited-list {
@@ -4196,8 +4201,8 @@ h3,
 }
 
 .source-cited-card.highlighted {
-  border-color: var(--periwinkle);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.16);
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.18);
 }
 
 .indexed-passage-preview {
@@ -4217,12 +4222,12 @@ h3,
   padding: 2px 0;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--periwinkle-ink, #4f46e5);
+  color: var(--brand-orange-dark);
   cursor: pointer;
 }
 
 .markdown-link {
-  color: var(--periwinkle-ink, #4f46e5);
+  color: var(--brand-orange-dark);
   text-decoration: underline;
   overflow-wrap: anywhere;
 }
@@ -4245,8 +4250,8 @@ h3,
   padding: 6px 12px;
   margin-bottom: 6px;
   border-radius: 12px;
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid rgba(99, 102, 241, 0.28);
+  background: rgba(255, 107, 0, 0.1);
+  border: 1px solid rgba(255, 107, 0, 0.28);
   font-size: 0.8rem;
   color: var(--ink);
 }
@@ -4273,9 +4278,9 @@ h3,
 }
 
 .auto-send-toggle.active {
-  background: rgba(99, 102, 241, 0.14);
-  border-color: var(--periwinkle);
-  color: var(--ink);
+  background: rgba(255, 107, 0, 0.14);
+  border-color: var(--brand-orange);
+  color: var(--text);
 }
 
 .tts-player-bar {
@@ -4374,7 +4379,7 @@ h3,
 }
 
 .diag-value {
-  font-family: 'Outfit', inherit;
+  font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -5222,7 +5227,8 @@ h3,
   width: 82px;
   height: 82px;
   border-radius: 20px;
-  background: linear-gradient(145deg, #ebb4ff, var(--orchid));
+  background: linear-gradient(145deg, #ffe1cc, #ff934d);
+  color: #111110;
   border: 1.5px solid var(--ink-black);
   box-shadow: var(--shadow-depth-3);
   transform: rotate(-6deg);
@@ -5403,8 +5409,8 @@ h3,
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  color: #161827;
-  background: linear-gradient(155deg, #dceeff 0%, #eff3ff 54%, #dad5fc 100%);
+  color: #faf8f4;
+  background: radial-gradient(circle at 50% 56%, rgba(255, 107, 0, 0.28) 0%, #1a120c 46%, #0d0b0a 100%);
   border-right: 1px solid var(--border);
 }
 
@@ -5413,11 +5419,11 @@ h3,
   margin-bottom: 10px;
   padding: 4px 12px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.84);
-  border: 1px solid rgba(83, 116, 244, 0.24);
-  color: #1d4ed8;
+  background: rgba(255, 107, 0, 0.14);
+  border: 1px solid rgba(255, 147, 77, 0.34);
+  color: #ffb347;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .login-three-wrap {
@@ -5458,8 +5464,8 @@ h3,
 }
 
 .three-hero-canvas {
-  height: 235px;
-  background: radial-gradient(circle at 50% 45%, rgba(220, 238, 255, 0.72), rgba(248, 249, 252, 0.35));
+  height: 248px;
+  background: radial-gradient(circle at 52% 45%, rgba(255, 225, 204, 0.65), rgba(250, 248, 244, 0.35));
 }
 
 .three-login-canvas {
@@ -5467,8 +5473,19 @@ h3,
 }
 
 .three-orb-canvas {
-  width: 132px;
-  height: 132px;
+  width: 100%;
+  max-width: 152px;
+  height: 148px;
+}
+
+.ai-orb-xl .three-orb-canvas {
+  max-width: 248px;
+  height: 236px;
+}
+
+.haven-assistant-orb-mini .three-orb-canvas {
+  width: 68px;
+  height: 68px;
 }
 
 .login-hero-copy h1 {
@@ -8060,11 +8077,11 @@ html[data-theme='dark'] .svg-pkt-text {
 }
 
 /* ============================================================================
-   WORKSHOP AI — HAVEN-INSPIRED BOTANICAL & ARCHITECTURAL DESIGN LAYER
-   Unslop discipline by Damir Sokolovsky (@heydamir, CC BY 4.0)
+   WORKSHOP AI — EMBER 3D EDITION LAYER
+   Unslop craft discipline by Damir Sokolovsky (@heydamir, CC BY 4.0)
    ============================================================================ */
 
-/* Typography Discipline (Manrope headings/stats, quiet tabular figures) */
+/* Typography Discipline (Space Grotesk headings/stats, Geist UI/prose, JetBrains Mono meta) */
 h1,
 h2,
 h3,
@@ -8074,20 +8091,28 @@ h3,
 .landing-hero-title,
 .overview-greeting-title {
   font-family: var(--font-display);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.ember-highlight {
+  color: var(--brand-orange-dark);
+}
+
+html[data-theme='dark'] .ember-highlight {
+  color: var(--brand-orange-light);
 }
 
 .landing-hero-title {
   font-size: var(--text-hero);
-  line-height: 1.04;
-  font-weight: 500;
+  line-height: 1.02;
+  font-weight: 600;
   color: var(--text);
 }
 
 .overview-greeting-title {
   font-size: var(--text-greeting);
-  line-height: 1.15;
+  line-height: 1.14;
   margin: 0;
   color: var(--text);
 }
@@ -8095,7 +8120,7 @@ h3,
 .stat-tile-value,
 .kpi-value {
   font-size: var(--text-stat);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
@@ -8106,96 +8131,129 @@ h3,
   -webkit-text-fill-color: currentColor;
 }
 
-/* Remove legacy decorative gradient text/blobs/glows */
+/* Remove legacy decorative gradient blobs/glows */
 .omega-ambient-canvas,
 .omega-blob {
   display: none !important;
 }
 
-.haven-ambient-backdrop {
+.ember-ambient-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.34), transparent 52%),
+  background: radial-gradient(circle at 20% 10%, rgba(255, 225, 204, 0.45), transparent 52%),
     var(--canvas-bg);
 }
 
-html[data-theme='dark'] .haven-ambient-backdrop {
-  background: radial-gradient(circle at 18% 12%, rgba(49, 94, 71, 0.14), transparent 48%),
+html[data-theme='dark'] .ember-ambient-backdrop {
+  background: radial-gradient(circle at 18% 12%, rgba(255, 107, 0, 0.09), transparent 48%),
     var(--canvas-bg);
 }
 
-/* Non-Blocking Haven Deep-Forest Cinematic Brand Introduction (0-1420ms) */
-.haven-cinematic-intro {
+/* Non-Blocking GPU-Keyframed Ember Cinematic Introduction (0–1600ms, Section 10) */
+.ember-cinematic-intro {
   position: fixed;
   inset: 0;
   z-index: 95;
-  background: #1c3526;
+  background: #111110;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  opacity: 1;
-  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: emberIntroShell 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.haven-cinematic-intro.exiting {
-  opacity: 0;
-  transform: scale(1.02);
-}
-
-.haven-intro-glow {
+.ember-intro-ambient {
   position: absolute;
-  width: min(640px, 86vw);
-  height: min(640px, 86vw);
+  width: min(680px, 90vw);
+  height: min(680px, 90vw);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(153, 200, 164, 0.24) 0%, rgba(49, 94, 71, 0.12) 48%, transparent 72%);
-  animation: havenIntroGlow 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: radial-gradient(circle, rgba(255, 107, 0, 0.34) 0%, rgba(194, 65, 12, 0.14) 46%, transparent 72%);
+  animation: emberIntroGlow 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.haven-intro-lockup {
+.ember-intro-stage {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  color: #fafbf8;
+  color: #faf8f4;
   text-align: center;
-  animation: havenIntroLockup 820ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
-.haven-intro-lockup .workshop-logo-mark {
-  animation: havenIntroUnfold 760ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+.ember-intro-logo-wrap {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 24px;
+  border-radius: 22px;
 }
 
-.haven-intro-lockup .workshop-wordmark {
-  font-size: 1.75rem;
-  font-weight: 500;
-  color: #fafbf8;
+.ember-intro-logo-wrap .workshop-logo-lockup {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
 }
 
-.haven-intro-sub {
+.ember-intro-logo-wrap .workshop-logo-text-group {
+  align-items: center;
+  text-align: center;
+  animation: emberIntroWordmark 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ember-intro-logo-wrap .workshop-logo-mark {
+  animation: emberIntroUnfold 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ember-intro-beam {
+  position: absolute;
+  inset: 0;
+  width: 52%;
+  background: linear-gradient(90deg, transparent, rgba(255, 107, 0, 0.65), rgba(255, 179, 71, 0.85), transparent);
+  pointer-events: none;
+  animation: emberIntroBeam 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ember-intro-logo-wrap .workshop-wordmark {
+  font-size: 1.9rem;
+  font-weight: 600;
+  color: #faf8f4;
+}
+
+.ember-intro-sub {
   margin: 0;
-  font-size: 0.92rem;
-  color: rgba(250, 251, 248, 0.78);
-  animation: havenEnter 460ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
+  font-size: 0.94rem;
+  color: rgba(250, 248, 244, 0.82);
+  animation: emberIntroWordmark 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes havenIntroGlow {
-  from { opacity: 0; transform: scale(0.82); }
-  to { opacity: 1; transform: scale(1); }
+@keyframes emberIntroShell {
+  0%, 81% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.02); }
 }
 
-@keyframes havenIntroUnfold {
-  from { opacity: 0; transform: scale(0.76) rotate(-28deg); }
-  to { opacity: 1; transform: scale(1) rotate(0deg); }
+@keyframes emberIntroGlow {
+  0% { opacity: 0.25; transform: scale(0.8); }
+  16%, 81% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.06); }
 }
 
-@keyframes havenIntroLockup {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes emberIntroUnfold {
+  0%, 15% { opacity: 0; transform: scale(0.7) rotate(-36deg); }
+  41%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes emberIntroBeam {
+  0%, 40% { opacity: 0; transform: translateX(-140%) skewX(-18deg); }
+  45% { opacity: 1; }
+  63%, 100% { opacity: 0; transform: translateX(260%) skewX(-18deg); }
+}
+
+@keyframes emberIntroWordmark {
+  0%, 58% { opacity: 0; transform: translateY(8px); }
+  74%, 100% { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes havenEnter {
@@ -8207,22 +8265,36 @@ html[data-theme='dark'] .haven-ambient-backdrop {
   animation: havenEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger-i, 0) * 52ms) both;
 }
 
-/* Original Botanical Brand Mark */
+/* Precision Ember Brand Mark */
 .workshop-logo-lockup {
   display: inline-flex;
   align-items: center;
   gap: 10px;
 }
 
+.workshop-logo-text-group {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.workshop-tagline {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #ffb347;
+  letter-spacing: 0.03em;
+}
+
 .workshop-logo-mark {
-  color: var(--forest);
+  color: var(--text);
   flex-shrink: 0;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .workshop-logo-lockup.inverted .workshop-logo-mark,
 .workshop-logo-lockup.inverted .workshop-wordmark {
-  color: #fafbf8;
+  color: #faf8f4;
 }
 
 .haven-brand-btn:hover .workshop-logo-mark {
@@ -8855,10 +8927,10 @@ html[data-theme='dark'] .tone-sage { color: var(--sage); }
 }
 
 .haven-bar-fill.active.striped {
-  background-color: var(--forest);
+  background-color: var(--brand-orange);
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(255, 255, 255, 0.16) 0 2px,
+    rgba(255, 255, 255, 0.24) 0 2px,
     transparent 2px 9px
   );
 }
@@ -9000,8 +9072,8 @@ html[data-theme='dark'] .tone-sage { color: var(--sage); }
 }
 
 html[data-theme='dark'] .haven-active-chip {
-  background: #263d2f;
-  color: #b5dec0;
+  background: rgba(255, 133, 51, 0.2);
+  color: #ffb347;
 }
 
 .haven-row-arrow {
@@ -9202,44 +9274,80 @@ html[data-theme='dark'] .haven-active-chip {
   color: var(--text-muted);
 }
 
-/* Haven Login Split */
+/* Haven/Ember Login Split — Sculptural Deep Charcoal + Ember Vortex */
+.login-canvas-bg,
+.login-page-shell,
+.creative-login-page {
+  background:
+    repeating-conic-gradient(from 18deg at 34% 52%, rgba(255, 107, 0, 0.16) 0deg 5deg, rgba(17, 17, 16, 0.04) 5deg 13deg),
+    radial-gradient(ellipse at 32% 46%, rgba(194, 65, 12, 0.56) 0%, #1a110b 45%, #0a0908 100%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 28px 20px;
+}
+
+.login-canvas-bg .login-spatial-shell {
+  margin: 0 auto;
+}
+
+.login-canvas-bg .login-split-card {
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 147, 77, 0.16);
+}
+
 .login-visual-panel {
-  background: radial-gradient(circle at 26% 24%, #315e47 0%, #1c3526 70%);
-  color: #fafbf8;
+  background: radial-gradient(circle at 52% 54%, rgba(255, 107, 0, 0.28) 0%, #1a120c 44%, #0c0a09 100%);
+  color: #faf8f4;
   border-right: 1px solid var(--border);
 }
 
 .login-visual-panel h1,
 .login-visual-panel p {
-  color: #fafbf8;
+  color: #faf8f4;
 }
 
 .login-visual-panel p {
   opacity: 0.86;
 }
 
+.login-ember-framed-copy {
+  position: relative;
+  z-index: 2;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 248, 240, 0.14);
+  background: linear-gradient(180deg, rgba(17, 17, 16, 0.56), rgba(17, 17, 16, 0.78));
+  backdrop-filter: blur(8px);
+}
+
 .login-universe-tag {
-  background: rgba(250, 251, 248, 0.14);
-  border-color: rgba(250, 251, 248, 0.24);
-  color: #fafbf8;
+  background: rgba(255, 107, 0, 0.16);
+  border-color: rgba(255, 147, 77, 0.34);
+  color: #ffb347;
 }
 
 .login-micro-badge {
-  background: rgba(250, 251, 248, 0.14);
-  border-color: rgba(250, 251, 248, 0.22);
-  color: #fafbf8;
+  background: rgba(255, 248, 240, 0.1);
+  border-color: rgba(255, 248, 240, 0.2);
+  color: #faf8f4;
 }
 
 .login-auth-panel {
-  background: var(--surface-subtle);
+  background: var(--surface);
+}
+
+.login-input:focus {
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.16);
 }
 
 .login-auth-panel h2 {
-  font-size: 1.65rem;
-  font-weight: 500;
+  font-size: 1.75rem;
+  font-weight: 600;
 }
 
-/* Landing Showcase Quiet Haven Cards */
+/* Landing Showcase Cards */
 .haven-showcase-primary,
 .haven-showcase-card {
   background: var(--surface);
@@ -9248,26 +9356,40 @@ html[data-theme='dark'] .haven-active-chip {
   box-shadow: var(--shadow-sm);
 }
 
-.accent-forest-deep {
-  background: #1c3526;
-  color: #fafbf8;
-  border-color: rgba(250, 251, 248, 0.14);
+.accent-forest-deep,
+.ember-spotlight-card {
+  background: radial-gradient(circle at 88% 18%, rgba(255, 107, 0, 0.22), transparent 52%), #141413;
+  color: #faf8f4;
+  border-color: rgba(255, 147, 77, 0.22);
 }
 
-.accent-forest-deep p {
-  color: rgba(250, 251, 248, 0.84);
+.accent-forest-deep p,
+.ember-spotlight-card p,
+.ember-spotlight-card .muted-sm {
+  color: rgba(250, 248, 244, 0.78);
 }
 
-.haven-step-sage { background: var(--pale-sage); color: var(--forest-deep); }
+.ember-spotlight-card h3 {
+  color: #ffffff;
+}
+
+.ember-spotlight-card .haven-tag-quiet {
+  color: #ffb347;
+}
+
+.haven-step-sage { background: var(--pale-sage); color: var(--brand-orange-ink); }
 .haven-step-lavender { background: var(--lavender-tint); color: var(--text); }
 .haven-step-sand { background: var(--sand-tint); color: var(--text); }
 .haven-step-blue { background: var(--powder-blue-tint); color: var(--text); }
 
-/* Document Card Spines in Haven Botanical Palette */
+/* Document Card Spines in Ember Porcelain Palette */
 .doc-cover-spine.spine-pdf { background: var(--pale-sage-soft); color: var(--text); }
 .doc-cover-spine.spine-txt { background: var(--powder-blue-tint); color: var(--text); }
 .doc-cover-spine.spine-pasted { background: var(--sand-tint); color: var(--text); }
-.doc-card.doc-active { border-color: var(--forest); }
+.doc-card.doc-active {
+  border-color: var(--brand-orange);
+  box-shadow: 0 8px 24px rgba(255, 107, 0, 0.12);
+}
 
 /* Flat, Crisp, Readable AI Chat Workspace */
 .chat-knowledge-layout,
@@ -9295,41 +9417,42 @@ html[data-theme='dark'] .haven-active-chip {
 }
 
 .msg-user {
-  background: var(--pale-sage);
+  background: #fff1e5;
   color: var(--text);
   font-weight: 500;
 }
 
 html[data-theme='dark'] .msg-user {
-  background: #24382c;
-  color: #edf0ed;
+  background: #382416;
+  color: #f6f3ee;
 }
 
 .citation-chip {
   background: var(--pale-sage-soft);
   border-color: var(--verified-border);
-  color: var(--forest-deep);
+  color: var(--brand-orange-ink);
 }
 
 html[data-theme='dark'] .citation-chip {
-  background: #203126;
-  color: var(--sage);
+  background: #2b1d14;
+  border-color: rgba(255, 147, 77, 0.34);
+  color: var(--brand-amber);
 }
 
 .citation-chip.selected {
-  background: var(--forest);
-  color: #fafbf8;
-  border-color: var(--forest);
+  background: var(--brand-orange);
+  color: #111110;
+  border-color: var(--brand-orange);
 }
 
-/* AIOrb Soft Botanical Framing */
+/* AIOrb Ember Amber-Glass Framing */
 .ai-orb-card {
   background: var(--surface-subtle);
   border: 1px solid var(--border);
 }
 
 .orb-glow {
-  background: radial-gradient(circle, rgba(153, 200, 164, 0.36), rgba(49, 94, 71, 0.08) 64%, transparent 74%);
+  background: radial-gradient(circle, rgba(255, 107, 0, 0.32), rgba(194, 65, 12, 0.08) 64%, transparent 74%);
 }
 
 /* =========================================================
@@ -9455,13 +9578,25 @@ html[data-theme='dark'] .citation-chip {
     gap: 6px;
   }
   .status-pill {
-    max-width: 104px;
+    max-width: 112px;
     padding: 4px 8px;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
   }
   .btn-pill-cta {
     padding: 6px 11px;
     font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .status-pill {
+    max-width: 82px;
+  }
+  .haven-user-chip {
+    display: none;
+  }
+  .btn-pill-cta {
+    padding: 6px 9px;
   }
 }
 
@@ -9495,13 +9630,201 @@ html[data-theme='dark'] .citation-chip {
   }
 }
 
+/* =========================================================
+   Ember Dark-Graphite Vertical Navigation Rail (Matches Visual Reference)
+   ========================================================= */
+.haven-rail-col.ember-graphite-rail .haven-rail-brand-row {
+  background: #141413;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  padding: 6px;
+  box-shadow: 0 10px 28px rgba(17, 17, 16, 0.22);
+}
+
+.haven-rail-col.ember-graphite-rail.expanded .haven-rail-brand-row {
+  border-radius: 18px;
+  padding: 8px 10px;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-expand-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(250, 248, 244, 0.8);
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-expand-btn:hover {
+  background: rgba(255, 107, 0, 0.22);
+  color: #ffffff;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-vertical-rail,
+.haven-rail-col.ember-graphite-rail .haven-rail-footer {
+  background: #141413;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 16px 38px rgba(17, 17, 16, 0.24);
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item {
+  color: rgba(250, 248, 244, 0.72);
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item:hover {
+  background: rgba(255, 107, 0, 0.16);
+  color: #faf8f4;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active,
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active:hover {
+  background: var(--brand-orange);
+  color: #111110;
+  box-shadow: 0 6px 18px rgba(255, 107, 0, 0.34);
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-count {
+  background: #ff934d;
+  color: #111110;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active .haven-rail-count {
+  background: #111110;
+  color: #ff934d;
+}
+
+/* Global Interactive Ember Button Physics (Zero Nesting, Zero Click Blocking) */
+.ember-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ember-btn-content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ember-btn-icon,
+.ember-btn-trailing {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ember-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(255, 107, 0, 0.22), 0 2px 6px rgba(17, 17, 16, 0.08);
+}
+
+.ember-btn:hover:not(:disabled) .ember-btn-trailing {
+  transform: translateX(3px);
+}
+
+.ember-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  box-shadow: 0 3px 10px rgba(17, 17, 16, 0.14);
+}
+
+.btn-graphite,
+.ember-graphite {
+  background: #111110;
+  color: #ffffff;
+  border-color: #111110;
+}
+
+.btn-graphite:hover:not(:disabled),
+.ember-graphite:hover:not(:disabled) {
+  background: #242321;
+  box-shadow: 0 10px 24px rgba(17, 17, 16, 0.24);
+}
+
+.ember-btn-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(108deg, transparent 22%, rgba(255, 147, 77, 0.38) 48%, rgba(255, 255, 255, 0.25) 54%, transparent 78%);
+  transform: translateX(-125%);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ember-btn:hover:not(:disabled) .ember-btn-sheen,
+.ember-btn.is-loading .ember-btn-sheen {
+  transform: translateX(125%);
+}
+
+.ember-btn-ripple {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+  animation: emberRippleBurst 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes emberRippleBurst {
+  0% { transform: scale(0.4); opacity: 0.72; }
+  100% { transform: scale(11); opacity: 0; }
+}
+
+/* Custom Generation Stepper Controls */
+.gen-step-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease, border-color 140ms ease;
+}
+
+.gen-step-btn:hover:not(:disabled) {
+  background: var(--brand-peach);
+  border-color: var(--brand-orange);
+}
+
+.gen-step-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.gen-step-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gen-exact-num {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Reduced Motion & Essential Mode Strict Overrides */
 @media (prefers-reduced-motion: reduce) {
-  .haven-cinematic-intro,
-  .haven-intro-glow,
-  .haven-intro-lockup,
-  .haven-intro-lockup .workshop-logo-mark,
-  .haven-intro-sub,
+  .ember-cinematic-intro,
+  .ember-intro-ambient,
+  .ember-intro-logo-wrap .workshop-logo-mark,
+  .ember-intro-beam,
+  .ember-intro-logo-wrap .workshop-logo-text-group,
+  .ember-intro-sub,
+  .ember-btn,
+  .ember-btn-sheen,
+  .ember-btn-ripple,
   .haven-stagger,
   .haven-bar-fill,
   .haven-donut-seg,
@@ -9512,11 +9835,15 @@ html[data-theme='dark'] .citation-chip {
   }
 }
 
-html[data-graphics='essential'] .haven-cinematic-intro,
-html[data-graphics='essential'] .haven-intro-glow,
-html[data-graphics='essential'] .haven-intro-lockup,
-html[data-graphics='essential'] .haven-intro-lockup .workshop-logo-mark,
-html[data-graphics='essential'] .haven-intro-sub,
+html[data-graphics='essential'] .ember-cinematic-intro,
+html[data-graphics='essential'] .ember-intro-ambient,
+html[data-graphics='essential'] .ember-intro-logo-wrap .workshop-logo-mark,
+html[data-graphics='essential'] .ember-intro-beam,
+html[data-graphics='essential'] .ember-intro-logo-wrap .workshop-logo-text-group,
+html[data-graphics='essential'] .ember-intro-sub,
+html[data-graphics='essential'] .ember-btn,
+html[data-graphics='essential'] .ember-btn-sheen,
+html[data-graphics='essential'] .ember-btn-ripple,
 html[data-graphics='essential'] .haven-stagger,
 html[data-graphics='essential'] .haven-bar-fill,
 html[data-graphics='essential'] .haven-donut-seg,

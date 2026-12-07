@@ -133,7 +133,7 @@ export default function OverviewDashboard({
   const latestRecPct =
     latestTotalCount > 0 ? Math.round((latestDoneCount / latestTotalCount) * 100) : 0;
 
-  // Honest progress visualization using Haven muted multi-hue segments
+  // Honest progress visualization using Ember orange + amber + graphite ramp
   let donutTitle = 'Study progress';
   let donutTotalLabel = 'No activity yet';
   let donutPct = 0;
@@ -144,16 +144,16 @@ export default function OverviewDashboard({
     donutTotalLabel = `${latestDoneCount}/${latestTotalCount} steps`;
     donutPct = latestRecPct;
     donutSegments = [
-      { label: 'Completed steps', count: latestDoneCount, color: '#99C8A4' },
-      { label: 'Remaining steps', count: Math.max(0, latestTotalCount - latestDoneCount), color: '#C1D8DF' },
+      { label: 'Completed steps', count: latestDoneCount, color: '#FF6B00' },
+      { label: 'Remaining steps', count: Math.max(0, latestTotalCount - latestDoneCount), color: '#E6DFD7' },
     ];
   } else if (flashcardsTotal > 0) {
     donutTitle = 'Flashcard Deck Progress';
     donutTotalLabel = `${flashcardsReviewed}/${flashcardsTotal} cards`;
     donutPct = Math.round((flashcardsReviewed / flashcardsTotal) * 100);
     donutSegments = [
-      { label: 'Reviewed cards', count: flashcardsReviewed, color: '#99C8A4' },
-      { label: 'Due / unreviewed', count: Math.max(0, flashcardsTotal - flashcardsReviewed), color: '#B6B0D8' },
+      { label: 'Reviewed cards', count: flashcardsReviewed, color: '#FF6B00' },
+      { label: 'Due / unreviewed', count: Math.max(0, flashcardsTotal - flashcardsReviewed), color: '#FFB347' },
     ];
   } else if (documents.length > 1) {
     const pdfCount = documents.filter((d) => d.source_type === 'pdf').length;
@@ -163,9 +163,9 @@ export default function OverviewDashboard({
     donutTotalLabel = `${documents.length} sources`;
     donutPct = 100;
     donutSegments = [
-      { label: 'PDF handouts', count: pdfCount, color: '#99C8A4' },
-      { label: 'TXT notes', count: txtCount, color: '#B6B0D8' },
-      { label: 'Pasted text', count: pastedCount, color: '#DDD2A9' },
+      { label: 'PDF handouts', count: pdfCount, color: '#FF6B00' },
+      { label: 'TXT notes', count: txtCount, color: '#FFB347' },
+      { label: 'Pasted text', count: pastedCount, color: '#C2410C' },
     ].filter((s) => s.count > 0);
   }
 
@@ -477,9 +477,9 @@ export default function OverviewDashboard({
               )}
             </section>
 
-            {/* Compact Next Step / Recommended Revision Card */}
+            {/* Dark Graphite Spotlight Next Step / Continue Learning Card */}
             {(weakTopic || adaptiveAction || latestRecovery) && (
-              <section className="haven-card haven-continue-strip" aria-label="Recommended revision">
+              <section className="haven-card haven-continue-strip ember-spotlight-card" aria-label="Recommended revision">
                 <div className="haven-continue-copy">
                   <span className="haven-tag-quiet">
                     {weakTopic || adaptiveAction ? 'Recommended next' : 'Continue learning'}

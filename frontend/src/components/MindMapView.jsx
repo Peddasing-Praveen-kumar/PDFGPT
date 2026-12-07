@@ -16,7 +16,7 @@ import { detectWebGLSupport } from './spatial/three/webglCapability';
 
 const ThreeMindMapScene = lazy(() => import('./spatial/three/ThreeMindMapScene'));
 
-const LIGHT_BRANCH_PALETTE = ['#DFE8DF', '#F1EFF8', '#EEF5F7', '#F7F4E9', '#F9F1EC'];
+const LIGHT_BRANCH_PALETTE = ['#FFF4EB', '#FAF8F4', '#FFE1CC', '#FFF7E8', '#F3EEE8'];
 
 function collectDescendants(rootId, rawEdges) {
   const hidden = new Set();
@@ -94,29 +94,29 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
           borderStyle: isInferred ? 'dashed' : 'solid',
           borderWidth: isRoot ? '2px' : '1.5px',
           borderColor: isInferred
-            ? '#a47936'
+            ? '#B45309'
             : isRoot
               ? isDark
-                ? '#99C8A4'
-                : '#315E47'
+                ? '#FF934D'
+                : '#FF6B00'
               : isDark
                 ? accentBg
-                : '#E3E6DF',
+                : '#E6DFD7',
           background: isRoot
             ? isDark
-              ? '#315E47'
-              : '#1C3526'
+              ? '#C2410C'
+              : '#111110'
             : isDark
-              ? '#1B221E'
+              ? '#1B1917'
               : accentBg,
           color: isRoot
-            ? '#FAFBF8'
+            ? '#FAF8F4'
             : isDark
-              ? '#EDF0ED'
-              : '#151815',
+              ? '#F6F3EE'
+              : '#242321',
           fontWeight: isRoot ? 600 : 500,
           fontSize: '13.5px',
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontFamily: "'Geist Variable', 'Geist', sans-serif",
           width: 210,
           textAlign: 'center',
           boxShadow: isDark
@@ -140,13 +140,13 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
         type: 'smoothstep',
         animated: false,
         style: {
-          stroke: inferred ? '#a47936' : isDark ? '#88BC97' : '#315E47',
+          stroke: inferred ? '#B45309' : isDark ? '#FF934D' : '#C2410C',
           strokeWidth: 1.8,
           strokeDasharray: inferred ? '6 4' : undefined,
         },
-        labelStyle: { fontSize: 11.5, fontWeight: 500, fill: isDark ? '#EDF0ED' : '#151815' },
+        labelStyle: { fontSize: 11.5, fontWeight: 500, fill: isDark ? '#F6F3EE' : '#242321' },
         labelBgStyle: {
-          fill: isDark ? '#1B221E' : '#FFFFFF',
+          fill: isDark ? '#1B1917' : '#FFFFFF',
           fillOpacity: 0.96,
         },
         labelBgPadding: [6, 3],
@@ -431,11 +431,11 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
                       setActiveCitation(node.data.raw?.citations?.[0] || null);
                     }}
                   >
-                    <Background color={isDark ? '#26302A' : '#D5D8D0'} gap={18} size={1.2} />
+                    <Background color={isDark ? '#2A2622' : '#E6DFD7'} gap={18} size={1.2} />
                     <MiniMap
-                      nodeColor={isDark ? '#88BC97' : '#315E47'}
-                      maskColor={isDark ? 'rgba(15, 19, 16, 0.72)' : 'rgba(234, 234, 229, 0.6)'}
-                      style={{ backgroundColor: isDark ? '#151A17' : '#FAFBF8' }}
+                      nodeColor={isDark ? '#FF934D' : '#FF6B00'}
+                      maskColor={isDark ? 'rgba(15, 14, 13, 0.72)' : 'rgba(243, 238, 232, 0.6)'}
+                      style={{ backgroundColor: isDark ? '#151412' : '#FAF8F4' }}
                     />
                     <Controls />
                   </ReactFlow>

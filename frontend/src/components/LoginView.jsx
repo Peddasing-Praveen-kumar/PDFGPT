@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import WorkshopLogo from './bento/WorkshopLogo';
 import KnowledgeCube from './spatial/KnowledgeCube';
 import { FloatingDocumentStack, FloatingScoreTile, FloatingVerifiedPill } from './spatial/FloatingDocument';
+import { GraphiteButton } from './spatial/EmberButton';
 import { useMotionPreferences } from './spatial/MotionPreferences';
 import { detectWebGLSupport } from './spatial/three/webglCapability';
 import { loginDemoStudent, loginStudent, registerStudent } from '../api';
@@ -91,19 +92,17 @@ export default function LoginView({
             <WorkshopLogo size={36} inverted />
           </div>
 
-          <div className="login-hero-copy">
-            <span className="login-universe-tag">Workshop AI · Grounded Academic Workspace</span>
-            <h1>Your notes. Your scores. Only yours.</h1>
-            <p>
-              Sign in to access your handouts, grounded chat citations, SM-2 flashcards,
-              recovery timelines, and recorded quiz telemetry.
-            </p>
+          <div className="login-hero-copy login-ember-framed-copy">
+            <span className="login-universe-tag">Workshop AI · Ember 3D Edition</span>
+            <h1>Knowledge starts here.</h1>
+            <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
+            <p>Your notes. Your progress. Your learning space.</p>
           </div>
 
           {useThreeLogin ? (
             <div className="login-three-wrap">
               <Suspense fallback={loginSpatialFallback}>
-                <ThreeLoginScene fallback={loginSpatialFallback} />
+                <ThreeLoginScene fallback={loginSpatialFallback} submitting={submitting} />
               </Suspense>
               <div className="login-spatial-pill-row" aria-label="Workspace highlights">
                 <span className="login-micro-badge">PDF &amp; TXT</span>
@@ -227,25 +226,24 @@ export default function LoginView({
               </div>
             )}
 
-            <button
+            <GraphiteButton
               type="submit"
-              className="btn btn-primary login-submit-btn"
+              loading={submitting}
               disabled={submitting}
               aria-busy={submitting}
+              className="login-submit-btn"
+              icon={<Lock size={15} />}
+              trailingIcon={!submitting ? <ArrowRight size={15} /> : null}
               data-testid="login-submit-btn"
             >
-              {submitting ? <Loader2 size={16} className="spin" /> : <Lock size={15} />}
-              <span>
-                {submitting
-                  ? mode === 'register'
-                    ? 'Creating private workspace…'
-                    : 'Signing in…'
-                  : mode === 'register'
-                    ? 'Create account'
-                    : 'Sign in'}
-              </span>
-              {!submitting && <ArrowRight size={15} />}
-            </button>
+              {submitting
+                ? mode === 'register'
+                  ? 'Creating private workspace…'
+                  : 'Signing in…'
+                : mode === 'register'
+                  ? 'Create account'
+                  : 'Sign in'}
+            </GraphiteButton>
           </form>
 
           {demoEnabled && demoAccounts.length > 0 && (

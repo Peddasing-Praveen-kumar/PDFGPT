@@ -207,12 +207,12 @@ export default function FloatingNav({
 
   return (
     <>
-      {/* Desktop Floating Vertical Navigation Rail */}
+      {/* Desktop Floating Dark Graphite Vertical Navigation Rail */}
       <aside
-        className={`haven-rail-col ${railExpanded ? 'expanded' : ''}`}
+        className={`haven-rail-col ember-graphite-rail ${railExpanded ? 'expanded' : ''}`}
         aria-label="Primary vertical navigation"
       >
-        {/* Top Botanical Logo + Expand Toggle */}
+        {/* Top Precision Aperture Logo + Expand Toggle */}
         <div className="haven-rail-brand-row">
           <button
             type="button"
@@ -221,7 +221,7 @@ export default function FloatingNav({
             aria-label="View Workshop AI landing tour"
             title="View Workshop AI landing tour"
           >
-            <WorkshopLogo size={30} showWordmark={railExpanded} />
+            <WorkshopLogo size={30} showWordmark={railExpanded} inverted />
           </button>
 
           <button
@@ -457,7 +457,9 @@ export default function FloatingNav({
                     }}
                     data-testid={`graphics-mode-${m}`}
                   >
-                    <span style={{ textTransform: 'capitalize' }}>{m}</span>
+                    <span style={{ textTransform: 'capitalize' }}>
+                      {m === 'immersive' ? 'Cinematic' : m}
+                    </span>
                     <small className="muted-sm" style={{ marginLeft: 'auto' }}>
                       {m === 'essential' ? 'Static' : m === 'balanced' ? 'CSS 3D' : 'Full 3D'}
                     </small>

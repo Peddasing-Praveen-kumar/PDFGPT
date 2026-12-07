@@ -9,7 +9,7 @@ export default function ProgressRing({
   size = 112,
   strokeWidth = 14,
   trackColor = 'var(--surface-muted)',
-  strokeColor = 'var(--forest)',
+  strokeColor = 'var(--brand-orange)',
   label = 'Progress',
   sublabel = 'Completed',
   segments = null,

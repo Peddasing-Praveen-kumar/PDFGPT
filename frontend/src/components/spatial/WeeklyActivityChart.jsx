@@ -12,7 +12,7 @@ function toDayIndex(iso) {
 }
 
 /**
- * WeeklyActivityChart — Haven-inspired bar chart backed strictly by recorded
+ * WeeklyActivityChart — Ember orange-accented bar chart backed strictly by recorded
  * database timestamps (documents, quizzes, recovery sessions, conversations).
  * Zero fabricated data: shows resting baseline if 0 events exist.
  */

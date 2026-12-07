@@ -18,8 +18,8 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
-  const tickColor = isDark ? '#B7BEB8' : '#656961';
-  const gridColor = isDark ? 'rgba(237,240,237,0.1)' : '#E3E6DF';
+  const tickColor = isDark ? '#C4BDB4' : '#65605B';
+  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E6DFD7';
 
   useEffect(() => {
     let active = true;
@@ -39,11 +39,11 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   const fcData =
     data && data.flashcards_total > 0
       ? [
-          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#99C8A4' },
+          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#FF6B00' },
           {
             name: 'Remaining',
             value: Math.max(0, data.flashcards_total - data.flashcards_reviewed),
-            fill: isDark ? '#26302A' : '#B6B0D8',
+            fill: isDark ? '#382416' : '#E6DFD7',
           },
         ]
       : [];
@@ -104,14 +104,14 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                           <Bar
                             dataKey="quiz_avg_pct"
                             name="Quiz Accuracy (%)"
-                            fill="#315E47"
+                            fill="#FF6B00"
                             radius={[8, 8, 0, 0]}
                             isAnimationActive
                           >
                             {data.topic_performance.map((entry, idx) => (
                               <Cell
                                 key={entry.topic}
-                                fill={idx === 0 ? '#315E47' : '#99C8A4'}
+                                fill={idx === 0 ? '#FF6B00' : '#FFB347'}
                               />
                             ))}
                           </Bar>

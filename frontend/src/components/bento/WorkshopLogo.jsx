@@ -1,7 +1,11 @@
 import React from 'react';
 
-const RAYS = Array.from({ length: 18 }, (_, i) => i * 20);
+const APERTURE_TICKS = [0, 45, 90, 135, 180, 225, 270, 315];
 
+/**
+ * Original Workshop AI — Ember geometric precision mark:
+ * Calibrated aperture ring with orbital ticks around an inner faceted amber prism core.
+ */
 export default function WorkshopLogo({
   size = 34,
   showWordmark = true,
@@ -19,20 +23,41 @@ export default function WorkshopLogo({
         aria-hidden="true"
       >
         <g transform="translate(20 20)">
-          {RAYS.map((deg, idx) => (
+          <circle
+            cx="0"
+            cy="0"
+            r="15.5"
+            stroke="currentColor"
+            strokeOpacity="0.24"
+            strokeWidth="1.4"
+          />
+          <circle
+            cx="0"
+            cy="0"
+            r="11.2"
+            stroke="#FF6B00"
+            strokeWidth="1.8"
+            strokeDasharray="19 8"
+          />
+          {APERTURE_TICKS.map((deg, idx) => (
             <line
               key={deg}
               x1="0"
-              y1={idx % 2 === 0 ? '-6.2' : '-8.4'}
+              y1={idx % 2 === 0 ? '-13.2' : '-14.2'}
               x2="0"
-              y2={idx % 2 === 0 ? '-17.5' : '-14.8'}
+              y2={idx % 2 === 0 ? '-17.5' : '-16.6'}
               transform={`rotate(${deg})`}
-              stroke="currentColor"
-              strokeWidth={idx % 2 === 0 ? '2' : '1.45'}
+              stroke={idx % 2 === 0 ? '#FF6B00' : 'currentColor'}
+              strokeOpacity={idx % 2 === 0 ? '0.95' : '0.45'}
+              strokeWidth={idx % 2 === 0 ? '1.9' : '1.3'}
               strokeLinecap="round"
             />
           ))}
-          <circle cx="0" cy="0" r="3.4" stroke="currentColor" strokeWidth="1.9" fill="none" />
+          <polygon
+            points="0,-5.4 5.4,0 0,5.4 -5.4,0"
+            fill="#FF6B00"
+          />
+          <circle cx="0" cy="0" r="1.9" fill={inverted ? '#111110' : '#FAF8F4'} />
         </g>
       </svg>
       {showWordmark && (

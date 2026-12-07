@@ -17,6 +17,7 @@ import {
 import AIOrb from './bento/AIOrb';
 import KnowledgeCube from './spatial/KnowledgeCube';
 import { FloatingDocumentStack } from './spatial/FloatingDocument';
+import { EmberPrimaryButton, GlassButton } from './spatial/EmberButton';
 import { useMotionPreferences } from './spatial/MotionPreferences';
 import { detectWebGLSupport } from './spatial/three/webglCapability';
 
@@ -89,14 +90,20 @@ export default function LandingView({
               </p>
 
               <div className="landing-cta-group">
-                <button type="button" className="btn btn-primary btn-lg" onClick={onStartLearning}>
-                  <span>Start learning</span>
-                  <ArrowRight size={17} />
-                </button>
-                <button type="button" className="btn btn-secondary btn-lg" onClick={onTriggerUpload}>
-                  <Upload size={17} />
-                  <span>Upload handout</span>
-                </button>
+                <EmberPrimaryButton
+                  size="lg"
+                  onClick={onStartLearning}
+                  trailingIcon={<ArrowRight size={17} />}
+                >
+                  Start learning
+                </EmberPrimaryButton>
+                <GlassButton
+                  size="lg"
+                  onClick={onTriggerUpload}
+                  icon={<Upload size={17} />}
+                >
+                  Upload handout
+                </GlassButton>
               </div>
               {onOpenPasteModal && (
                 <div className="landing-inline-alt">

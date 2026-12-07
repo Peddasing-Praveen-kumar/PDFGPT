@@ -19,8 +19,8 @@ export default function EvalLabView({ theme = 'light' }) {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
-  const tickColor = isDark ? '#D1D5DB' : '#111111';
-  const gridColor = isDark ? '#2C3447' : '#E5E7EB';
+  const tickColor = isDark ? '#C4BDB4' : '#65605B';
+  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E6DFD7';
 
   useEffect(() => {
     let active = true;
@@ -193,21 +193,21 @@ export default function EvalLabView({ theme = 'light' }) {
                       <Bar
                         dataKey="recall_at_1"
                         name="Recall@1"
-                        fill={isDark ? '#88BC97' : '#315E47'}
+                        fill={isDark ? '#FF934D' : '#FF6B00'}
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="recall_at_3"
                         name="Recall@3"
-                        fill="#99C8A4"
+                        fill="#FFB347"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="mrr"
                         name="MRR"
-                        fill="#B6B0D8"
+                        fill={isDark ? '#80786F' : '#242321'}
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
@@ -229,14 +229,14 @@ export default function EvalLabView({ theme = 'light' }) {
                       <Bar
                         dataKey="p50_latency_ms"
                         name="Median (p50)"
-                        fill="#315E47"
+                        fill="#FF6B00"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="p95_latency_ms"
                         name="p95"
-                        fill="#DDD2A9"
+                        fill="#242321"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, SlidersHorizontal, Square } from 'lucide-react';
+import { ChevronDown, ChevronRight, Minus, Plus, SlidersHorizontal, Square } from 'lucide-react';
 
 const PREF_PREFIX = 'workshop_studio_prefs_v8_';
 
@@ -112,6 +112,15 @@ export default function GenerationConfig({
             </div>
 
             <div className="gen-exact-input-wrap">
+              <button
+                type="button"
+                className="gen-step-btn"
+                aria-label={`Decrease ${quantity.label}`}
+                disabled={Number(quantity.value) <= quantity.min}
+                onClick={() => quantity.onChange(Math.max(quantity.min, (Number(quantity.value) || quantity.min) - 1))}
+              >
+                <Minus size={13} />
+              </button>
               <input
                 id={quantity.id}
                 type="number"
@@ -124,6 +133,15 @@ export default function GenerationConfig({
                 onChange={(e) => quantity.onDraftChange ? quantity.onDraftChange(e.target.value) : quantity.onChange(Number(e.target.value))}
                 aria-invalid={Boolean(qtyValid?.error)}
               />
+              <button
+                type="button"
+                className="gen-step-btn"
+                aria-label={`Increase ${quantity.label}`}
+                disabled={Number(quantity.value) >= quantity.max}
+                onClick={() => quantity.onChange(Math.min(quantity.max, (Number(quantity.value) || quantity.min) + 1))}
+              >
+                <Plus size={13} />
+              </button>
               <span className="gen-unit-tag">{quantity.unitLabel || 'items'}</span>
             </div>
           </div>

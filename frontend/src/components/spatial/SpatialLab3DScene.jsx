@@ -76,7 +76,7 @@ export default function SpatialLab3DScene({
       ctx.clearRect(0, 0, w, h);
 
       // Subtle floor depth grid
-      ctx.strokeStyle = 'rgba(84, 120, 244, 0.14)';
+      ctx.strokeStyle = 'rgba(194, 65, 12, 0.14)';
       ctx.lineWidth = 1;
       for (let g = -2; g <= 2; g += 1) {
         const a = project(g, -1.6, -2, w, h, yaw, pitch);
@@ -96,17 +96,17 @@ export default function SpatialLab3DScene({
 
       if (lab === 'subnet') {
         const nodes = [
-          { label: 'Client Host', x: -2.1, y: 0.2, z: -0.6, color: '#97A9FA' },
-          { label: `Gateway ${subnetData?.network || 'Subnet'}`, x: 0, y: 0.7, z: 0.4, color: '#F3C65D' },
-          { label: 'Switch Core', x: 2.0, y: 0.1, z: -0.5, color: '#BCE5D7' },
-          { label: `Broadcast`, x: 0.1, y: -0.9, z: 1.4, color: '#FFD2BA' },
+          { label: 'Client Host', x: -2.1, y: 0.2, z: -0.6, color: '#FFE1CC' },
+          { label: `Gateway ${subnetData?.network || 'Subnet'}`, x: 0, y: 0.7, z: 0.4, color: '#FF6B00' },
+          { label: 'Switch Core', x: 2.0, y: 0.1, z: -0.5, color: '#FFB347' },
+          { label: `Broadcast`, x: 0.1, y: -0.9, z: 1.4, color: '#FAF8F4' },
         ];
         const links = [
           [0, 1],
           [1, 2],
           [1, 3],
         ];
-        ctx.strokeStyle = '#5478F4';
+        ctx.strokeStyle = '#C2410C';
         ctx.lineWidth = 2;
         links.forEach(([i, j]) => {
           const p1 = project(nodes[i].x, nodes[i].y, nodes[i].z, w, h, yaw, pitch);
@@ -138,8 +138,8 @@ export default function SpatialLab3DScene({
           ctx.arc(n.p.sx, n.p.sy, 14 * n.p.scale, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#161525';
-          ctx.font = '600 11px Plus Jakarta Sans, sans-serif';
+          ctx.fillStyle = '#242321';
+          ctx.font = '600 11px Geist Variable, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(n.label, n.p.sx, n.p.sy - 18);
         });
@@ -150,7 +150,7 @@ export default function SpatialLab3DScene({
           const ny = ((pt.mpg - 22) / 12) * 1.4;
           const nz = ((idx % 3) - 1) * 0.55;
           const pr = project(nx, ny, nz, w, h, yaw, pitch);
-          ctx.fillStyle = '#315E47';
+          ctx.fillStyle = '#FF6B00';
           ctx.beginPath();
           ctx.arc(pr.sx, pr.sy, 5.5 * pr.scale, 0, Math.PI * 2);
           ctx.fill();
@@ -158,7 +158,7 @@ export default function SpatialLab3DScene({
         // Regression plane spine
         const l1 = project(-2.1, 1.0, 0, w, h, yaw, pitch);
         const l2 = project(2.1, -1.0, 0, w, h, yaw, pitch);
-        ctx.strokeStyle = '#99C8A4';
+        ctx.strokeStyle = '#242321';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(l1.sx, l1.sy);
@@ -187,15 +187,15 @@ export default function SpatialLab3DScene({
         Object.entries(coords).forEach(([k, xyz]) => {
           const p = project(...xyz, w, h, yaw, pitch);
           const visited = traversalOrder.includes(k);
-          ctx.fillStyle = visited ? '#5478F4' : '#FFFFFF';
-          ctx.strokeStyle = '#161525';
+          ctx.fillStyle = visited ? '#FF6B00' : '#FFFFFF';
+          ctx.strokeStyle = '#242321';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, 14 * p.scale, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = visited ? '#FFFFFF' : '#161525';
-          ctx.font = '700 12px Outfit, sans-serif';
+          ctx.fillStyle = visited ? '#111110' : '#242321';
+          ctx.font = '700 12px Space Grotesk Variable, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(k, p.sx, p.sy);
