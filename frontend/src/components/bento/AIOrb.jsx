@@ -64,6 +64,8 @@ export default function AIOrb({
   const svgOrbCore = (
     <div className="orb-core-wrap">
       <div className="orb-glow" />
+      <div className="orb-3d-orbit o1" />
+      <div className="orb-3d-orbit o2" />
       <svg viewBox="0 0 180 180" className="orb-ribbons-svg" fill="none">
         <defs>
           <radialGradient id="orbInnerGrad" cx="42%" cy="38%" r="60%">
@@ -142,6 +144,10 @@ export default function AIOrb({
           <span className="orb-dot d2" />
           <span className="orb-dot d3" />
           <span className="orb-dot d4" />
+          <span className="orb-spark s1" />
+          <span className="orb-spark s2" />
+          <span className="orb-spark s3" />
+          <span className="orb-spark s4" />
         </div>
 
         {useThreeOrb ? (
@@ -170,7 +176,9 @@ export default function AIOrb({
 
       {(caption || omegaState !== 'IDLE') && (
         <div className="ai-orb-caption" role="status" aria-live="polite">
-          <span>{caption || ORB_STATE_LABELS[omegaState]}</span>
+          <span key={`${omegaState}:${caption || ''}`} className="orb-status-swap">
+            {caption || ORB_STATE_LABELS[omegaState]}
+          </span>
         </div>
       )}
 

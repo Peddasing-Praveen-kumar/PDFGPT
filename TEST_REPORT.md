@@ -3,7 +3,7 @@
 ## 1. Automated Backend Suite (`pytest`)
 
 Executed after final backend edits (`cd backend; .\.venv\Scripts\python.exe -m pytest -p no:faulthandler -q`):
-- **Result:** **`53 passed, 1 warning in 56.09s`** (exit `0`; single warning is upstream `fastapi.telemetry._api` deprecation notice regarding `opentelemetry._logs`).
+- **Result:** **`53 passed, 1 warning in 71.19s`** (exit `0`; single warning is upstream `fastapi.telemetry._api` deprecation notice regarding `opentelemetry._logs`). Note: an earlier collection pass hit a transient Windows `_swigfaiss` DLL initialization error under memory pressure; repeating the exact `pytest -p no:faulthandler -q` command passed `53/53` cleanly.
 - **Suites Covered (`13` test files, zero failures / zero skips):**
   - Core & prior feature suites (`49` tests): `test_api.py`, `test_parser.py`, `test_vector_store.py`, `test_real_embeddings.py`, `test_llm_citations.py`, `test_workshop_ai_v3.py`, `test_workshop_ai_v52.py`, `test_phase1_provider_reliability.py`, `test_phase2_rag_accuracy.py`, `test_phase4_whisper_voice.py`, `test_phase5_studio_upgrades.py`, `test_phase6_public_research.py`, `test_phase7_auth_security.py`, `test_phase8_custom_generation.py`.
   - **New OMEGA V6.0 Backend Suite (`backend/tests/test_omega_v6.py`, `4` multi-scenario tests):**
@@ -17,7 +17,7 @@ Executed after final backend edits (`cd backend; .\.venv\Scripts\python.exe -m p
 ## 2. Automated Frontend Suite & Production Build (`vitest` & `vite build`)
 
 Executed solo outside parent-dir sandbox scan (`cd frontend; npm test -- --run` and `npm run build`) after final frontend & CSS edits:
-- **Vitest Result:** **`Test Files 12 passed (12), Tests 42 passed (42) in 12.60s`** (exit `0`).
+- **Vitest Result:** **`Test Files 12 passed (12), Tests 42 passed (42) in 16.05s`** (exit `0`).
   - Baseline suites (`37` tests across `11` files): `App.test.jsx` (`2`), `WorkshopAI.test.jsx` (`6`), `WorkshopAI_v52.test.jsx` (`6`), `WorkshopAI_v60_Phase1`..`Phase6` (`15`), `WorkshopAI_v70_Spatial.test.jsx` (`4`), `WorkshopAI_v80_Spatial.test.jsx` (`4`).
   - **New OMEGA V6.0 Suite (`frontend/src/__tests__/OmegaV6.test.jsx`, `5` tests):**
     1. `OrbStateController` 10-state normalization + `AnimatedCounter` frame-0 synchronous rendering (`03`, `54%`).
@@ -25,7 +25,7 @@ Executed solo outside parent-dir sandbox scan (`cd frontend; npm test -- --run` 
     3. Synchronized `LessonPlayer` build, Next/Prev step progression, captions, and checkpoint reveal.
     4. `VoiceTutorView` half-duplex interrupt-to-speak (`speechSynthesis.cancel` before `SpeechRecognition.start`), Voice Settings drawer, query submission, and `POST /api/tutor/session-event` cleanup on `"End Session"`.
     5. `ChatPanel` 10-mode selector + inline `Visualize`, plus `TutorNotesView` Exam Coach, Audio Briefing (`Narrated using single browser speech voice`), and Whiteboard tabs.
-- **Vite Production Build:** **`3324 modules transformed`**, built cleanly in **`29.52s`** (exit `0`).
+- **Vite Production Build:** **`3325 modules transformed`**, built cleanly in **`26.52s`** (exit `0`, base entry `index-6i7inNwK.js`: **`535.16 kB`** / `167.53 kB` gzip).
 
 ---
 

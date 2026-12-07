@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -96,6 +96,9 @@ export default function FloatingNav({
   const studioWrapperRef = useRef(null);
   const insightsWrapperRef = useRef(null);
   const mobileToggleRef = useRef(null);
+  const navBarRef = useRef(null);
+  const navTabRefs = useRef({});
+  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0, visible: false });
 
   const [studioOpen, setStudioOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
@@ -175,6 +178,39 @@ export default function FloatingNav({
   const isStudioActive = ['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs', 'lessons', 'voice_tutor'].includes(activeView);
   const isInsightsActive = ['research', 'analytics', 'eval', 'diagnostics'].includes(activeView);
 
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const key = isStudioActive
+        ? 'studio'
+        : isInsightsActive
+          ? 'insights'
+          : ['overview', 'documents', 'chat'].includes(activeView)
+            ? activeView
+            : null;
+      const navEl = navBarRef.current;
+      const targetEl = key ? navTabRefs.current[key] : null;
+      if (navEl && targetEl) {
+        const navRect = navEl.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+        if (targetRect.width > 0) {
+          setIndicatorStyle({
+            left: Math.round((targetRect.left - navRect.left) * 10) / 10,
+            width: Math.round(targetRect.width * 10) / 10,
+            visible: true,
+          });
+          return;
+        }
+      }
+      setIndicatorStyle((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+    };
+    updateIndicator();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', updateIndicator);
+      return () => window.removeEventListener('resize', updateIndicator);
+    }
+    return undefined;
+  }, [activeView, docCount, isInsightsActive, isStudioActive]);
+
   const navigateStudioItem = (item) => {
     setStudioOpen(false);
     setMobileMenuOpen(false);
@@ -235,9 +271,22 @@ export default function FloatingNav({
           </div>
         </div>
 
-        {/* Center: Floating Soft Gray Pill Navigation */}
-        <nav className="floating-pill-nav" aria-label="Primary navigation">
+        {/* Center: Floating Soft Gray Pill Navigation with Live Sliding Indicator */}
+        <nav
+          ref={navBarRef}
+          className={`floating-pill-nav ${indicatorStyle.visible ? 'has-indicator' : ''}`}
+          aria-label="Primary navigation"
+        >
+          <span
+            className={`nav-sliding-indicator ${indicatorStyle.visible ? 'visible' : ''}`}
+            style={{
+              width: `${indicatorStyle.width}px`,
+              transform: `translateX(${indicatorStyle.left}px)`,
+            }}
+            aria-hidden="true"
+          />
           <button
+            ref={(el) => { navTabRefs.current.overview = el; }}
             type="button"
             className={`nav-pill-btn sidebar-nav-item ${activeView === 'overview' ? 'active' : ''}`}
             onClick={() => onSelectView('overview')}
@@ -248,6 +297,7 @@ export default function FloatingNav({
           </button>
 
           <button
+            ref={(el) => { navTabRefs.current.documents = el; }}
             type="button"
             className={`nav-pill-btn sidebar-nav-item ${activeView === 'documents' ? 'active' : ''}`}
             onClick={() => onSelectView('documents')}
@@ -259,6 +309,7 @@ export default function FloatingNav({
           </button>
 
           <button
+            ref={(el) => { navTabRefs.current.chat = el; }}
             type="button"
             className={`nav-pill-btn sidebar-nav-item ${activeView === 'chat' ? 'active' : ''}`}
             onClick={() => onSelectView('chat')}
@@ -270,6 +321,7 @@ export default function FloatingNav({
 
           <div className="nav-dropdown-wrap" ref={studioWrapperRef}>
             <button
+              ref={(el) => { navTabRefs.current.studio = el; }}
               type="button"
               className={`nav-pill-btn ${isStudioActive ? 'active' : ''}`}
               onClick={() => {
@@ -286,7 +338,7 @@ export default function FloatingNav({
 
             {studioOpen && (
               <div className="nav-dropdown-menu" role="menu" aria-label="Learning Studio modules">
-                {studioItems.map((item) => {
+                {studioItems.map((item, sIdx) => {
                   const Icon = item.icon;
                   const active =
                     item.view === 'studio'
@@ -297,7 +349,8 @@ export default function FloatingNav({
                       key={item.id}
                       type="button"
                       role="menuitem"
-                      className={`dropdown-item-btn ${active ? 'active' : ''}`}
+                      style={{ '--i': sIdx }}
+                      className={`dropdown-item-btn studio-stagger-item ${active ? 'active' : ''}`}
                       onClick={() => navigateStudioItem(item)}
                     >
                       <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
@@ -313,6 +366,7 @@ export default function FloatingNav({
 
           <div className="nav-dropdown-wrap" ref={insightsWrapperRef}>
             <button
+              ref={(el) => { navTabRefs.current.insights = el; }}
               type="button"
               className={`nav-pill-btn ${isInsightsActive ? 'active' : ''}`}
               onClick={() => {
@@ -412,12 +466,14 @@ export default function FloatingNav({
 
           <button
             type="button"
-            className="icon-pill-btn"
+            className="icon-pill-btn theme-toggle-btn"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            <span key={theme} className="theme-icon-swap">
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </span>
           </button>
 
           <div className="model-wrapper" ref={graphicsWrapperRef}>

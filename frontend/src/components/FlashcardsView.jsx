@@ -409,6 +409,18 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
           </button>
         </form>
 
+        {loading && (
+          <div className="fc-shimmer-stack" aria-hidden="true" data-testid="flashcard-generating-stack">
+            <div className="fc-shimmer-card s1" />
+            <div className="fc-shimmer-card s2" />
+            <div className="fc-shimmer-card s3">
+              <div className="fc-shimmer-line w-40" />
+              <div className="fc-shimmer-line w-85" />
+              <div className="fc-shimmer-line w-65" />
+            </div>
+          </div>
+        )}
+
         {current ? (
           <div className="flashcard-stage">
             <div className="flashcard-meta-bar">
@@ -446,7 +458,10 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
             </div>
 
             <div
-              className="flashcard-3d-stage"
+              key={current.card_id}
+              className={`flashcard-3d-stage ${isFlatFlip ? 'flat' : ''} ${
+                safeIdx % 2 === 0 ? 'fc-swap-a' : 'fc-swap-b'
+              }`}
               data-testid="flashcard-3d-stage"
               onTouchStart={(e) => {
                 touchStartXRef.current = e.touches?.[0]?.clientX ?? null;

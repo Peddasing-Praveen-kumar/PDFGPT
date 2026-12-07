@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   useSpeechRecognition,
   useSpeechSynthesis,
@@ -46,7 +46,7 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import AIOrb from './bento/AIOrb';
-import VisualExplanationRenderer from './visuals/VisualExplanationRenderer';
+const VisualExplanationRenderer = lazy(() => import('./visuals/VisualExplanationRenderer'));
 import { fetchDocumentSuggestions, generateVisualExplanation } from '../api';
 
 function deriveGroundedStarterQuestions(activeDoc) {
@@ -541,6 +541,21 @@ export default function ChatPanel({
               </div>
             </div>
           )}
+
+          <div className="memory-depth-widget" aria-label="Follow-up conversation memory">
+            <div className="memory-depth-head">
+              <span>Follow-up memory</span>
+              <strong>
+                {Math.min(6, messages.filter((m) => m.kind === 'user' || m.kind === 'assistant').length)} / 6 turns
+              </strong>
+            </div>
+            <div className="memory-depth-bars" aria-hidden="true">
+              {[0, 1, 2].map((barIdx) => {
+                const turns = messages.filter((m) => m.kind === 'user' || m.kind === 'assistant').length;
+                return <i key={barIdx} className={turns > barIdx * 2 ? 'active' : ''} />;
+              })}
+            </div>
+          </div>
         </aside>
       )}
 
@@ -926,7 +941,7 @@ export default function ChatPanel({
 
                 if (msg.kind === 'user') {
                   return (
-                    <div key={msg.id} className="msg-row msg-row-user">
+                    <div key={msg.id} className="msg-row msg-row-user omega-bubble-in">
                       <div className="msg-bubble msg-user">
                         <span>{msg.content}</span>
                         {!isAsking && (
@@ -997,7 +1012,7 @@ export default function ChatPanel({
                   (msg.grounded ? EVIDENCE_BADGES.supported : EVIDENCE_BADGES.insufficient);
 
                 return (
-                  <div key={msg.id} className="msg-row msg-row-assistant">
+                  <div key={msg.id} className="msg-row msg-row-assistant omega-bubble-in">
                     <div className="msg-bubble msg-assistant" data-testid="assistant-message">
                       <div className="msg-meta-top">
                         <div className="msg-meta-left">
@@ -1233,19 +1248,21 @@ export default function ChatPanel({
 
                       {(inlineVisuals[msg.id] || msg.visualSpec) && (
                         <div className="chat-inline-visual-wrap">
-                          <VisualExplanationRenderer
-                            visualSpec={inlineVisuals[msg.id] || msg.visualSpec}
-                            onSelectVisualType={async (nextType) => {
-                              const spec = await generateVisualExplanation({
-                                question: msg.content.slice(0, 120),
-                                answer_text: msg.content,
-                                doc_ids: msg.docId ? [msg.docId] : [],
-                                preferred_type: nextType,
-                                language,
-                              });
-                              setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
-                            }}
-                          />
+                          <Suspense fallback={<div className="view-skeleton">Loading visual diagram…</div>}>
+                            <VisualExplanationRenderer
+                              visualSpec={inlineVisuals[msg.id] || msg.visualSpec}
+                              onSelectVisualType={async (nextType) => {
+                                const spec = await generateVisualExplanation({
+                                  question: msg.content.slice(0, 120),
+                                  answer_text: msg.content,
+                                  doc_ids: msg.docId ? [msg.docId] : [],
+                                  preferred_type: nextType,
+                                  language,
+                                });
+                                setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
+                              }}
+                            />
+                          </Suspense>
                         </div>
                       )}
 
@@ -1287,8 +1304,15 @@ export default function ChatPanel({
                       <span>
                         {streamingDraft
                           ? 'Streaming unverified draft (citations verified once complete)…'
-                          : 'Searching notes via Hybrid RAG and verifying citations…'}
+                          : 'Searching notes via Hybrid RAG and verifying citations'}
                       </span>
+                      {!streamingDraft && (
+                        <span className="omega-dots" aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      )}
                     </div>
                     {streamingDraft && <pre className="stream-preview">{formatStreamingPreview(streamingDraft)}</pre>}
                   </div>

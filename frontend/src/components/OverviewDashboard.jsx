@@ -12,9 +12,11 @@ import {
   GitBranch,
   GraduationCap,
   Layers,
+  Lock,
   MessageSquareText,
   Send,
   Sparkles,
+  Star,
   Target,
   Upload,
 } from 'lucide-react';
@@ -241,6 +243,9 @@ export default function OverviewDashboard({
                 : activeDoc
                   ? `Workspace: ${activeDoc.filename}`
                   : 'Ready to study your notes'}
+              <span className="greeting-wave-star" aria-hidden="true">
+                <Star size={24} fill="#F8D64E" stroke="#14121C" strokeWidth={1.6} />
+              </span>
             </h1>
             <p className="overview-greeting-sub">
               <strong>Master every workshop.</strong>{' '}
@@ -251,6 +256,10 @@ export default function OverviewDashboard({
           </div>
 
           <div className="greeting-actions-bar">
+            <span className="overview-privacy-badge" title="Your documents, chats, and progress stay scoped to your account">
+              <Lock size={13} />
+              <span>Only your files and scores</span>
+            </span>
             {activeDoc ? (
               <div className="active-context-pill" title={`Indexed from ${activeDoc.filename}`}>
                 <CheckCircle2 size={14} />
@@ -599,7 +608,10 @@ export default function OverviewDashboard({
                   </p>
                 </div>
                 <div className="star-orbit-wrap" aria-hidden="true">
-                  <MilestoneStarIllustration className="milestone-svg" />
+                  <span className="star-orbit-ringd" />
+                  <span className="star-orbit-core">
+                    <MilestoneStarIllustration className="milestone-svg" />
+                  </span>
                 </div>
               </div>
 

@@ -33,4 +33,4 @@ All 15 protected core modules & deployment manifests remain completely unmodifie
 
 - Preserved registered student accounts: `24501a05h5@pvpsit.ac.in`, `24510a05h9@pvpsit.ac.in`, `aarav@student.edu`, `meera@student.edu`.
 - Preserved workspaces & uploaded documents (`ws_zldo5vp9`: `WEEk-8(Linear-D4).pdf`; `ws_rg434yr5`: `CN Lab Manual (1) (2).pdf`; `ws_demo_aarav`: `Unit-4 Network Layer.pdf`).
-- Synthetic E2E artifacts cleaned (`ws_e2e%`: `conversations: 3`, `messages: 22`, `study_events: 11` removed cleanly).
+- Synthetic E2E artifacts cleaned (`ws_e2e%`: `conversations: 6`, `messages: 44`, `study_events: 22` removed cleanly across the final Playwright sweeps).

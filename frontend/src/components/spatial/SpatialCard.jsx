@@ -50,6 +50,8 @@ export default function SpatialCard({
     const py = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
     const ry = ((px - 0.5) * 2 * maxTilt).toFixed(2);
     const rx = ((0.5 - py) * 2 * maxTilt).toFixed(2);
+    const tx = ((px - 0.5) * 2).toFixed(3);
+    const ty = ((py - 0.5) * 2).toFixed(3);
     const glareX = `${Math.round(px * 100)}%`;
     const glareY = `${Math.round(py * 100)}%`;
 
@@ -58,6 +60,8 @@ export default function SpatialCard({
       if (!cardRef.current) return;
       cardRef.current.style.setProperty('--tilt-rx', `${rx}deg`);
       cardRef.current.style.setProperty('--tilt-ry', `${ry}deg`);
+      cardRef.current.style.setProperty('--tx', tx);
+      cardRef.current.style.setProperty('--ty', ty);
       cardRef.current.style.setProperty('--glare-x', glareX);
       cardRef.current.style.setProperty('--glare-y', glareY);
       cardRef.current.style.setProperty('--glare-opacity', '1');
@@ -70,6 +74,8 @@ export default function SpatialCard({
     if (cardRef.current) {
       cardRef.current.style.setProperty('--tilt-rx', '0deg');
       cardRef.current.style.setProperty('--tilt-ry', '0deg');
+      cardRef.current.style.setProperty('--tx', '0');
+      cardRef.current.style.setProperty('--ty', '0');
       cardRef.current.style.setProperty('--glare-opacity', '0');
     }
   };

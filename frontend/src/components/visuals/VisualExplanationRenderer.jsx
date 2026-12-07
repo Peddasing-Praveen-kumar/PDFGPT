@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -12,16 +12,8 @@ import {
   RotateCcw,
   ShieldAlert,
 } from 'lucide-react';
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+
+const MathCurveChart = lazy(() => import('./MathCurveChart'));
 
 function OsDeadlockVisual({ spec, externalHighlight }) {
   const [released, setReleased] = useState(null); // null | 'R1' | 'R2'
@@ -697,26 +689,12 @@ export default function VisualExplanationRenderer({
           </div>
         );
       }
-      case 'math_graph': {
-        const pts = Array.isArray(diagramSpec.points) ? diagramSpec.points : [];
+      case 'math_graph':
         return (
-          <div className="omega-math-chart" style={{ width: '100%', height: 220 }} data-testid="visual-math-graph">
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={pts} margin={{ top: 10, right: 16, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                <XAxis dataKey="x" name={diagramSpec.x_label || 'x'} />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Line type="monotone" dataKey="y" name={diagramSpec.series_a || 'Series A'} stroke="#5b6df6" strokeWidth={2.5} dot={{ r: 3 }} />
-                {pts.some((p) => typeof p.baseline === 'number') && (
-                  <Line type="monotone" dataKey="baseline" name={diagramSpec.series_b || 'Baseline'} stroke="#22c55e" strokeDasharray="4 4" strokeWidth={2} />
-                )}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <Suspense fallback={<div className="view-skeleton">Loading curve chart…</div>}>
+            <MathCurveChart diagramSpec={diagramSpec} />
+          </Suspense>
         );
-      }
       case 'sequence':
         return <SequenceVisual spec={diagramSpec} />;
       case 'concept_map':

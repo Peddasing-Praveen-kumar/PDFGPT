@@ -2,24 +2,26 @@
 
 ## 1. Vite Production Bundle Split (`vite build`)
 
-Executed on `vite v6.4.6` (`3324` modules transformed in **`29.52s`**, exit `0`):
+Executed on `vite v6.4.6` (`3325` modules transformed in **`26.52s`**, exit `0`):
 - **Core Entry & Styles:**
-  - `dist/assets/index-DHb0PNDY.js`: **`1,008.64 kB`** (`303.54 kB` gzip)
-  - `dist/assets/index-DRGDzXru.css`: **`119.06 kB`** (`22.17 kB` gzip)
+  - `dist/assets/index-6i7inNwK.js`: **`535.16 kB`** (`167.53 kB` gzip) — slimmed down from `1,008.64 kB` (`303.54 kB` gzip) by lazy-loading `VisualExplanationRenderer` (`21.18 kB` / `6.36 kB` gzip) and isolating Recharts curve rendering into `MathCurveChart.jsx` (`22.18 kB` / `7.07 kB` gzip) + `CartesianChart` (`397.41 kB` / `113.43 kB` gzip).
+  - `dist/assets/index-a8xms75g.css`: **`130.76 kB`** (`24.44 kB` gzip)
   - Self-hosted Latin fonts (`.woff2`): `Outfit` (`600`, `700`), `Plus Jakarta Sans` (`400`, `500`, `600`, `700`), `JetBrains Mono` (`400`).
-- **Lazy Route & 3D Code-Split Chunks (`React.lazy`):**
-  - `SpatialCanvasWrapper`: **`847.75 kB`** (`228.40 kB` gzip) — contains Three.js / React Three Fiber runtime loaded ONLY when WebGL-capable non-Essential scenes mount.
-  - `MindMapView`: `248.52 kB` (`85.13 kB` gzip) + `15.14 kB` CSS
-  - `BarChart` (`recharts`): `27.66 kB` (`9.45 kB` gzip)
-  - `AnalyticsView`: `28.14 kB` (`9.17 kB` gzip)
+- **Lazy Route, Diagram & 3D Code-Split Chunks (`React.lazy`):**
+  - `SpatialCanvasWrapper`: **`847.79 kB`** (`228.42 kB` gzip) — contains Three.js / React Three Fiber runtime loaded ONLY when WebGL-capable non-Essential scenes mount.
+  - `CartesianChart` (`recharts`): **`397.41 kB`** (`113.43 kB` gzip)
+  - `MindMapView`: `248.58 kB` (`85.15 kB` gzip) + `15.14 kB` CSS
+  - `AnalyticsView`: `28.19 kB` (`9.16 kB` gzip)
+  - `BarChart` (`recharts`): `27.68 kB` (`9.46 kB` gzip)
   - `TutorNotesView`: `25.16 kB` (`6.84 kB` gzip)
-  - `OverviewDashboard`: `21.94 kB` (`6.41 kB` gzip)
-  - `VoiceTutorView`: `16.06 kB` (`5.32 kB` gzip)
-  - `LessonPlayer`: `11.35 kB` (`4.01 kB` gzip)
-  - `ThreeIntelligenceOrb`: `6.59 kB` (`2.48 kB` gzip)
-  - `ThreeMindMapScene`: `45.28 kB` (`14.42 kB` gzip)
-
-*(Optimization note: Core `index` bundle grew alongside eager `VisualExplanationRenderer` diagram/chart imports inside `ChatPanel`; a follow-up optimization can lazy-load `recharts` inside `VisualExplanationRenderer` when `visual_type === "math_graph"` to slim the base entry chunk.)*
+  - `OverviewDashboard`: `23.03 kB` (`6.82 kB` gzip)
+  - `MathCurveChart`: `22.18 kB` (`7.07 kB` gzip)
+  - `VisualExplanationRenderer`: `21.18 kB` (`6.36 kB` gzip)
+  - `VoiceTutorView`: `16.17 kB` (`5.38 kB` gzip)
+  - `FlashcardsView`: `13.99 kB` (`4.94 kB` gzip)
+  - `LessonPlayer`: `11.39 kB` (`4.03 kB` gzip)
+  - `ThreeIntelligenceOrb`: `6.63 kB` (`2.49 kB` gzip)
+  - `ThreeMindMapScene`: `45.32 kB` (`14.43 kB` gzip)
 
 ---
 
