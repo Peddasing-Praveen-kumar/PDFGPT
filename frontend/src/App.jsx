@@ -5,6 +5,7 @@ import {
   fetchConversations,
   fetchDocuments,
   fetchHealth,
+  fetchModels,
   sendChatQuestion,
   sendMessageFeedback,
   streamChatQuestion,
@@ -16,6 +17,7 @@ import PasteNotesModal from './components/PasteNotesModal';
 import SourcePanel from './components/SourcePanel';
 import FloatingNav from './components/bento/FloatingNav';
 import StudioSubNav from './components/bento/StudioSubNav';
+import CommandPalette from './components/CommandPalette';
 
 const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
 const LandingView = lazy(() => import('./components/LandingView'));
@@ -25,10 +27,13 @@ const QuizLabView = lazy(() => import('./components/QuizLabView'));
 const FlashcardsView = lazy(() => import('./components/FlashcardsView'));
 const MindMapView = lazy(() => import('./components/MindMapView'));
 const TutorNotesView = lazy(() => import('./components/TutorNotesView'));
+const ConceptLabView = lazy(() => import('./components/ConceptLabView'));
+const ResearchView = lazy(() => import('./components/ResearchView'));
 const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
 const EvalLabView = lazy(() => import('./components/EvalLabView'));
+const DiagnosticsView = lazy(() => import('./components/DiagnosticsView'));
 
-const STUDIO_VIEWS = new Set(['recovery', 'quiz', 'flashcards', 'mindmap', 'studio']);
+const STUDIO_VIEWS = new Set(['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs']);
 
 function makeId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -131,7 +136,25 @@ export default function App() {
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [defaultModelId, setDefaultModelId] = useState('openai/gpt-oss-20b');
   const [modelId, setModelId] = useState('openai/gpt-oss-20b');
+  const [availableModels, setAvailableModels] = useState([]);
   const [groqKeyConfigured, setGroqKeyConfigured] = useState(null);
+  const [features, setFeatures] = useState({
+    whisper_transcription: true,
+    public_research: true,
+    concept_labs: true,
+  });
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onGlobalKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, []);
 
   const abortControllerRef = useRef(null);
   const abortReasonRef = useRef('stop');
@@ -162,13 +185,17 @@ export default function App() {
 
   const refreshLibraryAndConversations = async () => {
     try {
-      const [docsList, convList] = await Promise.all([
+      const [docsList, convList, modelCatalog] = await Promise.all([
         fetchDocuments(false).catch(() => []),
         fetchConversations().catch(() => []),
+        fetchModels(false).catch(() => null),
       ]);
       if (!mountedRef.current) return;
       if (Array.isArray(docsList)) setDocuments(docsList);
       if (Array.isArray(convList)) setConversations(convList);
+      if (modelCatalog && Array.isArray(modelCatalog.available_models)) {
+        setAvailableModels(modelCatalog.available_models);
+      }
     } catch {
       // Non-fatal background refresh
     }
@@ -185,6 +212,9 @@ export default function App() {
           setModelId(data.default_groq_model);
         }
         setGroqKeyConfigured(Boolean(data.groq_key_configured));
+        if (data.features && typeof data.features === 'object') {
+          setFeatures((prev) => ({ ...prev, ...data.features }));
+        }
         if (data.active_document) {
           setActiveDoc(data.active_document);
         }
@@ -447,6 +477,7 @@ export default function App() {
           content:
             err.message ||
             'Could not reach the answer service. Your notes are still loaded; please try again.',
+          partialDraft: err.partialDraft || '',
           failedQuestion: question,
         },
       ]);
@@ -520,14 +551,17 @@ export default function App() {
           <FloatingNav
             activeView={activeView}
             studioSubTab={studioSubTab}
+            features={features}
             onSelectView={setActiveView}
             onSelectStudioView={handleOpenStudioTab}
             onOpenLanding={() => setActiveView('landing')}
+            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
             activeDoc={activeDoc}
             docCount={documents.length}
             isUploading={isUploading}
             modelId={modelId}
             defaultModelId={defaultModelId}
+            availableModels={availableModels}
             onModelChange={setModelId}
             groqKeyConfigured={groqKeyConfigured}
             onUploadFile={handleUploadFile}
@@ -541,6 +575,7 @@ export default function App() {
               <StudioSubNav
                 activeView={activeView}
                 studioSubTab={studioSubTab}
+                conceptLabsEnabled={features.concept_labs !== false}
                 onSelectView={setActiveView}
                 onSelectStudioTab={handleOpenStudioTab}
               />
@@ -664,10 +699,19 @@ export default function App() {
                         modelId={modelId}
                       />
                     )}
+                    {activeView === 'labs' && features.concept_labs !== false && (
+                      <ConceptLabView activeDoc={activeDoc} documents={documents} modelId={modelId} />
+                    )}
+                    {activeView === 'research' && features.public_research !== false && (
+                      <ResearchView activeDoc={activeDoc} />
+                    )}
                     {activeView === 'analytics' && (
-                      <AnalyticsView activeDoc={activeDoc} theme={theme} />
+                      <AnalyticsView activeDoc={activeDoc} theme={theme} onNavigate={setActiveView} />
                     )}
                     {activeView === 'eval' && <EvalLabView theme={theme} />}
+                    {activeView === 'diagnostics' && (
+                      <DiagnosticsView modelId={modelId} onSelectModel={setModelId} />
+                    )}
                   </Suspense>
                 </ViewErrorBoundary>
               </motion.main>
@@ -676,10 +720,26 @@ export default function App() {
         </div>
 
         <PasteNotesModal
+          open={pasteModalOpen}
           isOpen={pasteModalOpen}
           isSubmitting={isUploading}
           onClose={() => setPasteModalOpen(false)}
           onSubmit={handlePasteSubmit}
+        />
+
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+          documents={documents}
+          conversations={conversations}
+          features={features}
+          theme={theme}
+          onSelectView={setActiveView}
+          onSelectStudioTab={handleOpenStudioTab}
+          onLoadConversation={handleLoadConversation}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onTriggerUpload={triggerHeaderUpload}
+          onOpenPasteModal={() => setPasteModalOpen(true)}
         />
       </div>
     </MotionConfig>

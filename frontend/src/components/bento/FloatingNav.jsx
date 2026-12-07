@@ -1,54 +1,62 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
   BookMarked,
+  BookOpen,
   BrainCircuit,
   CheckCircle2,
   ChevronDown,
   ClipboardPaste,
   Compass,
   Cpu,
+  FlaskConical,
   FolderOpen,
   GitBranch,
+  Globe2,
   GraduationCap,
   Layers,
   Loader2,
   Menu,
   MessageSquareText,
   Moon,
-  Sparkles,
+  Search,
   Sun,
   Upload,
   X,
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
 
-const STUDIO_ITEMS = [
+const BASE_STUDIO_ITEMS = [
   { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'yellow' },
   { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'orange' },
   { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'pink' },
   { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'lavender' },
-  { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor', icon: Sparkles, accent: 'mint' },
+  { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor', icon: BookOpen, accent: 'mint' },
   { id: 'studio-notes', view: 'studio', studioTab: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'yellow' },
 ];
 
-const INSIGHTS_ITEMS = [
+const BASE_INSIGHTS_ITEMS = [
   { id: 'analytics', label: 'Learning Analytics', icon: BarChart3 },
   { id: 'eval', label: 'RAG Evaluation Lab', icon: Cpu },
+  { id: 'diagnostics', label: 'API Diagnostics', icon: Activity },
 ];
 
 export default function FloatingNav({
   activeView,
   studioSubTab = 'tutor',
+  features = {},
   onSelectView,
   onSelectStudioView,
   onOpenLanding,
+  onOpenCommandPalette,
   activeDoc,
   docCount = 0,
   isUploading,
   modelId,
   defaultModelId,
+  availableModels = [],
   onModelChange,
   groqKeyConfigured,
   onUploadFile,
@@ -56,6 +64,20 @@ export default function FloatingNav({
   theme,
   onToggleTheme,
 }) {
+  const studioItems =
+    features.concept_labs !== false
+      ? [
+          ...BASE_STUDIO_ITEMS,
+          { id: 'labs', label: 'Concept Labs', icon: FlaskConical, accent: 'periwinkle' },
+        ]
+      : BASE_STUDIO_ITEMS;
+  const insightsItems =
+    features.public_research !== false
+      ? [
+          { id: 'research', label: 'Research & Glossary', icon: Globe2 },
+          ...BASE_INSIGHTS_ITEMS,
+        ]
+      : BASE_INSIGHTS_ITEMS;
   const fileInputRef = useRef(null);
   const modelWrapperRef = useRef(null);
   const studioWrapperRef = useRef(null);
@@ -122,8 +144,8 @@ export default function FloatingNav({
     setModelEditorOpen(false);
   };
 
-  const isStudioActive = ['recovery', 'quiz', 'flashcards', 'mindmap', 'studio'].includes(activeView);
-  const isInsightsActive = ['analytics', 'eval'].includes(activeView);
+  const isStudioActive = ['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs'].includes(activeView);
+  const isInsightsActive = ['research', 'analytics', 'eval', 'diagnostics'].includes(activeView);
 
   const navigateStudioItem = (item) => {
     setStudioOpen(false);
@@ -236,7 +258,7 @@ export default function FloatingNav({
 
             {studioOpen && (
               <div className="nav-dropdown-menu" role="menu" aria-label="Learning Studio modules">
-                {STUDIO_ITEMS.map((item) => {
+                {studioItems.map((item) => {
                   const Icon = item.icon;
                   const active =
                     item.view === 'studio'
@@ -279,7 +301,7 @@ export default function FloatingNav({
 
             {insightsOpen && (
               <div className="nav-dropdown-menu" role="menu" aria-label="Insights modules">
-                {INSIGHTS_ITEMS.map((item) => {
+                {insightsItems.map((item) => {
                   const Icon = item.icon;
                   const active = activeView === item.id;
                   return (
@@ -351,6 +373,18 @@ export default function FloatingNav({
 
           <button
             type="button"
+            className="icon-pill-btn cmd-k-trigger"
+            onClick={() => onOpenCommandPalette?.()}
+            aria-label="Open command palette"
+            title="Command Palette (Ctrl+K)"
+            data-testid="command-palette-trigger"
+          >
+            <Search size={14} />
+            <span className="cmd-k-kbd">⌘K</span>
+          </button>
+
+          <button
+            type="button"
             className="icon-pill-btn"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -390,8 +424,11 @@ export default function FloatingNav({
                 />
                 <datalist id="groq-model-suggestions">
                   <option value={defaultModelId} />
-                  <option value="openai/gpt-oss-120b" />
-                  <option value="qwen/qwen3.8-27b" />
+                  {availableModels
+                    .filter((m) => m && m !== defaultModelId && !m.startsWith('whisper-') && !m.includes('prompt-guard') && !m.includes('orpheus'))
+                    .map((m) => (
+                      <option key={m} value={m} />
+                    ))}
                 </datalist>
                 <div className="popover-actions">
                   <button
@@ -487,14 +524,14 @@ export default function FloatingNav({
                     onOpenLanding();
                   }}
                 >
-                  <Sparkles size={16} />
-                  <span>About workshop.</span>
+                  <BookOpen size={16} />
+                  <span>About Workshop AI</span>
                 </button>
               </div>
 
               <div className="mobile-drawer-group">
                 <span className="mobile-group-label">Learning Studio</span>
-                {STUDIO_ITEMS.map((item) => {
+                {studioItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
@@ -512,7 +549,7 @@ export default function FloatingNav({
 
               <div className="mobile-drawer-group">
                 <span className="mobile-group-label">Insights</span>
-                {INSIGHTS_ITEMS.map((item) => {
+                {insightsItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <button

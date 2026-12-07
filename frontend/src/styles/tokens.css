@@ -1,20 +1,22 @@
-/* Workshop AI 5.0 — Creative Bento Intelligence Design System Tokens */
+/* Workshop AI 6.0 — Unslop Editorial Bento Design System Tokens
+ * Spacing, typography, hairline borders, and quiet UI rhythm informed by Damir Sokolovsky's Unslop methodology (CC BY 4.0).
+ */
 
 :root {
   /* Brand & Reference Palette — Light Mode */
-  --canvas-blue: #d8e2fa;
+  --canvas-blue: #eef1f7;
   --surface: #ffffff;
-  --surface-subtle: #f3f3f3;
+  --surface-subtle: #f5f6fa;
   --surface-elevated: #ffffff;
-  --ink-black: #080808;
+  --ink-black: #0f1115;
 
-  --text: #111111;
-  --text-secondary: #4b5563;
-  --text-muted: #5b606c;
-  --text-on-subtle-muted: #4b5563;
+  --text: #171717;
+  --text-secondary: #525866;
+  --text-muted: #687082;
+  --text-on-subtle-muted: #525866;
 
-  --border: #e5e7eb;
-  --border-strong: #d1d5db;
+  --border: rgba(17, 17, 17, 0.09);
+  --border-strong: rgba(17, 17, 17, 0.16);
 
   /* Creative Bento Accents (paired strictly with dark readable --on-accent ink) */
   --periwinkle: #97b5fa;
@@ -121,13 +123,13 @@
   --surface-elevated: #171d2b;
   --ink-black: #080808;
 
-  --text: #f9fafb;
-  --text-secondary: #d1d5db;
-  --text-muted: #9ca3af;
-  --text-on-subtle-muted: #d1d5db;
+  --text: #f3f4f6;
+  --text-secondary: #c7cdd8;
+  --text-muted: #939cad;
+  --text-on-subtle-muted: #c7cdd8;
 
-  --border: #2c3447;
-  --border-strong: #3e4963;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
   /* Saturated pastel surfaces remain legible with dark --on-accent ink,
      while dark tints use high-contrast pale text where needed */

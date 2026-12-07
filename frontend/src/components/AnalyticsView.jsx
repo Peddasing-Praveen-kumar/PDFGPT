@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { fetchAnalytics } from '../api';
 
-export default function AnalyticsView({ activeDoc, theme = 'light' }) {
+export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
@@ -159,8 +159,31 @@ export default function AnalyticsView({ activeDoc, theme = 'light' }) {
                   </div>
                 ) : null}
 
-                <h3 className="analytics-subhead">Actionable Recommendations</h3>
-                {data.recommendations.length > 0 ? (
+                <h3 className="analytics-subhead">Transparent Adaptive Study Rules</h3>
+                {data.adaptive_actions?.length > 0 ? (
+                  <div className="adaptive-actions-list" data-testid="adaptive-actions-list">
+                    {data.adaptive_actions.map((act) => (
+                      <div key={act.rule_id} className="adaptive-action-card">
+                        <div>
+                          <div className="adaptive-action-head">
+                            <strong>{act.action}</strong>
+                            <span className="mini-badge">{act.priority}</span>
+                          </div>
+                          <p className="muted-sm">{act.reason}</p>
+                        </div>
+                        {onNavigate && act.target_view && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => onNavigate(act.target_view)}
+                          >
+                            Open {act.target_view}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : data.recommendations.length > 0 ? (
                   <ul className="rec-list">
                     {data.recommendations.map((r, i) => (
                       <li key={i}>{r}</li>

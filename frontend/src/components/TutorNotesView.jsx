@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookMarked, Download, Loader2, Printer, Sparkles } from 'lucide-react';
+import { BookMarked, Download, GraduationCap, Loader2, Printer } from 'lucide-react';
 import { askTutor, generateStudyNotes } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
@@ -200,7 +200,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                   className="btn btn-primary"
                   disabled={tutorLoading || !tutorQuestion.trim() || (!activeDoc && documents.length === 0)}
                 >
-                  {tutorLoading ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
+                  {tutorLoading ? <Loader2 size={15} className="spin" /> : <GraduationCap size={15} />}
                   <span>Teach Me</span>
                 </button>
               </form>

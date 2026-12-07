@@ -6,12 +6,30 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { GitBranch, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, GitBranch, Loader2, Search } from 'lucide-react';
 import { generateMindMap } from '../api';
 import SourceCard from './SourceCard';
 import { ConnectedNetworkIllustration } from './bento/Illustrations';
 
 const LIGHT_BRANCH_PALETTE = ['#E8DDFB', '#97B5FA', '#E995F5', '#EFBE50', '#C7EBD7'];
+
+function collectDescendants(rootId, rawEdges) {
+  const hidden = new Set();
+  const childrenMap = new Map();
+  rawEdges.forEach((e) => {
+    if (!childrenMap.has(e.source)) childrenMap.set(e.source, []);
+    childrenMap.get(e.source).push(e.target);
+  });
+  const q = [...(childrenMap.get(rootId) || [])];
+  while (q.length > 0) {
+    const cur = q.shift();
+    if (!hidden.has(cur)) {
+      hidden.add(cur);
+      for (const nxt of childrenMap.get(cur) || []) q.push(nxt);
+    }
+  }
+  return hidden;
+}
 
 function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
   if (!rawNodes.length) return { nodes: [], edges: [] };
@@ -54,6 +72,7 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
     const rowWidth = (rowNodes.length - 1) * xSpacing;
     rowNodes.forEach((n, idx) => {
       const isRoot = n.id === root.id;
+      const isInferred = Boolean(n.supplementary || n.evidence_kind === 'inferred');
       const accentBg = LIGHT_BRANCH_PALETTE[idx % LIGHT_BRANCH_PALETTE.length];
       const x = Math.round(420 - rowWidth / 2 + idx * xSpacing);
       const y = depth * ySpacing + 28;
@@ -61,19 +80,23 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
         id: n.id,
         position: { x, y },
         data: {
-          label: n.label,
+          label: isInferred ? `${n.label} (inferred)` : n.label,
           raw: n,
         },
         style: {
           borderRadius: '18px',
           padding: '12px 16px',
-          border: isRoot
-            ? isDark
-              ? '2px solid #97B5FA'
-              : '2px solid #080808'
-            : isDark
-              ? `1.5px solid ${accentBg}`
-              : '1.5px solid #080808',
+          borderStyle: isInferred ? 'dashed' : 'solid',
+          borderWidth: isRoot ? '2px' : '1.5px',
+          borderColor: isInferred
+            ? '#f59e0b'
+            : isRoot
+              ? isDark
+                ? '#97B5FA'
+                : '#080808'
+              : isDark
+                ? accentBg
+                : '#080808',
           background: isRoot
             ? '#080808'
             : isDark
@@ -84,10 +107,10 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
             : isDark
               ? '#F9FAFB'
               : '#111111',
-          fontWeight: isRoot ? 700 : 600,
+          fontWeight: isRoot ? 600 : 500,
           fontSize: '13.5px',
           fontFamily: "'Plus Jakarta Sans', sans-serif",
-          width: 204,
+          width: 210,
           textAlign: 'center',
           boxShadow: isDark
             ? '0 6px 14px rgba(0, 0, 0, 0.38)'
@@ -97,28 +120,42 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
     });
   }
 
-  const edges = rawEdges.map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    label: e.label,
-    type: 'smoothstep',
-    animated: false,
-    style: { stroke: isDark ? '#97B5FA' : '#080808', strokeWidth: 1.8 },
-    labelStyle: { fontSize: 11.5, fontWeight: 600, fill: isDark ? '#F3F4F6' : '#111111' },
-    labelBgStyle: {
-      fill: isDark ? '#111622' : '#FFFFFF',
-      fillOpacity: 0.95,
-    },
-    labelBgPadding: [6, 3],
-    labelBgBorderRadius: 8,
-  }));
+  const nodeSet = new Set(rawNodes.map((n) => n.id));
+  const edges = rawEdges
+    .filter((e) => nodeSet.has(e.source) && nodeSet.has(e.target))
+    .map((e) => {
+      const inferred = Boolean(e.supplementary || e.evidence_kind === 'inferred');
+      return {
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: inferred ? `${e.label} (inferred)` : e.label,
+        type: 'smoothstep',
+        animated: false,
+        style: {
+          stroke: inferred ? '#d97706' : isDark ? '#97B5FA' : '#080808',
+          strokeWidth: 1.8,
+          strokeDasharray: inferred ? '6 4' : undefined,
+        },
+        labelStyle: { fontSize: 11.5, fontWeight: 500, fill: isDark ? '#F3F4F6' : '#111111' },
+        labelBgStyle: {
+          fill: isDark ? '#111622' : '#FFFFFF',
+          fillOpacity: 0.95,
+        },
+        labelBgPadding: [6, 3],
+        labelBgBorderRadius: 8,
+      };
+    });
 
   return { nodes, edges };
 }
 
-export default function MindMapView({ activeDoc, documents, theme = 'light', modelId }) {
+export default function MindMapView({ activeDoc, documents = [], theme = 'light', modelId }) {
   const [topic, setTopic] = useState('Workshop Concept Architecture');
+  const [selectedDocId, setSelectedDocId] = useState('');
+  const [nodeFilter, setNodeFilter] = useState('');
+  const [onlyDocumented, setOnlyDocumented] = useState(false);
+  const [collapsedRoots, setCollapsedRoots] = useState({});
   const [mapData, setMapData] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [activeCitation, setActiveCitation] = useState(null);
@@ -126,10 +163,32 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
 
-  const flow = useMemo(
-    () => buildLayout(mapData?.nodes || [], mapData?.edges || [], isDark),
-    [mapData, isDark]
-  );
+  const visibleGraph = useMemo(() => {
+    if (!mapData) return { nodes: [], edges: [] };
+    const allNodes = mapData.nodes || [];
+    const allEdges = mapData.edges || [];
+
+    const hiddenByCollapse = new Set();
+    Object.entries(collapsedRoots).forEach(([nid, isCollapsed]) => {
+      if (isCollapsed) {
+        for (const desc of collectDescendants(nid, allEdges)) {
+          hiddenByCollapse.add(desc);
+        }
+      }
+    });
+
+    const q = nodeFilter.trim().toLowerCase();
+    const filteredNodes = allNodes.filter((n) => {
+      if (hiddenByCollapse.has(n.id)) return false;
+      const isInferred = Boolean(n.supplementary || n.evidence_kind === 'inferred');
+      if (onlyDocumented && isInferred) return false;
+      if (q && !n.label.toLowerCase().includes(q) && !(n.summary || '').toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+    return buildLayout(filteredNodes, allEdges, isDark);
+  }, [collapsedRoots, isDark, mapData, nodeFilter, onlyDocumented]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -137,16 +196,25 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
     setError(null);
     setSelectedNode(null);
     setActiveCitation(null);
+    setCollapsedRoots({});
     try {
-      const docIds = activeDoc ? [activeDoc.doc_id] : documents.map((d) => d.doc_id).slice(0, 1);
+      const targetId = selectedDocId || activeDoc?.doc_id || documents[0]?.doc_id;
+      const docIds = targetId ? [targetId] : [];
       const data = await generateMindMap({ topic, doc_ids: docIds, model: modelId || undefined });
       setMapData(data);
-      if (data.nodes?.length > 0) setSelectedNode(data.nodes[0]);
+      if (data.nodes?.length > 0) {
+        setSelectedNode(data.nodes[0]);
+        setActiveCitation(data.nodes[0].citations?.[0] || null);
+      }
     } catch (err) {
       setError(err.message || 'Could not generate mind map.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const toggleCollapseNode = (nodeId) => {
+    setCollapsedRoots((prev) => ({ ...prev, [nodeId]: !prev[nodeId] }));
   };
 
   return (
@@ -157,7 +225,7 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
             <span className="page-kicker">Visual Knowledge Graph</span>
             <h1>Interactive Concept Mind Map</h1>
             <p className="muted-sm">
-              Explore concept links grounded directly in your handouts. Select any node to inspect verified source quotations.
+              Inspect documented relationships (solid borders) separately from AI-inferred links (dashed amber). Select any node to read source citations.
             </p>
           </div>
           <ConnectedNetworkIllustration className="page-banner-art" />
@@ -165,6 +233,20 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
           <div className="form-inline-row">
+            {documents.length > 1 && (
+              <select
+                aria-label="Filter source document"
+                className="select-compact"
+                value={selectedDocId || activeDoc?.doc_id || ''}
+                onChange={(e) => setSelectedDocId(e.target.value)}
+              >
+                {documents.map((d) => (
+                  <option key={d.doc_id} value={d.doc_id}>
+                    {d.filename} (v{d.version || 1})
+                  </option>
+                ))}
+              </select>
+            )}
             <input
               type="text"
               className="text-input"
@@ -187,11 +269,33 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
 
         {mapData ? (
           <>
+            <div className="filter-bar">
+              <div className="search-input-wrap">
+                <Search size={15} />
+                <input
+                  type="search"
+                  className="text-input"
+                  value={nodeFilter}
+                  onChange={(e) => setNodeFilter(e.target.value)}
+                  placeholder="Search graph concepts or summaries..."
+                  aria-label="Search mind map concepts"
+                />
+              </div>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={onlyDocumented}
+                  onChange={(e) => setOnlyDocumented(e.target.checked)}
+                />
+                <span>Documented nodes only</span>
+              </label>
+            </div>
+
             <div className="mindmap-split">
               <div className="mindmap-canvas">
                 <ReactFlow
-                  nodes={flow.nodes}
-                  edges={flow.edges}
+                  nodes={visibleGraph.nodes}
+                  edges={visibleGraph.edges}
                   fitView
                   onNodeClick={(_evt, node) => {
                     setSelectedNode(node.data.raw);
@@ -213,9 +317,23 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
                   <>
                     <div className="inspector-head">
                       <span className="pill-subtle">{selectedNode.category}</span>
-                      {selectedNode.supplementary && (
-                        <span className="warning-pill">Supplementary Link</span>
+                      {selectedNode.supplementary || selectedNode.evidence_kind === 'inferred' ? (
+                        <span className="warning-pill" data-testid="node-evidence-badge">
+                          AI-Inferred (No Direct Citation)
+                        </span>
+                      ) : (
+                        <span className="verified-pill" data-testid="node-evidence-badge">
+                          Documented Concept
+                        </span>
                       )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => toggleCollapseNode(selectedNode.id)}
+                      >
+                        {collapsedRoots[selectedNode.id] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                        <span>{collapsedRoots[selectedNode.id] ? 'Expand children' : 'Collapse children'}</span>
+                      </button>
                     </div>
                     <h2>{selectedNode.label}</h2>
                     <p>{selectedNode.summary || 'Click citations below to inspect the source passage.'}</p>
@@ -252,25 +370,27 @@ export default function MindMapView({ activeDoc, documents, theme = 'light', mod
               </div>
             </div>
 
-            {/* Accessible concept outline alternative */}
             {mapData.nodes?.length > 0 && (
-              <details className="mindmap-outline-details">
-                <summary>Accessible Concept Outline ({mapData.nodes.length} nodes, {mapData.edges?.length || 0} links)</summary>
+              <details className="mindmap-outline-details" open>
+                <summary>Accessible Concept Outline ({visibleGraph.nodes.length}/{mapData.nodes.length} nodes shown, {visibleGraph.edges.length} links)</summary>
                 <div className="mindmap-outline-grid">
-                  {mapData.nodes.map((node) => (
-                    <button
-                      key={node.id}
-                      type="button"
-                      className={`outline-node-pill ${selectedNode?.id === node.id ? 'selected' : ''}`}
-                      onClick={() => {
-                        setSelectedNode(node);
-                        setActiveCitation(node.citations?.[0] || null);
-                      }}
-                    >
-                      <strong>{node.label}</strong>
-                      <small>{node.category}</small>
-                    </button>
-                  ))}
+                  {mapData.nodes.map((node) => {
+                    const isInf = Boolean(node.supplementary || node.evidence_kind === 'inferred');
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        className={`outline-node-pill ${selectedNode?.id === node.id ? 'selected' : ''}`}
+                        onClick={() => {
+                          setSelectedNode(node);
+                          setActiveCitation(node.citations?.[0] || null);
+                        }}
+                      >
+                        <strong>{node.label}</strong>
+                        <small>{node.category} · {isInf ? 'AI-inferred' : 'Documented'}</small>
+                      </button>
+                    );
+                  })}
                 </div>
               </details>
             )}

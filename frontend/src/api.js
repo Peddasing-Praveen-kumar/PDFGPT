@@ -78,8 +78,31 @@ async function apiJson(path, options = {}) {
   return response.json();
 }
 
+function nextRequestId(prefix = 'req') {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
 export async function fetchHealth() {
   return apiJson('/api/health');
+}
+
+export async function fetchModels(refresh = false) {
+  return apiJson(`/api/models?refresh=${refresh ? 'true' : 'false'}`);
+}
+
+export async function fetchDiagnostics() {
+  return apiJson('/api/diagnostics');
+}
+
+export async function probeDiagnostics({ includeCompletion = false, model = '' } = {}) {
+  return apiJson('/api/diagnostics/probe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      include_completion: Boolean(includeCompletion),
+      model: model || undefined,
+    }),
+  });
 }
 
 export async function fetchDocuments(includePassages = false) {
@@ -88,6 +111,10 @@ export async function fetchDocuments(includePassages = false) {
 
 export async function fetchDocumentById(docId) {
   return apiJson(`/api/documents/${encodeURIComponent(docId)}`);
+}
+
+export async function fetchDocumentSuggestions(docId) {
+  return apiJson(`/api/documents/${encodeURIComponent(docId)}/suggestions`);
 }
 
 export async function activateDocument(docId) {
@@ -169,7 +196,10 @@ export async function sendChatQuestion({
 
   return apiJson('/api/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Request-Id': nextRequestId('chat'),
+    },
     body: JSON.stringify(payload),
     signal,
   });
@@ -191,7 +221,10 @@ export async function streamChatQuestion({
   try {
     response = await fetch(buildUrl('/api/chat/stream'), {
       method: 'POST',
-      headers: baseHeaders({ 'Content-Type': 'application/json' }),
+      headers: baseHeaders({
+        'Content-Type': 'application/json',
+        'X-Request-Id': nextRequestId('stream'),
+      }),
       body: JSON.stringify({
         question,
         history,
@@ -233,6 +266,7 @@ export async function streamChatQuestion({
   const decoder = new TextDecoder();
   let buffer = '';
   let verifiedResult = null;
+  let partialDraft = '';
 
   const dispatchSseFrame = (rawEvt) => {
     const lines = rawEvt.split(/\r?\n/);
@@ -246,42 +280,64 @@ export async function streamChatQuestion({
     if (!dataStr) return;
 
     const parsed = JSON.parse(dataStr);
-    if (eventType === 'delta' && onDelta) {
-      onDelta(parsed.token || '');
+    if (eventType === 'delta') {
+      const tok = parsed.token || '';
+      if (tok) {
+        partialDraft += tok;
+        if (onDelta) onDelta(tok);
+      }
     } else if (eventType === 'verified') {
       verifiedResult = parsed;
     } else if (eventType === 'error') {
       const err = new Error(parsed.message || 'Groq streaming error.');
       err.errorType = parsed.error_type || 'groq_unavailable';
       err.status = parsed.status_code || 503;
+      if (partialDraft.trim() || parsed.partial_received) {
+        err.partialDraft = partialDraft;
+        err.partialReceived = true;
+      }
       throw err;
     }
   };
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (value) {
-      buffer += decoder.decode(value, { stream: !done });
-    } else if (done) {
-      buffer += decoder.decode();
-    }
-
-    const events = buffer.split(/\r?\n\r?\n/);
-    buffer = done ? '' : (events.pop() || '');
-    for (const rawEvt of events) {
-      if (rawEvt.trim()) {
-        dispatchSseFrame(rawEvt);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (value) {
+        buffer += decoder.decode(value, { stream: !done });
+      } else if (done) {
+        buffer += decoder.decode();
       }
-    }
-    if (done) break;
-  }
 
-  if (buffer.trim()) {
-    dispatchSseFrame(buffer);
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = done ? '' : (events.pop() || '');
+      for (const rawEvt of events) {
+        if (rawEvt.trim()) {
+          dispatchSseFrame(rawEvt);
+        }
+      }
+      if (done) break;
+    }
+
+    if (buffer.trim()) {
+      dispatchSseFrame(buffer);
+    }
+  } catch (err) {
+    if (partialDraft.trim() && !err.partialDraft) {
+      err.partialDraft = partialDraft;
+      err.partialReceived = true;
+    }
+    throw err;
   }
 
   if (!verifiedResult) {
-    throw new Error('Stream completed before citation verification finished.');
+    const incompleteErr = new Error('Stream completed before citation verification finished.');
+    incompleteErr.errorType = 'groq_incomplete_stream';
+    if (partialDraft.trim()) {
+      incompleteErr.partialDraft = partialDraft;
+      incompleteErr.partialReceived = true;
+    }
+    throw incompleteErr;
   }
   return verifiedResult;
 }
@@ -390,10 +446,61 @@ export async function fetchAnalytics() {
   return apiJson('/api/analytics');
 }
 
-export async function fetchEvalDataset() {
-  return apiJson('/api/eval/dataset');
+export async function fetchEvalDataset(suite = 'full') {
+  const suffix = suite === 'core' ? '?suite=core' : '';
+  return apiJson(`/api/eval/dataset${suffix}`);
 }
 
-export async function runEvalBenchmark() {
-  return apiJson('/api/eval/run', { method: 'POST' });
+export async function runEvalBenchmark(suite = 'full') {
+  const suffix = suite === 'core' ? '?suite=core' : '';
+  return apiJson(`/api/eval/run${suffix}`, { method: 'POST' });
+}
+
+export async function transcribeAudioBlob({
+  blob,
+  filename = 'voice_question.webm',
+  model = 'whisper-large-v3-turbo',
+  language = 'en',
+  mode = 'transcribe',
+  signal,
+}) {
+  const formData = new FormData();
+  formData.append('file', blob, filename);
+  formData.append('model', model);
+  if (language) formData.append('language', language);
+  formData.append('mode', mode);
+
+  let response;
+  try {
+    response = await fetch(buildUrl('/api/audio/transcribe'), {
+      method: 'POST',
+      headers: baseHeaders({ 'X-Request-Id': nextRequestId('whisper') }),
+      body: formData,
+      signal,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    const netErr = new Error('Cannot reach backend server to transcribe audio.');
+    netErr.errorType = 'backend_unreachable';
+    throw netErr;
+  }
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return response.json();
+}
+
+export async function searchPublicResearch({ query, providers = ['crossref', 'openalex'], limit = 5 }) {
+  const params = new URLSearchParams({
+    q: query,
+    providers: providers.join(','),
+    limit: String(limit),
+  });
+  return apiJson(`/api/research/search?${params.toString()}`);
+}
+
+export async function defineGlossaryTerm({ term, docId } = {}) {
+  const params = new URLSearchParams({ term });
+  if (docId) params.set('doc_id', docId);
+  return apiJson(`/api/glossary/define?${params.toString()}`);
 }

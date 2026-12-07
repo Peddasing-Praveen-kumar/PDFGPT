@@ -11,7 +11,7 @@ import numpy as np
 
 from .models import DocumentMetadata, FlashcardItem, Passage
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _utc_now() -> str:
@@ -225,10 +225,33 @@ class SQLiteStorage:
                 ON quiz_attempts (workspace_id, created_at DESC)
                 """
             )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS external_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    query_text TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_external_cache_expires
+                ON external_cache (expires_at ASC)
+                """
+            )
             existing_ver = cur.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
             if existing_ver is None:
                 cur.execute(
                     "INSERT INTO schema_version (version, updated_at) VALUES (?, ?)",
+                    (SCHEMA_VERSION, _utc_now()),
+                )
+            elif int(existing_ver["version"]) < SCHEMA_VERSION:
+                cur.execute(
+                    "UPDATE schema_version SET version = ?, updated_at = ?",
                     (SCHEMA_VERSION, _utc_now()),
                 )
             self._conn.commit()
@@ -279,6 +302,71 @@ class SQLiteStorage:
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (content_hash, embedding_model, rows, dims, arr.tobytes(), _utc_now()),
+            )
+            self._conn.commit()
+
+    def get_cache_stats(self) -> dict[str, int]:
+        with self._lock:
+            emb_row = self._conn.execute("SELECT COUNT(*) AS cnt FROM embedding_cache").fetchone()
+            ext_cnt = 0
+            try:
+                has_ext = self._conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='external_cache'"
+                ).fetchone()
+                if has_ext:
+                    ext_row = self._conn.execute("SELECT COUNT(*) AS cnt FROM external_cache").fetchone()
+                    ext_cnt = int(ext_row["cnt"]) if ext_row else 0
+            except Exception:
+                ext_cnt = 0
+            return {
+                "embedding_cache_entries": int(emb_row["cnt"]) if emb_row else 0,
+                "external_cache_entries": ext_cnt,
+            }
+
+    def get_external_cache(self, cache_key: str) -> Optional[dict[str, Any]]:
+        now_iso = _utc_now()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload_json, expires_at FROM external_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+            if row is None:
+                return None
+            if str(row["expires_at"]) <= now_iso:
+                self._conn.execute("DELETE FROM external_cache WHERE cache_key = ?", (cache_key,))
+                self._conn.commit()
+                return None
+            try:
+                parsed = json.loads(row["payload_json"])
+                return parsed if isinstance(parsed, dict) else None
+            except ValueError:
+                return None
+
+    def set_external_cache(
+        self,
+        cache_key: str,
+        provider: str,
+        query_text: str,
+        payload: dict[str, Any],
+        ttl_seconds: int = 1800,
+    ) -> None:
+        from datetime import timedelta
+
+        now_dt = datetime.now(timezone.utc)
+        expires_iso = (now_dt + timedelta(seconds=max(60, ttl_seconds))).isoformat()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO external_cache (cache_key, provider, query_text, payload_json, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(cache_key) DO UPDATE SET
+                    provider = excluded.provider,
+                    query_text = excluded.query_text,
+                    payload_json = excluded.payload_json,
+                    expires_at = excluded.expires_at,
+                    created_at = excluded.created_at
+                """,
+                (cache_key, provider, query_text[:200], json.dumps(payload), expires_iso, now_dt.isoformat()),
             )
             self._conn.commit()
 

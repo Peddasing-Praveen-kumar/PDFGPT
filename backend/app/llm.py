@@ -9,17 +9,34 @@ import httpx
 
 from .config import Settings, get_groq_api_key
 from .models import ChatResponse, ChatTurn, Citation, Passage
+from .provider import (
+    CircuitBreakerOpenError,
+    ProviderConcurrencyError,
+    ProviderRuntime,
+    current_provider_runtime,
+    current_request_id,
+    sanitize_log_text,
+)
+from .retrieval import classify_question_intent
 from .security import detect_prompt_injection_patterns
 
 
 class GroqServiceError(Exception):
     """Raised when the Groq API is missing credentials, unreachable, or returns an upstream failure."""
 
-    def __init__(self, *, error_type: str, message: str, status_code: int = 503) -> None:
-        super().__init__(message)
+    def __init__(
+        self,
+        *,
+        error_type: str,
+        message: str,
+        status_code: int = 503,
+        partial_received: bool = False,
+    ) -> None:
+        super().__init__(sanitize_log_text(message))
         self.error_type = error_type
-        self.message = message
+        self.message = sanitize_log_text(message)
         self.status_code = status_code
+        self.partial_received = partial_received
 
 
 _CITATION_TOKEN_RE = re.compile(r"[\[【]\s*((?:D\d+-)?[pP]\d+)\s*[\]】]")
@@ -406,9 +423,20 @@ def build_groq_messages(
         if turn.content.strip():
             messages.append({"role": turn.role, "content": turn.content.strip()})
 
+    intent = classify_question_intent(question)
+    intent_hints = {
+        "fact": "Question intent: direct fact — give a concise, exact answer backed immediately by [P#].",
+        "steps": "Question intent: procedure — format the answer as clear numbered steps (1., 2.) strictly from the notes.",
+        "code": "Question intent: code/command — show exact code or CLI syntax inside fenced code blocks (```) followed by a short verified note.",
+        "comparison": "Question intent: comparison — compare similarities/differences clearly (short table or parallel bullets) and cite each compared passage.",
+        "summary": "Question intent: summary — group key points under short ### headings with concise cited bullets.",
+    }
+    intent_hint = intent_hints.get(intent, intent_hints["fact"])
+
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
     user_prompt = (
         f"Retrieved workshop note passages:\n\n{passages_block}\n\n"
+        f"{intent_hint}\n"
         f"Student question: {question.strip()}\n\n"
         "Return JSON with keys \"answer\", \"grounded\", \"evidence_status\", \"cited_passage_ids\", and \"suggested_followups\"."
     )
@@ -509,10 +537,25 @@ def call_groq_chat(
     temperature: float = 0.1,
     json_mode: bool = True,
     max_retries: int = 2,
+    operation: str = "chat",
+    runtime: Optional[ProviderRuntime] = None,
 ) -> tuple[str, str]:
-    """Call Groq OpenAI-compatible chat completions endpoint with controlled retry backoff."""
+    """Call Groq OpenAI-compatible chat completions endpoint via shared pool, concurrency limit, circuit breaker, and safe retry backoff."""
+    rt = runtime or current_provider_runtime.get()
+    req_id = current_request_id.get()
+    selected_model = (model or "").strip() or settings.groq_model
+
     api_key = get_groq_api_key()
     if not api_key:
+        if rt is not None:
+            rt.record_failure(
+                request_id=req_id,
+                operation=operation,
+                model=selected_model,
+                error_type="groq_missing_key",
+                message="GROQ_API_KEY is not set on the backend.",
+                status_code=503,
+            )
         raise GroqServiceError(
             error_type="groq_missing_key",
             message=(
@@ -522,7 +565,24 @@ def call_groq_chat(
             status_code=503,
         )
 
-    selected_model = (model or "").strip() or settings.groq_model
+    if rt is not None:
+        try:
+            rt.before_request()
+        except CircuitBreakerOpenError as exc:
+            rt.record_failure(
+                request_id=req_id,
+                operation=operation,
+                model=selected_model,
+                error_type="circuit_open",
+                message=str(exc),
+                status_code=503,
+            )
+            raise GroqServiceError(
+                error_type="groq_unavailable",
+                message=str(exc),
+                status_code=503,
+            ) from exc
+
     url = f"{settings.groq_api_base_url}/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -536,12 +596,15 @@ def call_groq_chat(
         stream=False,
     )
 
-    owns_client = http_client is None
-    client = http_client or httpx.Client(timeout=httpx.Timeout(40.0, connect=10.0))
+    owns_client = http_client is None and rt is None
+    client = http_client or (rt.get_shared_client() if rt is not None else httpx.Client(
+        timeout=httpx.Timeout(settings.groq_read_timeout, connect=settings.groq_connect_timeout)
+    ))
 
-    last_exc: Optional[GroqServiceError] = None
-    try:
+    def _run_attempts() -> tuple[str, str]:
+        last_exc: Optional[GroqServiceError] = None
         for attempt in range(max_retries + 1):
+            t0 = time.perf_counter()
             try:
                 response = _post_with_json_fallback(client, url, headers, payload)
             except httpx.TimeoutException as exc:
@@ -553,70 +616,176 @@ def call_groq_chat(
                 if attempt < max_retries:
                     time.sleep(0.4 * (2**attempt))
                     continue
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_timeout",
+                        message=last_exc.message,
+                        status_code=504,
+                        count_circuit=True,
+                        latency_ms=(time.perf_counter() - t0) * 1000.0,
+                    )
                 raise last_exc from exc
             except httpx.RequestError as exc:
+                msg = "Could not connect to the Groq API. Check your network connection and try again."
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_unavailable",
+                        message=msg,
+                        status_code=503,
+                        count_circuit=True,
+                        latency_ms=(time.perf_counter() - t0) * 1000.0,
+                    )
                 raise GroqServiceError(
                     error_type="groq_unavailable",
-                    message="Could not connect to the Groq API. Check your network connection and try again.",
+                    message=msg,
                     status_code=503,
                 ) from exc
 
+            latency_ms = (time.perf_counter() - t0) * 1000.0
             if response.status_code in (401, 403):
-                raise GroqServiceError(
-                    error_type="groq_auth_error",
-                    message="Groq API authentication failed. Verify GROQ_API_KEY on the backend.",
-                    status_code=502,
-                )
+                msg = "Groq API authentication failed. Verify GROQ_API_KEY on the backend."
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_auth_error",
+                        message=msg,
+                        status_code=502,
+                        headers=response.headers,
+                        latency_ms=latency_ms,
+                    )
+                raise GroqServiceError(error_type="groq_auth_error", message=msg, status_code=502)
             if response.status_code == 429:
                 wait_s = _should_retry_rate_limit(response, attempt, max_retries)
                 if wait_s is not None:
                     time.sleep(wait_s)
                     continue
-                raise _build_rate_limit_error(response)
+                err = _build_rate_limit_error(response)
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_rate_limit",
+                        message=err.message,
+                        status_code=429,
+                        headers=response.headers,
+                        latency_ms=latency_ms,
+                    )
+                raise err
             if response.status_code >= 500:
                 if attempt < max_retries:
                     time.sleep(0.4 * (2**attempt))
                     continue
-                raise GroqServiceError(
-                    error_type="groq_unavailable",
-                    message=f"Groq API is temporarily unavailable (HTTP {response.status_code}). Please try again.",
-                    status_code=503,
-                )
+                msg = f"Groq API is temporarily unavailable (HTTP {response.status_code}). Please try again."
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_unavailable",
+                        message=msg,
+                        status_code=503,
+                        headers=response.headers,
+                        count_circuit=True,
+                        latency_ms=latency_ms,
+                    )
+                raise GroqServiceError(error_type="groq_unavailable", message=msg, status_code=503)
             if response.status_code >= 400:
                 detail = _extract_groq_error_message(response)
-                raise GroqServiceError(
-                    error_type="groq_bad_request",
-                    message=f"Groq API error (HTTP {response.status_code}): {detail}",
-                    status_code=502,
-                )
+                msg = f"Groq API error (HTTP {response.status_code}): {detail}"
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_bad_request",
+                        message=msg,
+                        status_code=502,
+                        headers=response.headers,
+                        latency_ms=latency_ms,
+                    )
+                raise GroqServiceError(error_type="groq_bad_request", message=msg, status_code=502)
 
             try:
                 data = response.json()
                 content = data["choices"][0]["message"]["content"]
             except (ValueError, KeyError, IndexError, TypeError) as exc:
-                raise GroqServiceError(
-                    error_type="groq_invalid_response",
-                    message="Groq API returned an unexpected response format. Please retry.",
-                    status_code=502,
-                ) from exc
+                msg = "Groq API returned an unexpected response format. Please retry."
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_invalid_response",
+                        message=msg,
+                        status_code=502,
+                        headers=response.headers,
+                        latency_ms=latency_ms,
+                    )
+                raise GroqServiceError(error_type="groq_invalid_response", message=msg, status_code=502) from exc
 
             if not isinstance(content, str) or not content.strip():
-                raise GroqServiceError(
-                    error_type="groq_invalid_response",
-                    message="Groq API returned an empty response. Please retry.",
-                    status_code=502,
-                )
+                msg = "Groq API returned an empty response. Please retry."
+                if rt is not None:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation=operation,
+                        model=selected_model,
+                        error_type="groq_invalid_response",
+                        message=msg,
+                        status_code=502,
+                        headers=response.headers,
+                        latency_ms=latency_ms,
+                    )
+                raise GroqServiceError(error_type="groq_invalid_response", message=msg, status_code=502)
 
+            if rt is not None:
+                rt.record_success(
+                    request_id=req_id,
+                    operation=operation,
+                    model=selected_model,
+                    latency_ms=latency_ms,
+                    headers=response.headers,
+                )
             return content, selected_model
+
+        raise last_exc or GroqServiceError(
+            error_type="groq_unavailable",
+            message="Groq API is unavailable.",
+            status_code=503,
+        )
+
+    try:
+        if rt is not None:
+            try:
+                with rt.concurrency_slot():
+                    return _run_attempts()
+            except ProviderConcurrencyError as exc:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation=operation,
+                    model=selected_model,
+                    error_type="groq_concurrency_limit",
+                    message=str(exc),
+                    status_code=503,
+                )
+                raise GroqServiceError(
+                    error_type="groq_unavailable",
+                    message=str(exc),
+                    status_code=503,
+                ) from exc
+        return _run_attempts()
     finally:
         if owns_client:
             client.close()
-
-    raise last_exc or GroqServiceError(
-        error_type="groq_unavailable",
-        message="Groq API is unavailable.",
-        status_code=503,
-    )
 
 
 def stream_groq_chat(
@@ -625,20 +794,47 @@ def stream_groq_chat(
     messages: list[dict[str, str]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    runtime: Optional[ProviderRuntime] = None,
 ) -> Iterator[tuple[str, str]]:
     """
     Stream raw token deltas from Groq SSE, yielding ("delta", token) chunks and finally ("done", full_content).
     Wait to attach verified citations until the full response has passed backend citation verification.
     """
+    rt = runtime or current_provider_runtime.get()
+    req_id = current_request_id.get()
+    selected_model = (model or "").strip() or settings.groq_model
+
     api_key = get_groq_api_key()
     if not api_key:
+        if rt is not None:
+            rt.record_failure(
+                request_id=req_id,
+                operation="chat_stream",
+                model=selected_model,
+                error_type="groq_missing_key",
+                message="GROQ_API_KEY is not set on the backend.",
+                status_code=503,
+            )
         raise GroqServiceError(
             error_type="groq_missing_key",
             message="GROQ_API_KEY is not set on the backend. Add your key to .env (or backend/.env) and retry.",
             status_code=503,
         )
 
-    selected_model = (model or "").strip() or settings.groq_model
+    if rt is not None:
+        try:
+            rt.before_request()
+        except CircuitBreakerOpenError as exc:
+            rt.record_failure(
+                request_id=req_id,
+                operation="chat_stream",
+                model=selected_model,
+                error_type="circuit_open",
+                message=str(exc),
+                status_code=503,
+            )
+            raise GroqServiceError(error_type="groq_unavailable", message=str(exc), status_code=503) from exc
+
     url = f"{settings.groq_api_base_url}/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -652,32 +848,104 @@ def stream_groq_chat(
         stream=True,
     )
 
-    owns_client = http_client is None
-    client = http_client or httpx.Client(timeout=httpx.Timeout(45.0, connect=10.0))
+    owns_client = http_client is None and rt is None
+    client = http_client or (rt.get_shared_client() if rt is not None else httpx.Client(
+        timeout=httpx.Timeout(settings.groq_read_timeout, connect=settings.groq_connect_timeout)
+    ))
     chunks: list[str] = []
+    t0 = time.perf_counter()
+
+    def _consume_and_track(resp: httpx.Response) -> Iterator[tuple[str, str]]:
+        try:
+            yield from _consume_sse_stream(resp, chunks)
+            if rt is not None:
+                rt.record_success(
+                    request_id=req_id,
+                    operation="chat_stream",
+                    model=selected_model,
+                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+                    headers=resp.headers,
+                )
+        except GroqServiceError as exc:
+            exc.partial_received = bool(chunks)
+            if rt is not None:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation="chat_stream",
+                    model=selected_model,
+                    error_type=exc.error_type,
+                    message=exc.message,
+                    status_code=exc.status_code,
+                    headers=resp.headers,
+                    count_circuit=exc.error_type in ("groq_unavailable", "groq_timeout"),
+                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+                )
+            raise
 
     try:
         try:
-            with client.stream("POST", url, headers=headers, json=payload) as resp:
-                if resp.status_code == 400:
-                    err_lower = resp.read().decode("utf-8", errors="ignore").lower()
-                    fallback_payload = _strip_rejected_optional_params(payload, err_lower)
-                    if fallback_payload is not None:
-                        with client.stream("POST", url, headers=headers, json=fallback_payload) as retry_resp:
-                            yield from _consume_sse_stream(retry_resp, chunks)
-                            return
-                yield from _consume_sse_stream(resp, chunks)
+            ctx = rt.concurrency_slot() if rt is not None else None
+            if ctx is not None:
+                try:
+                    ctx.__enter__()
+                except ProviderConcurrencyError as exc:
+                    rt.record_failure(
+                        request_id=req_id,
+                        operation="chat_stream",
+                        model=selected_model,
+                        error_type="groq_concurrency_limit",
+                        message=str(exc),
+                        status_code=503,
+                    )
+                    raise GroqServiceError(error_type="groq_unavailable", message=str(exc), status_code=503) from exc
+            try:
+                with client.stream("POST", url, headers=headers, json=payload) as resp:
+                    if resp.status_code == 400:
+                        err_lower = resp.read().decode("utf-8", errors="ignore").lower()
+                        fallback_payload = _strip_rejected_optional_params(payload, err_lower)
+                        if fallback_payload is not None:
+                            with client.stream("POST", url, headers=headers, json=fallback_payload) as retry_resp:
+                                yield from _consume_and_track(retry_resp)
+                                return
+                    yield from _consume_and_track(resp)
+            finally:
+                if ctx is not None:
+                    ctx.__exit__(None, None, None)
         except httpx.TimeoutException as exc:
+            if rt is not None:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation="chat_stream",
+                    model=selected_model,
+                    error_type="groq_timeout",
+                    message="Stream timed out.",
+                    status_code=504,
+                    count_circuit=True,
+                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+                )
             raise GroqServiceError(
                 error_type="groq_timeout",
                 message="The Groq API timed out while streaming an answer.",
                 status_code=504,
+                partial_received=bool(chunks),
             ) from exc
         except httpx.RequestError as exc:
+            if rt is not None:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation="chat_stream",
+                    model=selected_model,
+                    error_type="groq_unavailable",
+                    message="Stream network failure.",
+                    status_code=503,
+                    count_circuit=True,
+                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+                )
             raise GroqServiceError(
                 error_type="groq_unavailable",
                 message="Could not connect to the Groq API. Check your network connection.",
                 status_code=503,
+                partial_received=bool(chunks),
             ) from exc
     finally:
         if owns_client:
@@ -756,3 +1024,264 @@ def _extract_groq_error_message(response: httpx.Response) -> str:
     except ValueError:
         pass
     return response.text[:200] or "Unknown upstream error"
+
+
+DEFAULT_WHISPER_MODEL = "whisper-large-v3-turbo"
+ALLOWED_WHISPER_MODELS = ("whisper-large-v3-turbo", "whisper-large-v3")
+MAX_AUDIO_UPLOAD_BYTES = 25 * 1024 * 1024  # Groq free-tier limit (25 MB)
+_ALLOWED_AUDIO_MIME_TYPES = frozenset(
+    {
+        "audio/webm",
+        "video/webm",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/wave",
+        "audio/mpeg",
+        "audio/mp3",
+        "audio/mp4",
+        "audio/m4a",
+        "audio/x-m4a",
+        "audio/ogg",
+        "audio/opus",
+        "audio/flac",
+        "application/octet-stream",
+    }
+)
+_ALLOWED_AUDIO_EXTS = frozenset({".webm", ".wav", ".mp3", ".m4a", ".mp4", ".mpga", ".mpeg", ".ogg", ".opus", ".flac"})
+
+
+def call_groq_whisper_transcribe(
+    *,
+    settings: Settings,
+    audio_bytes: bytes,
+    filename: str,
+    content_type: Optional[str] = None,
+    model: Optional[str] = None,
+    language: Optional[str] = None,
+    mode: str = "transcribe",
+    http_client: Optional[httpx.Client] = None,
+    runtime: Optional[ProviderRuntime] = None,
+) -> dict[str, Any]:
+    """
+    In-memory audio transcription/translation through Groq Whisper via shared pooled runtime.
+    Never writes audio clips to disk or logs spoken content/credentials.
+    """
+    rt = runtime or current_provider_runtime.get()
+    req_id = current_request_id.get()
+    selected_model = (model or "").strip() or DEFAULT_WHISPER_MODEL
+    if selected_model not in ALLOWED_WHISPER_MODELS:
+        raise GroqServiceError(
+            error_type="invalid_audio_model",
+            message=f"Unsupported Whisper model '{selected_model}'. Allowed: {', '.join(ALLOWED_WHISPER_MODELS)}.",
+            status_code=400,
+        )
+
+    clean_mode = "translate" if (mode or "").strip().lower() == "translate" else "transcribe"
+    if not audio_bytes:
+        raise GroqServiceError(
+            error_type="empty_audio",
+            message="Recorded audio was empty. Please speak clearly before stopping.",
+            status_code=400,
+        )
+    if len(audio_bytes) > MAX_AUDIO_UPLOAD_BYTES:
+        raise GroqServiceError(
+            error_type="audio_too_large",
+            message="Audio clip exceeds the 25 MB Groq Whisper upload limit.",
+            status_code=413,
+        )
+
+    raw_mime = (content_type or "audio/webm").split(";")[0].strip().lower() or "audio/webm"
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", (filename or "recording.webm").strip()) or "recording.webm"
+    ext = ("." + safe_name.rsplit(".", 1)[-1].lower()) if "." in safe_name else ""
+    if raw_mime not in _ALLOWED_AUDIO_MIME_TYPES or (ext and ext not in _ALLOWED_AUDIO_EXTS):
+        raise GroqServiceError(
+            error_type="unsupported_audio_format",
+            message="Unsupported audio format. Use WebM, WAV, MP3, M4A, OGG, or FLAC.",
+            status_code=415,
+        )
+    if not ext:
+        safe_name = f"{safe_name}.webm"
+
+    api_key = get_groq_api_key()
+    if not api_key:
+        if rt is not None:
+            rt.record_failure(
+                request_id=req_id,
+                operation=f"whisper_{clean_mode}",
+                model=selected_model,
+                error_type="groq_missing_key",
+                message="GROQ_API_KEY is not set on the backend.",
+                status_code=503,
+            )
+        raise GroqServiceError(
+            error_type="groq_missing_key",
+            message="GROQ_API_KEY is not configured on the backend for Whisper transcription.",
+            status_code=503,
+        )
+
+    if rt is not None:
+        try:
+            rt.before_request()
+        except CircuitBreakerOpenError as exc:
+            raise GroqServiceError(error_type="groq_unavailable", message=str(exc), status_code=503) from exc
+
+    endpoint = "/audio/translations" if clean_mode == "translate" else "/audio/transcriptions"
+    url = f"{settings.groq_api_base_url}{endpoint}"
+    headers = {"Authorization": f"Bearer {api_key}"}
+
+    form_data: dict[str, str] = {"model": selected_model, "response_format": "json"}
+    clean_lang = (language or "").strip().lower()
+    if clean_mode == "transcribe" and clean_lang in ("en", "te", "hi"):
+        form_data["language"] = clean_lang
+
+    owns_client = False
+    if http_client is not None:
+        client = http_client
+    elif rt is not None:
+        client = rt.get_shared_client()
+    else:
+        client = httpx.Client(
+            timeout=httpx.Timeout(settings.groq_read_timeout, connect=settings.groq_connect_timeout)
+        )
+        owns_client = True
+
+    t0 = time.perf_counter()
+    try:
+        ctx = rt.concurrency_slot() if rt is not None else None
+        if ctx is not None:
+            ctx.__enter__()
+        try:
+            resp = client.post(
+                url,
+                headers=headers,
+                data=form_data,
+                files={"file": (safe_name, audio_bytes, raw_mime)},
+            )
+        finally:
+            if ctx is not None:
+                ctx.__exit__(None, None, None)
+
+        latency_ms = (time.perf_counter() - t0) * 1000.0
+        if resp.status_code in (401, 403):
+            if rt is not None:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation=f"whisper_{clean_mode}",
+                    model=selected_model,
+                    error_type="groq_auth_error",
+                    message="Whisper authentication rejected.",
+                    status_code=502,
+                    headers=resp.headers,
+                    latency_ms=latency_ms,
+                )
+            raise GroqServiceError(
+                error_type="groq_auth_error",
+                message="Groq API authentication failed during audio transcription.",
+                status_code=502,
+            )
+        if resp.status_code == 429:
+            err = _build_rate_limit_error(resp)
+            if rt is not None:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation=f"whisper_{clean_mode}",
+                    model=selected_model,
+                    error_type=err.error_type,
+                    message=err.message,
+                    status_code=429,
+                    headers=resp.headers,
+                    latency_ms=latency_ms,
+                )
+            raise err
+        if resp.status_code >= 500:
+            if rt is not None:
+                rt.record_failure(
+                    request_id=req_id,
+                    operation=f"whisper_{clean_mode}",
+                    model=selected_model,
+                    error_type="groq_unavailable",
+                    message=f"Whisper upstream HTTP {resp.status_code}.",
+                    status_code=503,
+                    headers=resp.headers,
+                    count_circuit=True,
+                    latency_ms=latency_ms,
+                )
+            raise GroqServiceError(
+                error_type="groq_unavailable",
+                message=f"Groq Whisper temporarily unavailable (HTTP {resp.status_code}).",
+                status_code=503,
+            )
+        if resp.status_code >= 400:
+            detail = _extract_groq_error_message(resp)
+            raise GroqServiceError(
+                error_type="groq_bad_request",
+                message=f"Whisper request failed (HTTP {resp.status_code}): {detail}",
+                status_code=502,
+            )
+
+        try:
+            body = resp.json()
+            transcript = str((body or {}).get("text") or "").strip()
+        except ValueError as exc:
+            raise GroqServiceError(
+                error_type="groq_invalid_response",
+                message="Invalid JSON returned by Groq Whisper.",
+                status_code=502,
+            ) from exc
+
+        if rt is not None:
+            rt.record_success(
+                request_id=req_id,
+                operation=f"whisper_{clean_mode}",
+                model=selected_model,
+                latency_ms=latency_ms,
+                headers=resp.headers,
+            )
+
+        return {
+            "text": transcript,
+            "model": selected_model,
+            "mode": clean_mode,
+            "language": clean_lang or "auto",
+            "latency_ms": round(latency_ms, 1),
+            "provider": "groq_whisper",
+        }
+    except ProviderConcurrencyError as exc:
+        raise GroqServiceError(error_type="groq_unavailable", message=str(exc), status_code=503) from exc
+    except httpx.TimeoutException as exc:
+        if rt is not None:
+            rt.record_failure(
+                request_id=req_id,
+                operation=f"whisper_{clean_mode}",
+                model=selected_model,
+                error_type="groq_timeout",
+                message="Whisper audio request timed out.",
+                status_code=504,
+                count_circuit=True,
+                latency_ms=(time.perf_counter() - t0) * 1000.0,
+            )
+        raise GroqServiceError(
+            error_type="groq_timeout",
+            message="Groq Whisper timed out while processing audio.",
+            status_code=504,
+        ) from exc
+    except httpx.RequestError as exc:
+        if rt is not None:
+            rt.record_failure(
+                request_id=req_id,
+                operation=f"whisper_{clean_mode}",
+                model=selected_model,
+                error_type="groq_unavailable",
+                message="Whisper network failure.",
+                status_code=503,
+                count_circuit=True,
+                latency_ms=(time.perf_counter() - t0) * 1000.0,
+            )
+        raise GroqServiceError(
+            error_type="groq_unavailable",
+            message="Could not reach Groq Whisper service.",
+            status_code=503,
+        ) from exc
+    finally:
+        if owns_client:
+            client.close()

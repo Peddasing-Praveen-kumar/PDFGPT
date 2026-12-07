@@ -116,6 +116,7 @@ class HealthResponse(BaseModel):
     enable_hybrid_retrieval: bool = True
     enable_cross_encoder: bool = False
     document_count: int = 0
+    features: dict[str, bool] = Field(default_factory=dict)
 
 
 # ---------- Missed Workshop Recovery ----------
@@ -302,6 +303,7 @@ class MindMapNode(BaseModel):
     summary: str = ""
     citations: list[Citation] = Field(default_factory=list)
     supplementary: bool = False
+    evidence_kind: Literal["documented", "inferred"] = "documented"
 
 
 class MindMapEdge(BaseModel):
@@ -310,6 +312,7 @@ class MindMapEdge(BaseModel):
     target: str
     label: str = "relates to"
     supplementary: bool = False
+    evidence_kind: Literal["documented", "inferred"] = "documented"
 
 
 class MindMapResponse(BaseModel):
@@ -355,6 +358,7 @@ class AnalyticsSummary(BaseModel):
     recent_topics: list[str] = Field(default_factory=list)
     weak_topics: list[str] = Field(default_factory=list)
     recommendations: list[str] = Field(default_factory=list)
+    adaptive_actions: list[dict[str, Any]] = Field(default_factory=list)
     recent_conversations: list[dict[str, Any]] = Field(default_factory=list)
     recent_quizzes: list[dict[str, Any]] = Field(default_factory=list)
     recent_recovery: list[dict[str, Any]] = Field(default_factory=list)

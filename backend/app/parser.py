@@ -38,11 +38,82 @@ def _normalize_newlines(text: str) -> str:
     return _PRIVATE_USE_ANY_RE.sub(" ", cleaned)
 
 
+def _split_table_preserving_header(block: str, max_chars: int) -> list[str]:
+    """Split a Markdown/pipe table across chunks while repeating its column header on each continuation."""
+    lines = [ln.rstrip() for ln in block.splitlines() if ln.strip()]
+    header_idx = next((idx for idx, ln in enumerate(lines) if ln.count("|") >= 2), -1)
+    if header_idx == -1 or len(lines) - header_idx < 3:
+        return _split_long_lines_preserving_indent(block, max_chars)
+
+    preamble = lines[:header_idx]
+    header = lines[header_idx]
+    next_idx = header_idx + 1
+    has_sep = bool(re.match(r"^\s*\|?[\s:\-|]+\|[\s:\-|]*$", lines[next_idx]))
+    table_header_lines = lines[header_idx : next_idx + 1] if has_sep else [header]
+    prefix_text = "\n".join(table_header_lines)
+    body_lines = lines[header_idx + len(table_header_lines) :]
+
+    chunks: list[str] = []
+    cur = list(preamble) + list(table_header_lines)
+    cur_len = len("\n".join(cur))
+    limit = max(max_chars, len(prefix_text) + 140)
+    for row in body_lines:
+        row_cost = len(row) + 1
+        has_rows = len(cur) > (len(preamble) + len(table_header_lines) if not chunks else len(table_header_lines))
+        if has_rows and cur_len + row_cost > limit:
+            chunks.append("\n".join(cur))
+            cur = list(table_header_lines) + [row]
+            cur_len = len(prefix_text) + row_cost
+        else:
+            cur.append(row)
+            cur_len += row_cost
+    if cur:
+        chunks.append("\n".join(cur))
+    return chunks or [block]
+
+
+def _is_code_block(text: str) -> bool:
+    if "```" in text:
+        return True
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if len(lines) < 2:
+        return False
+    code_hits = sum(
+        1
+        for ln in lines
+        if re.match(
+            r"^\s*(?:import\s|from\s|def\s|class\s|for\s|while\s|if\s|return\s|df[\.\[\s=]|plt\.|router[>#]|switch[>#]|#include|int\s+main|SELECT\s)",
+            ln,
+            re.IGNORECASE,
+        )
+        or ln.startswith("    ")
+    )
+    return code_hits >= 2
+
+
+def _is_pipe_table_block(text: str) -> bool:
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(lines) < 3:
+        return False
+    pipe_lines = sum(1 for ln in lines if ln.count("|") >= 2)
+    return pipe_lines >= 3
+
+
 def _split_long_block_preserving_text(block: str, max_chars: int) -> list[str]:
-    """Split a long block into shorter passages without altering the underlying wording."""
+    """Split a long block into shorter passages without breaking code blocks or table headers."""
     cleaned = block.strip()
+    if not cleaned:
+        return []
+    if _is_code_block(cleaned):
+        if len(cleaned) <= max_chars + 160:
+            return [cleaned]
+        return _split_long_lines_preserving_indent(cleaned, max_chars + 120)
+    if _is_pipe_table_block(cleaned):
+        if len(cleaned) <= max_chars + 160:
+            return [cleaned]
+        return _split_table_preserving_header(cleaned, max_chars + 80)
     if len(cleaned) <= max_chars:
-        return [cleaned] if cleaned else []
+        return [cleaned]
 
     spans = list(re.finditer(r"[^\n.!?]+(?:[.!?]+(?=\s|$)|\n|$)", cleaned))
     pieces: list[str] = []

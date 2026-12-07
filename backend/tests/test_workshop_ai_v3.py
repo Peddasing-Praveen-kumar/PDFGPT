@@ -360,7 +360,7 @@ def test_security_sanitization_upload_validation_and_workspace_isolation(tmp_pat
 def test_embedding_cache_duplicate_detection_persistence_and_delete(tmp_path):
     db_path = str(tmp_path / "persist.db")
     db1 = SQLiteStorage(db_path)
-    assert db1.get_schema_version() == 1
+    assert db1.get_schema_version() == 2
     emb1 = CountingEmbedder()
     store1 = ActiveNoteStore(embedder=emb1, storage=db1)
 
@@ -516,12 +516,19 @@ def test_learning_studio_multi_doc_streaming_and_analytics(monkeypatch):
 
 def test_rag_evaluation_benchmark_runs_with_real_embeddings():
     embedder = SentenceTransformerEmbedder("sentence-transformers/all-MiniLM-L6-v2")
-    bench = run_retrieval_benchmark(embedder)
-    assert bench["dataset_size"] == 12
-    assert len(bench["comparison"]) == 3
-    hybrid_rerank = next(c for c in bench["comparison"] if c["mode"] == "hybrid_rerank")
-    assert hybrid_rerank["recall_at_3"] >= 0.9
-    assert hybrid_rerank["injection_detection_rate"] == 1.0
+    core_bench = run_retrieval_benchmark(embedder, suite="core")
+    assert core_bench["dataset_size"] == 12
+    assert len(core_bench["comparison"]) == 3
+    core_hr = next(c for c in core_bench["comparison"] if c["mode"] == "hybrid_rerank")
+    assert core_hr["recall_at_3"] >= 0.9
+    assert core_hr["injection_detection_rate"] == 1.0
+
+    full_bench = run_retrieval_benchmark(embedder, suite="full")
+    assert full_bench["dataset_size"] >= 50
+    assert len(full_bench["comparison"]) == 3
+    full_hr = next(c for c in full_bench["comparison"] if c["mode"] == "hybrid_rerank")
+    assert full_hr["recall_at_3"] >= 0.9
+    assert full_hr["injection_detection_rate"] == 1.0
 
 
 def test_v31_config_empty_cross_encoder_and_cache_integrity_and_cascade_delete(tmp_path, monkeypatch):

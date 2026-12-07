@@ -1,31 +1,36 @@
 import React from 'react';
 import {
   BookMarked,
+  BookOpen,
   BrainCircuit,
+  FlaskConical,
   GitBranch,
   GraduationCap,
   Layers,
-  Sparkles,
 } from 'lucide-react';
-
-const STUDIO_TABS = [
-  { id: 'recovery', label: 'Recovery', icon: GraduationCap, accent: 'yellow' },
-  { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'orange' },
-  { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'pink' },
-  { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'lavender' },
-  { id: 'tutor', label: 'AI Tutor', icon: Sparkles, accent: 'mint' },
-  { id: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'yellow' },
-];
 
 export default function StudioSubNav({
   activeView,
   studioSubTab = 'tutor',
+  conceptLabsEnabled = true,
   onSelectView,
   onSelectStudioTab,
 }) {
+  const studioTabs = [
+    { id: 'recovery', label: 'Recovery', icon: GraduationCap, accent: 'yellow' },
+    { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'orange' },
+    { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'pink' },
+    { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'lavender' },
+    { id: 'tutor', label: 'AI Tutor', icon: BookOpen, accent: 'mint' },
+    { id: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'yellow' },
+    ...(conceptLabsEnabled
+      ? [{ id: 'labs', label: 'Concept Labs', icon: FlaskConical, accent: 'periwinkle' }]
+      : []),
+  ];
+
   return (
     <div className="studio-subnav" role="navigation" aria-label="Learning Studio module switcher">
-      {STUDIO_TABS.map((tab) => {
+      {studioTabs.map((tab) => {
         const Icon = tab.icon;
         const isTutor = tab.id === 'tutor';
         const isNotes = tab.id === 'notes';

@@ -11,8 +11,8 @@ import {
   GitBranch,
   GraduationCap,
   Layers,
+  MessageSquareText,
   Send,
-  Sparkles,
   Target,
   Upload,
 } from 'lucide-react';
@@ -27,18 +27,37 @@ import {
   QuizTrophyIllustration,
 } from './bento/Illustrations';
 
-function getTimeGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning, learner.';
-  if (hour < 17) return 'Good afternoon, learner.';
-  return 'Good evening, learner.';
-}
-
 function formatDocDate(iso) {
   if (!iso) return '';
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return '';
   return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function buildOverviewStarters(activeDoc) {
+  if (!activeDoc) return [];
+  const passages = Array.isArray(activeDoc.passages) ? activeDoc.passages : [];
+  if (passages.length === 0) {
+    return [
+      `Summarize key takeaways from ${activeDoc.filename}`,
+      'What deliverables or exercises are required?',
+      'Explain core concepts step by step',
+    ];
+  }
+  const prompts = [`Summarize key takeaways from ${activeDoc.filename}`];
+  const firstSec = passages.find((p) => p.section_title && p.section_title.length >= 5)?.section_title;
+  if (firstSec) {
+    prompts.push(`What is covered in ${firstSec.replace(/^#+\s*/, '')}?`);
+  }
+  const textSample = passages.slice(0, 30).map((p) => p.text || '').join('\n').toLowerCase();
+  if (/submit|results\.csv|summary\.pdf|deliverable/i.test(textSample)) {
+    prompts.push('What deliverables or exercises are required?');
+  } else if (/dropna|linearregression|plt\.|ospf|vlan|subnet|socket/i.test(textSample)) {
+    prompts.push('What core code snippets or commands appear in these notes?');
+  } else {
+    prompts.push('Explain the main concepts and steps covered here');
+  }
+  return prompts.slice(0, 3);
 }
 
 export default function OverviewDashboard({
@@ -96,8 +115,8 @@ export default function OverviewDashboard({
   const latestRecPct =
     latestTotalCount > 0 ? Math.round((latestDoneCount / latestTotalCount) * 100) : 0;
 
-  // Compute an honest part-to-whole distribution only when valid real totals exist
-  let donutTitle = 'Learning Activity Distribution';
+  // Honest progress visualization: only draw part-to-whole ring when meaningful splits exist
+  let donutTitle = 'Learning Activity';
   let donutTotalLabel = 'No activity yet';
   let donutPct = 0;
   let donutSegments = [];
@@ -116,14 +135,14 @@ export default function OverviewDashboard({
     donutPct = Math.round((flashcardsReviewed / flashcardsTotal) * 100);
     donutSegments = [
       { label: 'Reviewed cards', count: flashcardsReviewed, color: '#E995F5' },
-      { label: 'Due / unreviewed', count: Math.max(0, flashcardsTotal - flashcardsReviewed), color: '#F3F3F3' },
+      { label: 'Due / unreviewed', count: Math.max(0, flashcardsTotal - flashcardsReviewed), color: '#E5E7EB' },
     ];
-  } else if (documents.length > 0) {
+  } else if (documents.length > 1) {
     const pdfCount = documents.filter((d) => d.source_type === 'pdf').length;
     const txtCount = documents.filter((d) => d.source_type === 'txt').length;
     const pastedCount = documents.filter((d) => d.source_type === 'pasted').length;
-    donutTitle = 'Library Format Breakdown';
-    donutTotalLabel = `${documents.length} source${documents.length === 1 ? '' : 's'}`;
+    donutTitle = 'Library Format Mix';
+    donutTotalLabel = `${documents.length} sources`;
     donutPct = 100;
     donutSegments = [
       { label: 'PDF handouts', count: pdfCount, color: '#97B5FA' },
@@ -171,23 +190,20 @@ export default function OverviewDashboard({
     latestRecSteps.find((s) => !latestCompletedIds.includes(s.step_id)) || latestRecSteps[0] || null;
 
   const recentDocs = documents.slice(0, 3);
-  const starterPrompts = activeDoc
-    ? [
-        `Summarize key takeaways from ${activeDoc.filename}`,
-        'What deliverables or exercises are required?',
-        'Explain core concepts step by step',
-      ]
-    : [];
+  const starterPrompts = buildOverviewStarters(activeDoc);
 
   return (
     <div className="view-scroll">
       <div className="overview-bento-page">
-        {/* Top Greeting Row */}
+        {/* Top Workspace Header */}
         <div className="bento-greeting-bar">
           <div>
-            <h1 className="overview-greeting-title">{getTimeGreeting()}</h1>
+            <h1 className="overview-greeting-title">
+              {activeDoc ? `Workspace: ${activeDoc.filename}` : 'Ready to study your notes'}
+            </h1>
             <p className="overview-greeting-sub">
-              <strong>Master every workshop.</strong> Knowledge without limits — pick up where your notes left off.
+              <strong>Master every workshop.</strong>{' '}
+              Pick up directly from your active notes, recovery milestones, or spaced review.
             </p>
           </div>
 
@@ -195,7 +211,7 @@ export default function OverviewDashboard({
             {activeDoc ? (
               <div className="active-context-pill" title={`Indexed from ${activeDoc.filename}`}>
                 <CheckCircle2 size={14} />
-                <span>
+                <span className="mono-num">
                   {activeDoc.passage_count} passages indexed
                   {activeDoc.uploaded_at ? ` · ${formatDocDate(activeDoc.uploaded_at)}` : ''}
                 </span>
@@ -214,7 +230,7 @@ export default function OverviewDashboard({
           </div>
         </div>
 
-        {/* Signature 3-Column Asymmetric Bento Grid */}
+        {/* Top Workspace Header */}
         <div className="dashboard-bento-grid">
           {/* LEFT COLUMN (4 cols): 2x2 Color Stats + Recent Docs + Continue Learning */}
           <div className="bento-col bento-col-left">
@@ -267,7 +283,7 @@ export default function OverviewDashboard({
                   <ArrowUpRight size={14} className="tile-arrow-subtle" />
                 </div>
                 <div className="stat-tile-body">
-                  <span className="stat-tile-label">Quiz Average</span>
+                  <span className="stat-tile-label">Quiz average</span>
                   <strong className="stat-tile-value">{quizAvg}</strong>
                 </div>
               </button>
@@ -322,7 +338,7 @@ export default function OverviewDashboard({
                         </span>
                         <span className="recent-doc-info">
                           <strong>{doc.filename}</strong>
-                          <small>
+                          <small className="mono-num">
                             v{doc.version || 1} · {doc.source_type?.toUpperCase()} · {doc.passage_count} passages
                           </small>
                         </span>
@@ -370,7 +386,7 @@ export default function OverviewDashboard({
                       <div className="continue-bar-track">
                         <div className="continue-bar-fill" style={{ width: `${latestRecPct}%` }} />
                       </div>
-                      <span>
+                      <span className="mono-num">
                         {latestRecPct}% ({latestDoneCount}/{latestTotalCount} steps)
                       </span>
                     </div>
@@ -400,23 +416,39 @@ export default function OverviewDashboard({
             </section>
           </div>
 
-          {/* CENTER COLUMN (4 cols): Progress Donut + Black Milestone Card + Colorful Studio Bento */}
+          {/* CENTER COLUMN (4 cols): Honest Progress Card + Milestone Card + Studio Bento */}
           <div className="bento-col bento-col-center">
-            {/* Activity Donut Card (only real part-to-whole totals) */}
             <section className="bento-card bento-activity-card" aria-label="Activity summary">
               <div className="bento-card-head">
                 <div>
-                  <span className="bento-sub-label">Measured Progress</span>
-                  <h2>{donutTitle}</h2>
+                  <span className="bento-sub-label">Measured progress</span>
+                  <h2>{totalDonutUnits > 0 ? donutTitle : 'Active Source Summary'}</h2>
                 </div>
-                <span className="pill-subtle">{donutTotalLabel}</span>
+                <span className="pill-subtle mono-num">
+                  {totalDonutUnits > 0
+                    ? donutTotalLabel
+                    : activeDoc
+                      ? `${activeDoc.passage_count} passages`
+                      : 'No source'}
+                </span>
               </div>
 
               {totalDonutUnits > 0 ? (
                 <div className="donut-split-row">
-                  <div className="svg-donut-wrap" role="img" aria-label={`${donutTitle}: ${donutPct}% (${donutTotalLabel})`}>
+                  <div
+                    className="svg-donut-wrap"
+                    role="img"
+                    aria-label={`${donutTitle}: ${donutPct}% (${donutTotalLabel})`}
+                  >
                     <svg viewBox="0 0 100 100" className="svg-donut">
-                      <circle cx="50" cy="50" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="13" />
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={radius}
+                        fill="none"
+                        stroke="var(--surface-subtle)"
+                        strokeWidth="13"
+                      />
                       {donutSegments.map((seg) => {
                         const segPct = (seg.count / totalDonutUnits) * 100;
                         const dashLen = (segPct / 100) * circumference;
@@ -455,9 +487,31 @@ export default function OverviewDashboard({
                     ))}
                   </ul>
                 </div>
+              ) : activeDoc ? (
+                <div className="source-readiness-summary" data-testid="source-readiness-summary">
+                  <div className="diag-kv-row">
+                    <span>Indexed source</span>
+                    <span><strong>{activeDoc.filename}</strong> ({activeDoc.source_type?.toUpperCase()})</span>
+                  </div>
+                  <div className="diag-kv-row">
+                    <span>Coverage ready</span>
+                    <span className="mono-num">
+                      {activeDoc.page_count ? `${activeDoc.page_count} pages · ` : ''}
+                      {activeDoc.passage_count} passages
+                    </span>
+                  </div>
+                  <div className="mini-action-row" style={{ marginTop: 10 }}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate('recovery')}>
+                      Start Recovery Roadmap
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate('quiz')}>
+                      Practice Quiz
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <div className="bento-empty-mini">
-                  <p>Upload handouts, complete a recovery plan, or review flashcards to populate activity ratios.</p>
+                  <p>Upload handouts, complete a recovery plan, or review flashcards to populate progress.</p>
                 </div>
               )}
             </section>
@@ -466,7 +520,7 @@ export default function OverviewDashboard({
             <section className="bento-card bento-black-milestone" aria-label="Your next milestone">
               <div className="black-milestone-top">
                 <div className="black-milestone-copy">
-                  <span className="milestone-kicker">YOUR NEXT MILESTONE</span>
+                  <span className="milestone-kicker">Your next milestone</span>
                   <h2>
                     {nextIncompleteStep
                       ? nextIncompleteStep.title
@@ -574,12 +628,12 @@ export default function OverviewDashboard({
             </section>
           </div>
 
-          {/* RIGHT COLUMN (4 cols): Signature AI Orb Assistant Panel + Real Learning Roadmap */}
+          {/* RIGHT COLUMN (4 cols): Authoritative AI Orb Assistant Panel + Real Learning Roadmap */}
           <div className="bento-col bento-col-right">
             <section className="bento-card bento-assistant-panel" aria-label="AI Assistant panel">
               <div className="assistant-panel-head">
                 <div className="assistant-head-title">
-                  <Sparkles size={16} />
+                  <MessageSquareText size={16} />
                   <h2>AI Assistant</h2>
                 </div>
                 <span className="assistant-model-badge" title={`Active Groq model: ${modelId}`}>
@@ -656,7 +710,7 @@ export default function OverviewDashboard({
             <section className="bento-card bento-roadmap-card" aria-label="Learning roadmap">
               <div className="bento-card-head">
                 <div>
-                  <span className="bento-sub-label">Guided Recovery</span>
+                  <span className="bento-sub-label">Guided recovery</span>
                   <h2>Learning Roadmap</h2>
                 </div>
                 <button

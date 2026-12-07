@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { transcribeAudioBlob } from '../api';
 
 export const LANGUAGE_BCP47 = {
   en: 'en-US',
@@ -354,6 +355,7 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
   });
   const [rate, setRate] = useState(1.0);
   const [readCode, setReadCode] = useState(false);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState('');
   const [voiceWarning, setVoiceWarning] = useState(null);
 
   const tokenRef = useRef(0);
@@ -448,7 +450,9 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
         }
       }
 
-      const matchedVoice = findBestVoice(currentVoices, language);
+      const matchedVoice =
+        (selectedVoiceURI && currentVoices.find((v) => v.voiceURI === selectedVoiceURI)) ||
+        findBestVoice(currentVoices, language);
       if (!matchedVoice && currentVoices.length > 0 && language !== 'en') {
         const langLabel = LANGUAGE_LABELS[language] || language;
         setVoiceWarning(
@@ -496,7 +500,7 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
 
       speakChunkAt(0);
     },
-    [language, rate, readCode, voices]
+    [language, rate, readCode, selectedVoiceURI, voices]
   );
 
   const pause = useCallback(() => {
@@ -534,6 +538,9 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
     isSpeaking: status === 'speaking',
     isPaused: status === 'paused',
     activeMessageId,
+    voices,
+    selectedVoiceURI,
+    setSelectedVoiceURI,
     rate,
     setRate,
     readCode,
@@ -545,5 +552,222 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
     resume,
     stop,
     replay,
+  };
+}
+
+export function isWhisperRecorderSupported() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof window.MediaRecorder !== 'undefined'
+  );
+}
+
+/**
+ * Explicit opt-in audio clip capture sent to backend /api/audio/transcribe only on Stop & Transcribe.
+ * Cancel discards buffers completely in memory; never captures background audio silently.
+ */
+export function useWhisperRecorder({
+  language = 'en',
+  model = 'whisper-large-v3-turbo',
+  mode = 'transcribe',
+  maxSeconds = 90,
+  onBeforeStart,
+  onTranscriptReady,
+} = {}) {
+  const supported = isWhisperRecorderSupported();
+  const [status, setStatus] = useState(supported ? 'idle' : 'unsupported');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [error, setError] = useState(null);
+
+  const recorderRef = useRef(null);
+  const streamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerRef = useRef(null);
+  const discardRef = useRef(false);
+  const beforeStartRef = useRef(onBeforeStart);
+  const onReadyRef = useRef(onTranscriptReady);
+
+  beforeStartRef.current = onBeforeStart;
+  onReadyRef.current = onTranscriptReady;
+
+  const releaseMedia = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    const stream = streamRef.current;
+    if (stream && typeof stream.getTracks === 'function') {
+      stream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {
+          // Ignore track stop failure
+        }
+      });
+    }
+    streamRef.current = null;
+    recorderRef.current = null;
+  }, []);
+
+  useEffect(() => () => {
+    discardRef.current = true;
+    releaseMedia();
+  }, [releaseMedia]);
+
+  const cancel = useCallback(() => {
+    discardRef.current = true;
+    chunksRef.current = [];
+    const rec = recorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      try {
+        rec.stop();
+      } catch {
+        // Ignore stop errors
+      }
+    }
+    releaseMedia();
+    setElapsedSeconds(0);
+    setStatus(isWhisperRecorderSupported() ? 'idle' : 'unsupported');
+  }, [releaseMedia]);
+
+  const stopAndTranscribe = useCallback(() => {
+    discardRef.current = false;
+    const rec = recorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      try {
+        rec.stop();
+      } catch {
+        releaseMedia();
+        setStatus('error');
+        setError('Could not finalize audio capture.');
+      }
+    }
+  }, [releaseMedia]);
+
+  const start = useCallback(async () => {
+    setError(null);
+    if (!isWhisperRecorderSupported()) {
+      setStatus('unsupported');
+      setError('Audio clip recording is not available in this browser.');
+      return;
+    }
+    if (status === 'recording' || status === 'requesting_permission' || status === 'transcribing') {
+      return;
+    }
+    try {
+      beforeStartRef.current?.();
+    } catch {
+      // Ignore pre-start hook errors
+    }
+
+    discardRef.current = false;
+    chunksRef.current = [];
+    setElapsedSeconds(0);
+    setStatus('requesting_permission');
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mimeType =
+        typeof window.MediaRecorder.isTypeSupported === 'function' &&
+        window.MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : typeof window.MediaRecorder.isTypeSupported === 'function' &&
+              window.MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : '';
+
+      const recorder = mimeType ? new window.MediaRecorder(stream, { mimeType }) : new window.MediaRecorder(stream);
+      recorderRef.current = recorder;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt?.data && evt.data.size > 0) {
+          chunksRef.current.push(evt.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const wasDiscarded = discardRef.current;
+        const rawChunks = chunksRef.current;
+        chunksRef.current = [];
+        releaseMedia();
+        setElapsedSeconds(0);
+
+        if (wasDiscarded) {
+          setStatus(isWhisperRecorderSupported() ? 'idle' : 'unsupported');
+          return;
+        }
+        const blob = new Blob(rawChunks, { type: mimeType || 'audio/webm' });
+        if (!blob.size) {
+          setStatus('error');
+          setError('No audio was captured. Speak into your microphone before stopping.');
+          return;
+        }
+        if (blob.size > 25 * 1024 * 1024) {
+          setStatus('error');
+          setError('Recorded audio exceeds the 25 MB Groq Whisper upload limit.');
+          return;
+        }
+
+        setStatus('transcribing');
+        try {
+          const res = await transcribeAudioBlob({
+            blob,
+            filename: 'workshop_question.webm',
+            model,
+            language,
+            mode,
+          });
+          const cleanText = String(res?.text || '').trim();
+          if (!cleanText) {
+            setStatus('error');
+            setError('Whisper returned an empty transcript. Try recording clearly again.');
+            return;
+          }
+          onReadyRef.current?.(cleanText, res);
+          setStatus('transcript_ready');
+        } catch (err) {
+          setStatus('error');
+          setError(err?.message || 'Groq Whisper audio transcription failed.');
+        }
+      };
+
+      recorder.start();
+      setStatus('recording');
+      timerRef.current = setInterval(() => {
+        setElapsedSeconds((prev) => {
+          const next = prev + 1;
+          if (next >= maxSeconds) {
+            try {
+              recorderRef.current?.stop();
+            } catch {
+              // Ignore timer stop error
+            }
+          }
+          return next;
+        });
+      }, 1000);
+    } catch {
+      releaseMedia();
+      setStatus('error');
+      setError('Microphone permission denied or audio device unavailable.');
+    }
+  }, [language, maxSeconds, mode, model, releaseMedia, status]);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  return {
+    supported,
+    status,
+    recording: status === 'recording' || status === 'requesting_permission',
+    transcribing: status === 'transcribing',
+    elapsedSeconds,
+    error,
+    start,
+    stopAndTranscribe,
+    cancel,
+    clearError,
   };
 }

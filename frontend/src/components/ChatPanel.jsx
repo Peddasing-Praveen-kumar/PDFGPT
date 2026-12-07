@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   useSpeechRecognition,
   useSpeechSynthesis,
+  useWhisperRecorder,
 } from '../utils/speechController';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowDown,
+  AudioLines,
   Check,
   CheckCircle2,
   ClipboardPaste,
@@ -28,7 +30,6 @@ import {
   Search,
   Send,
   ShieldAlert,
-  Sparkles,
   Square,
   ThumbsDown,
   ThumbsUp,
@@ -40,6 +41,52 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import AIOrb from './bento/AIOrb';
+import { fetchDocumentSuggestions } from '../api';
+
+function deriveGroundedStarterQuestions(activeDoc) {
+  if (!activeDoc) return [];
+  const docName = activeDoc.filename || 'these notes';
+  const passages = Array.isArray(activeDoc.passages) ? activeDoc.passages : [];
+  const out = [`Summarize the key topics covered in ${docName}`];
+  const seen = new Set([out[0].toLowerCase()]);
+
+  const pushUnique = (q) => {
+    const clean = String(q || '').replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length > 96 || out.length >= 3) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  };
+
+  for (const p of passages) {
+    if (out.length >= 3) break;
+    const sec = (p.section_title || '').trim();
+    if (sec && sec.length >= 5 && !/gmail|register|roll/i.test(sec)) {
+      pushUnique(`What is covered in ${sec.replace(/^#+\s*/, '')}?`);
+    }
+  }
+
+  const sampleText = passages
+    .slice(0, 35)
+    .map((p) => p.text || '')
+    .join('\n')
+    .toLowerCase();
+  if (/dropna|linearregression|plt\.scatter|import pandas/i.test(sampleText)) {
+    pushUnique('What preprocessing or Python code steps are shown in the notes?');
+  }
+  if (/ospf|vlan|subnet|cidr|wireshark|router/i.test(sampleText)) {
+    pushUnique('What networking protocols or commands are configured in this manual?');
+  }
+  if (/submit\s|results\.csv|summary\.pdf|deliverable/i.test(sampleText)) {
+    pushUnique('What files or outputs are required to be submitted?');
+  }
+  if (out.length < 3 && passages[0]?.location_label) {
+    pushUnique(`What key details appear in ${passages[0].location_label}?`);
+  }
+  return out.slice(0, 3);
+}
 
 const EVIDENCE_BADGES = {
   supported: { label: 'Verified from Notes', cls: 'ev-supported' },
@@ -120,6 +167,30 @@ export default function ChatPanel({
   const [copiedId, setCopiedId] = useState(null);
   const [autoSendVoice, setAutoSendVoice] = useState(false);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
+  const [docSuggestions, setDocSuggestions] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    const docId = activeDoc?.doc_id;
+    if (!docId) {
+      setDocSuggestions([]);
+      return undefined;
+    }
+    const localStarters = deriveGroundedStarterQuestions(activeDoc);
+    setDocSuggestions(localStarters);
+    if (typeof fetch === 'function') {
+      Promise.resolve(fetchDocumentSuggestions(docId))
+        .then((res) => {
+          if (active && Array.isArray(res?.suggestions) && res.suggestions.length > 0) {
+            setDocSuggestions(res.suggestions);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [activeDoc?.doc_id]);
 
   const dropFileInputRef = useRef(null);
   const composerFileInputRef = useRef(null);
@@ -151,6 +222,17 @@ export default function ChatPanel({
       } else {
         setQuestion((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript}` : transcript));
       }
+    },
+  });
+  const whisper = useWhisperRecorder({
+    language,
+    onBeforeStart: () => {
+      tts.stop();
+      mic.stop();
+    },
+    onTranscriptReady: (transcript) => {
+      if (!transcript) return;
+      setQuestion((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript}` : transcript));
     },
   });
 
@@ -265,33 +347,41 @@ export default function ChatPanel({
 
   const orbState = !activeDoc
     ? 'disabled'
-    : mic.listening
-      ? 'listening'
-      : tts.isSpeaking
-        ? 'speaking'
-        : isAsking && Boolean(streamingDraft)
-          ? 'streaming'
-          : isAsking || mic.status === 'processing'
-            ? 'processing'
-            : mic.error || tts.voiceWarning
-              ? 'error'
-              : 'idle';
+    : whisper.recording
+      ? 'recording'
+      : whisper.transcribing
+        ? 'transcribing'
+        : mic.listening
+          ? 'listening'
+          : tts.isSpeaking
+            ? 'speaking'
+            : isAsking && Boolean(streamingDraft)
+              ? 'generating'
+              : isAsking || mic.status === 'processing'
+                ? 'retrieving'
+                : mic.error || whisper.error || tts.voiceWarning
+                  ? 'error'
+                  : 'idle';
 
-  const orbCaption = mic.listening
-    ? mic.interimTranscript
-      ? `Listening: “${mic.interimTranscript}”`
-      : 'Listening to your question…'
-    : tts.isSpeaking
-      ? 'Reading verified answer aloud…'
-      : isAsking && streamingDraft
-        ? 'Streaming answer draft…'
-        : isAsking
-          ? 'Searching notes via Hybrid RAG…'
-          : activeDoc
-            ? `What are we learning today from ${activeDoc.filename}?`
-            : 'Upload or paste your workshop notes first';
+  const orbCaption = whisper.recording
+    ? `Recording audio clip (${whisper.elapsedSeconds}s)…`
+    : whisper.transcribing
+      ? 'Transcribing audio via Groq Whisper…'
+      : mic.listening
+        ? mic.interimTranscript
+          ? `Listening: “${mic.interimTranscript}”`
+          : 'Listening to your question…'
+        : tts.isSpeaking
+          ? 'Reading verified answer aloud…'
+          : isAsking && streamingDraft
+            ? 'Generating cited answer…'
+            : isAsking
+              ? 'Retrieving notes via Hybrid RAG…'
+              : activeDoc
+                ? `What are we learning today from ${activeDoc.filename}?`
+                : 'Upload or paste your workshop notes first';
 
-  const voiceNotice = mic.error || tts.voiceWarning;
+  const voiceNotice = mic.error || whisper.error || tts.voiceWarning;
 
   const visibleMessages = searchQuery.trim()
     ? messages.filter(
@@ -302,11 +392,7 @@ export default function ChatPanel({
     : messages;
 
   const starterQuestions = activeDoc
-    ? [
-        `Summarize key points in ${activeDoc.filename}`,
-        'What exercise deliverables are specified?',
-        'What tools or commands are required?',
-      ]
+    ? (docSuggestions.length > 0 ? docSuggestions : deriveGroundedStarterQuestions(activeDoc))
     : [];
 
   return (
@@ -653,12 +739,8 @@ export default function ChatPanel({
           {!activeDoc && messages.length === 0 ? (
             <div className="empty-upload-state">
               <div className="empty-upload-bento-card">
-                <div className="welcome-orb-wrap">
-                  <AIOrb
-                    size="sm"
-                    state="idle"
-                    caption="Drop PDF/TXT or paste your workshop notes"
-                  />
+                <div className="empty-upload-icon-badge" aria-hidden="true">
+                  <FileUp size={24} />
                 </div>
                 <h1>What are we learning today?</h1>
                 <p>
@@ -697,12 +779,10 @@ export default function ChatPanel({
                       Loaded {activeDoc.filename} ({activeDoc.passage_count} passages) — Ready for questions.
                     </span>
                   </div>
-                  <div className="welcome-orb-inline">
-                    <AIOrb
-                      size="sm"
-                      state={orbState}
-                      caption={orbCaption}
-                    />
+                  <div className="welcome-starter-box">
+                    <p className="welcome-starter-hint">
+                      Ask a specific question or start from your indexed handout sections:
+                    </p>
                     <div className="starter-chips-row">
                       {starterQuestions.map((sq) => (
                         <button
@@ -746,6 +826,14 @@ export default function ChatPanel({
                           <span>Answer Service Error ({msg.errorType || 'unavailable'})</span>
                         </div>
                         <p>{msg.content}</p>
+                        {msg.partialDraft && (
+                          <div className="partial-stream-box" data-testid="partial-stream-draft">
+                            <span className="partial-stream-label">
+                              Incomplete unverified output received before interruption:
+                            </span>
+                            <pre className="stream-preview">{formatStreamingPreview(msg.partialDraft)}</pre>
+                          </div>
+                        )}
                         {msg.failedQuestion && (
                           <button
                             type="button"
@@ -783,8 +871,8 @@ export default function ChatPanel({
                       <div className="msg-meta-top">
                         <div className="msg-meta-left">
                           <span className="assistant-badge">
-                            <Sparkles size={12} />
-                            <span>workshop. AI</span>
+                            <CheckCircle2 size={12} />
+                            <span>Verified Notes</span>
                           </span>
                           <span className={`evidence-badge ${evBadge.cls}`}>{evBadge.label}</span>
                           {msg.injectionFlagged && (
@@ -964,6 +1052,21 @@ export default function ChatPanel({
                             />
                             <span>Read code</span>
                           </label>
+                          {tts.voices && tts.voices.length > 0 && (
+                            <select
+                              aria-label="TTS voice selection"
+                              className="select-compact tts-speed-select"
+                              value={tts.selectedVoiceURI}
+                              onChange={(e) => tts.setSelectedVoiceURI(e.target.value)}
+                            >
+                              <option value="">Auto voice</option>
+                              {tts.voices.slice(0, 12).map((v) => (
+                                <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>
+                                  {v.name} ({v.lang})
+                                </option>
+                              ))}
+                            </select>
+                          )}
                         </div>
                       )}
 
@@ -1027,12 +1130,43 @@ export default function ChatPanel({
                 className="icon-btn-sm"
                 onClick={() => {
                   mic.clearError();
+                  whisper.clearError();
                   tts.clearWarning();
                 }}
                 aria-label="Dismiss voice notice"
               >
                 <X size={12} />
               </button>
+            </div>
+          )}
+          {(whisper.recording || whisper.transcribing) && (
+            <div className="mic-status-banner whisper-banner" role="status" data-testid="whisper-status-banner">
+              <span>
+                {whisper.transcribing
+                  ? 'Transcribing audio via Groq Whisper…'
+                  : `Recording ${Math.floor(whisper.elapsedSeconds / 60)}:${String(whisper.elapsedSeconds % 60).padStart(2, '0')} · Audio sent to Groq Whisper only when stopped`}
+              </span>
+              {whisper.recording && (
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={whisper.stopAndTranscribe}
+                    data-testid="whisper-stop-btn"
+                  >
+                    <span>Stop &amp; Transcribe</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn-sm"
+                    onClick={whisper.cancel}
+                    data-testid="whisper-cancel-btn"
+                  >
+                    <X size={11} />
+                    <span>Cancel</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {(mic.listening || mic.status === 'requesting_permission') && (
@@ -1117,13 +1251,27 @@ export default function ChatPanel({
               type="button"
               className={`icon-pill-btn ${mic.listening ? 'mic-active' : ''}`}
               onClick={mic.toggle}
-              disabled={!activeDoc || isUploading || isAsking}
+              disabled={!activeDoc || isUploading || isAsking || whisper.recording || whisper.transcribing}
               aria-label={mic.listening ? 'Stop voice input' : 'Start voice input'}
-              title={mic.listening ? 'Stop voice input' : 'Voice question input'}
+              title={mic.listening ? 'Stop voice input' : 'Browser Speech dictation'}
               data-testid="mic-button"
             >
               {mic.listening ? <MicOff size={15} /> : <Mic size={15} />}
             </button>
+
+            {whisper.supported && (
+              <button
+                type="button"
+                className={`icon-pill-btn ${whisper.recording ? 'mic-active' : ''}`}
+                onClick={() => (whisper.recording ? whisper.stopAndTranscribe() : whisper.start())}
+                disabled={!activeDoc || isUploading || isAsking || whisper.transcribing}
+                aria-label={whisper.recording ? 'Stop and transcribe recording' : 'Record audio for Groq Whisper transcription'}
+                title="Record audio clip (Groq Whisper)"
+                data-testid="whisper-record-btn"
+              >
+                <AudioLines size={15} />
+              </button>
+            )}
 
             <textarea
               ref={textareaRef}

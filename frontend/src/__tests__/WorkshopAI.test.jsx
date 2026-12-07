@@ -508,7 +508,7 @@ describe('Workshop AI 3.0 Platform Features', () => {
     // Clicking brand opens Landing page with interactive v1/v2 preview
     fireEvent.click(screen.getByTitle('View Workshop AI landing tour'));
     await waitFor(() => {
-      expect(screen.getByText('Make knowledge your superpower.')).toBeInTheDocument();
+      expect(screen.getByText('Learn from the workshops you missed.')).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: /^v2$/i }));
     expect(screen.getByText(/summary\.pdf after the second exercise/i)).toBeInTheDocument();

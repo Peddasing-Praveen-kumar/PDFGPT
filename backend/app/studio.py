@@ -706,6 +706,7 @@ def generate_mind_map(
             while nid in valid_node_ids:
                 nid = f"n{len(nodes) + 1}_{uuid.uuid4().hex[:4]}"
         cits = _verify_citations_from_ids(n.get("cited_passage_ids", []), ref_map)
+        is_supp = len(cits) == 0
         valid_node_ids.add(nid)
         nodes.append(
             MindMapNode(
@@ -714,7 +715,8 @@ def generate_mind_map(
                 category=str(n.get("category") or "concept"),
                 summary=str(n.get("summary") or ""),
                 citations=cits,
-                supplementary=(len(cits) == 0),
+                supplementary=is_supp,
+                evidence_kind="inferred" if is_supp else "documented",
             )
         )
 
@@ -725,6 +727,7 @@ def generate_mind_map(
             status_code=502,
         )
 
+    node_by_id = {node.id: node for node in nodes}
     edges: list[MindMapEdge] = []
     seen_edge_ids: set[str] = set()
     seen_links: set[tuple[str, str, str]] = set()
@@ -741,13 +744,15 @@ def generate_mind_map(
             if not eid or eid in seen_edge_ids:
                 eid = f"e{len(edges) + 1}"
             seen_edge_ids.add(eid)
+            edge_supp = node_by_id[src].supplementary or node_by_id[tgt].supplementary
             edges.append(
                 MindMapEdge(
                     id=eid,
                     source=src,
                     target=tgt,
                     label=lbl,
-                    supplementary=False,
+                    supplementary=edge_supp,
+                    evidence_kind="inferred" if edge_supp else "documented",
                 )
             )
 

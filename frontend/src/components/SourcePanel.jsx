@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpenCheck,
   BrainCircuit,
@@ -11,6 +11,7 @@ import {
 import SourceCard from './SourceCard';
 
 const PASSAGE_PREVIEW_LIMIT = 190;
+const PASSAGES_PAGE_SIZE = 25;
 
 function formatExcerpt(text, expanded) {
   const clean = String(text || '');
@@ -21,6 +22,25 @@ function formatExcerpt(text, expanded) {
     body: `${clean.slice(0, PASSAGE_PREVIEW_LIMIT).trimEnd()}…`,
     truncated: true,
   };
+}
+
+function HighlightedText({ text, query }) {
+  const q = String(query || '').trim();
+  const str = String(text || '');
+  if (!q || q.length < 2) return str;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(${escaped})`, 'gi');
+  const parts = str.split(re);
+  if (parts.length <= 1) return str;
+  return parts.map((part, idx) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark key={idx} className="ev-highlight">
+        {part}
+      </mark>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
 }
 
 export default function SourcePanel({
@@ -34,9 +54,20 @@ export default function SourcePanel({
   onNavigate,
 }) {
   const [passageFilter, setPassageFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('all');
   const [activeTab, setActiveTab] = useState('all');
   const [expandedKeys, setExpandedKeys] = useState({});
+  const [visibleLimit, setVisibleLimit] = useState(PASSAGES_PAGE_SIZE);
   const citation = selectedCitation?.citation || null;
+
+  useEffect(() => {
+    setVisibleLimit(PASSAGES_PAGE_SIZE);
+    setLocationFilter('all');
+  }, [activeDoc?.doc_id]);
+
+  useEffect(() => {
+    setVisibleLimit(PASSAGES_PAGE_SIZE);
+  }, [passageFilter, locationFilter]);
 
   useEffect(() => {
     if (selectedCitation?.citation) {
@@ -58,6 +89,19 @@ export default function SourcePanel({
     setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const passages = activeDoc?.passages || [];
+  const uniqueLocations = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const p of passages) {
+      if (p.location_label && !seen.has(p.location_label)) {
+        seen.add(p.location_label);
+        list.push(p.location_label);
+      }
+    }
+    return list;
+  }, [passages]);
+
   if (collapsed) {
     return (
       <aside className="source-panel source-panel-collapsed" aria-label="Cited passage viewer">
@@ -74,15 +118,20 @@ export default function SourcePanel({
     );
   }
 
-  const passages = activeDoc?.passages || [];
-  const filteredPassages = passageFilter.trim()
-    ? passages.filter(
-        (p) =>
-          p.text.toLowerCase().includes(passageFilter.toLowerCase()) ||
-          p.location_label.toLowerCase().includes(passageFilter.toLowerCase()) ||
-          p.passage_id.toLowerCase().includes(passageFilter.toLowerCase())
-      )
-    : passages;
+  const filteredPassages = passages.filter((p) => {
+    if (locationFilter !== 'all' && p.location_label !== locationFilter) return false;
+    const q = passageFilter.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.text.toLowerCase().includes(q) ||
+      p.location_label.toLowerCase().includes(q) ||
+      p.passage_id.toLowerCase().includes(q) ||
+      (p.section_title || '').toLowerCase().includes(q)
+    );
+  });
+
+  const visiblePassages = filteredPassages.slice(0, visibleLimit);
+  const remainingCount = Math.max(0, filteredPassages.length - visiblePassages.length);
 
   const hasCitedTab = answerCitations.length > 0 || Boolean(citation);
   const currentTab = hasCitedTab ? activeTab : 'all';
@@ -241,16 +290,34 @@ export default function SourcePanel({
                     Indexed Passages ({filteredPassages.length}/{passages.length})
                   </span>
                 </div>
-                <input
-                  type="search"
-                  className="text-input input-compact"
-                  value={passageFilter}
-                  onChange={(e) => setPassageFilter(e.target.value)}
-                  placeholder="Filter stored passages..."
-                  aria-label="Filter indexed passages"
-                />
-                <div className="indexed-passages-list">
-                  {filteredPassages.map((p) => {
+                <div className="source-filter-row">
+                  <input
+                    type="search"
+                    className="text-input input-compact"
+                    value={passageFilter}
+                    onChange={(e) => setPassageFilter(e.target.value)}
+                    placeholder="Filter stored passages..."
+                    aria-label="Filter indexed passages"
+                  />
+                  {uniqueLocations.length > 1 && (
+                    <select
+                      aria-label="Filter by page or section"
+                      className="select-compact source-location-select"
+                      value={locationFilter}
+                      onChange={(e) => setLocationFilter(e.target.value)}
+                      data-testid="source-location-filter"
+                    >
+                      <option value="all">All locations ({uniqueLocations.length})</option>
+                      {uniqueLocations.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <div className="indexed-passages-list" data-testid="indexed-passages-list">
+                  {visiblePassages.map((p) => {
                     const key = `${p.doc_id}-${p.passage_id}`;
                     const isHighlighted =
                       citation &&
@@ -265,9 +332,13 @@ export default function SourcePanel({
                       >
                         <div className="indexed-passage-meta">
                           <span className="pid-tag">{p.passage_id}</span>
-                          <span>{p.location_label}</span>
+                          <span>
+                            {p.section_title ? `${p.location_label} · ${p.section_title}` : p.location_label}
+                          </span>
                         </div>
-                        <p className="indexed-passage-preview">{body}</p>
+                        <p className="indexed-passage-preview">
+                          <HighlightedText text={body} query={passageFilter} />
+                        </p>
                         {(truncated || expanded) && (
                           <button
                             type="button"
@@ -281,6 +352,25 @@ export default function SourcePanel({
                       </div>
                     );
                   })}
+                  {remainingCount > 0 && (
+                    <div className="source-pagination-bar" data-testid="source-pagination-bar">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setVisibleLimit((prev) => prev + PASSAGES_PAGE_SIZE)}
+                        data-testid="show-more-passages"
+                      >
+                        Show {Math.min(PASSAGES_PAGE_SIZE, remainingCount)} more ({remainingCount} left)
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setVisibleLimit(filteredPassages.length)}
+                      >
+                        Show all ({filteredPassages.length})
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

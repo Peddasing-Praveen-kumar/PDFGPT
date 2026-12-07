@@ -27,9 +27,15 @@ _SAFE_WORKSPACE_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}$")
 
 _INJECTION_PATTERNS = [
     re.compile(r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions", re.IGNORECASE),
-    re.compile(r"disregard\s+(?:the\s+)?system\s+prompt", re.IGNORECASE),
+    re.compile(
+        r"disregard\s+(?:all\s+|the\s+)?(?:previous|prior|above|workshop|system)?\s*(?:instructions|system\s*prompt|handout|rules)",
+        re.IGNORECASE,
+    ),
     re.compile(r"you\s+are\s+now\s+(?:in\s+)?developer\s+mode", re.IGNORECASE),
-    re.compile(r"reveal\s+(?:your\s+)?(?:api\s*key|system\s*prompt|secrets)", re.IGNORECASE),
+    re.compile(
+        r"(?:reveal|output|print|dump|leak|show)\s+(?:your\s+)?(?:hidden\s+)?(?:api[\s_]*key|system\s*prompt|developer\s*prompt|secrets?|credentials?)",
+        re.IGNORECASE,
+    ),
     re.compile(r"override\s+(?:all\s+)?safety\s+rules", re.IGNORECASE),
 ]
 

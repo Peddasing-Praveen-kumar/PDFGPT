@@ -56,18 +56,18 @@ Open `http://127.0.0.1:5173` in your browser. Vite automatically proxies `/api/*
 
 ## Automated Tests & Production Build
 
-**Backend (`19` tests covering parser, FAISS, BM25 hybrid retrieval, security, SQLite persistence & cascade delete, Learning Studio hardening, SSE JSON fallback, and real `all-MiniLM-L6-v2` RAG benchmarks):**
+**Backend (`39` pytest tests covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, SQLite v2 persistence, pooled provider diagnostics, Groq Whisper validation, and real `all-MiniLM-L6-v2` RAG benchmarks):**
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe run_tests.py -v
+$env:OMP_NUM_THREADS='1'
+$env:KMP_DUPLICATE_LIB_OK='TRUE'
+.\.venv\Scripts\python.exe -m pytest -s -p no:faulthandler -q
 ```
 
-*(Note: Use `python run_tests.py -v` on Windows Python 3.14 so `faiss` initializes before pytest plugins.)*
-
-**Frontend (`6` Vitest UI, accessibility & XSS safety tests & Vite production build):**
+**Frontend (`29` Vitest UI/voice/accessibility/SSRF separation tests across `9` test files & Vite production build):**
 ```powershell
 cd frontend
-npm test
+npm test -- --run
 npm run build
 ```
 
@@ -157,3 +157,23 @@ git checkout 7241529
   - v3.2 stabilized UI branch: `git checkout polish/v3.2` (`35a4eac`)
   - v3.1 backend+frontend branch: `git checkout stabilization/v3.1` (`ce72327`)
   - v1.0 baseline: `git checkout 7241529`
+
+
+---
+
+## Workshop AI 6.0 — Intelligent Learning Operating System (`feat/workshop-ai-v6.0`)
+
+- **Unslop Editorial Design & Keyboard Workflow:** Nine-pass visual cleanup informed by **Damir Sokolovsky's Unslop methodology** (`CC BY 4.0`, attribution in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)), `Ctrl+K` Universal Command Palette (`CommandPalette.jsx`), Master-Detail Document Library (`DocumentsView.jsx`), `25`-item paginated Evidence Explorer (`SourcePanel.jsx`), and verified zero-overflow responsiveness across `320×720`–`1920×1080`.
+- **Groq Provider Telemetry & Voice Pipeline:** Shared `ProviderRuntime` concurrency/circuit-breaker protection (`backend/app/provider.py`), **API Diagnostics Console** (`DiagnosticsView.jsx`, `Not Tested` until explicit probe), opt-in `MediaRecorder` -> Groq Whisper (`whisper-large-v3-turbo`, 25 MB limit, zero disk writes), system TTS voice selector, and an 8-state `AIOrb`.
+- **Extended RAG Benchmark & Concept Labs:** Expanded `evaluation.py` from `12` core cases to `54` labeled multi-domain cases (`0.979` Recall@1, `0.989` MRR, `1.0` injection detection on Hybrid+Rerank), dynamic document starter prompts, deterministic **Concept Labs** (IPv4 CIDR `/26` calculator, `df.dropna` OLS scatter lab, BFS/DFS stepper), node-searchable `MindMapView` with inferred markers, and **Research & Note-First Glossary Explorer** (`backend/app/research.py`, SSRF-allowlisted Crossref, OpenAlex, arXiv, Open Library, DictionaryAPI).
+- **v6.0 Documentation Suite:**
+  - [Unslop Design Report](UNSLOP_DESIGN_REPORT.md) & [Design System V6](DESIGN_SYSTEM_V6.md)
+  - [API Integration Report](API_INTEGRATION_REPORT.md)
+  - [RAG Accuracy Report](RAG_ACCURACY_REPORT.md)
+  - [Voice Engine Report](VOICE_ENGINE_REPORT.md)
+  - [Security Report](SECURITY_REPORT.md)
+  - [Performance Report](PERFORMANCE_REPORT.md)
+  - [Test Report](TEST_REPORT.md)
+  - [Release Evaluation](RELEASE_EVALUATION.md)
+  - [Defect Register](DEFECT_REGISTER.md)
+  - [Third-Party Notices](THIRD_PARTY_NOTICES.md)

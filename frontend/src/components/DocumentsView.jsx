@@ -9,6 +9,7 @@ import {
   FileText,
   FileUp,
   GraduationCap,
+  Layers,
   MessageSquareText,
   Search,
   Trash2,
@@ -21,6 +22,8 @@ import {
   renameDocument,
 } from '../api';
 import { EmptyLibraryIllustration } from './bento/Illustrations';
+
+const PREVIEW_PAGE_SIZE = 20;
 
 function formatBytes(bytes) {
   if (!bytes) return '0 B';
@@ -52,12 +55,17 @@ export default function DocumentsView({
   const [typeFilter, setTypeFilter] = useState('all');
   const [isDragging, setIsDragging] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
   const [renamingId, setRenamingId] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
   const [busyDocId, setBusyDocId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    setPreviewLimit(PREVIEW_PAGE_SIZE);
+  }, [previewDoc?.doc_id, activeDoc?.doc_id]);
 
   useEffect(() => {
     if (!confirmDeleteDoc) return undefined;
@@ -76,6 +84,19 @@ export default function DocumentsView({
     return matchesSearch && matchesType;
   });
 
+  const inspectedDoc =
+    previewDoc ||
+    filtered.find((d) => d.doc_id === activeDoc?.doc_id) ||
+    filtered[0] ||
+    null;
+
+  const inspectedPassages =
+    inspectedDoc?.passages && inspectedDoc.passages.length > 0
+      ? inspectedDoc.passages
+      : inspectedDoc?.doc_id === activeDoc?.doc_id
+        ? activeDoc.passages || []
+        : [];
+
   const handleActivate = async (docId) => {
     if (busyDocId) return;
     setBusyDocId(docId);
@@ -83,6 +104,7 @@ export default function DocumentsView({
     try {
       const updated = await activateDocument(docId);
       await onDocumentsChanged(updated);
+      setPreviewDoc(updated);
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -143,6 +165,9 @@ export default function DocumentsView({
     if (file) onUploadFile(file);
   };
 
+  const visiblePreviewPassages = inspectedPassages.slice(0, previewLimit);
+  const remainingPreviewCount = Math.max(0, inspectedPassages.length - visiblePreviewPassages.length);
+
   return (
     <div className="view-scroll">
       <div className="page-container">
@@ -151,7 +176,7 @@ export default function DocumentsView({
             <span className="page-kicker">Documents &amp; Library</span>
             <h1>Document Library</h1>
             <p className="muted-sm">
-              Manage uploaded PDF, TXT, and pasted notes, inspect cached duplicates, and select multiple versions for comparison.
+              Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and combine multiple handouts in chat.
             </p>
           </div>
           <div className="page-head-actions">
@@ -202,31 +227,8 @@ export default function DocumentsView({
         >
           <EmptyLibraryIllustration className="docs-drop-art" />
           <div className="docs-drop-copy">
-            <strong>Drop a workshop handout here to index or replace</strong>
+            <strong>Drop a workshop handout here to index or add to library</strong>
             <span>Supports text-based .pdf and .txt files with automatic SHA-256 deduplication and passage mapping.</span>
-          </div>
-          <div className="docs-workflow-pills">
-            <button type="button" className="studio-quick-pill accent-periwinkle" onClick={onOpenChat}>
-              <MessageSquareText size={13} />
-              <span>AI Chat</span>
-              <ArrowRight size={12} />
-            </button>
-            <button
-              type="button"
-              className="studio-quick-pill accent-yellow"
-              onClick={() => onNavigate?.('recovery')}
-            >
-              <GraduationCap size={13} />
-              <span>Recovery</span>
-            </button>
-            <button
-              type="button"
-              className="studio-quick-pill accent-orange"
-              onClick={() => onNavigate?.('quiz')}
-            >
-              <BrainCircuit size={13} />
-              <span>Quiz Lab</span>
-            </button>
           </div>
         </div>
 
@@ -267,7 +269,7 @@ export default function DocumentsView({
           </select>
         </div>
 
-        <div className="docs-split">
+        <div className={`docs-split ${inspectedDoc ? 'has-inspector' : ''}`}>
           <div className="docs-list-col">
             {filtered.length === 0 ? (
               <div className="empty-bento-card">
@@ -287,11 +289,15 @@ export default function DocumentsView({
             ) : (
               filtered.map((doc) => {
                 const isActive = activeDoc?.doc_id === doc.doc_id;
+                const isInspected = inspectedDoc?.doc_id === doc.doc_id;
                 const isSelectedForMulti =
                   selectedDocIds.length > 0 ? selectedDocIds.includes(doc.doc_id) : isActive;
                 const dateLabel = formatDateLabel(doc.uploaded_at);
                 return (
-                  <div key={doc.doc_id} className={`doc-card ${isActive ? 'doc-active' : ''}`}>
+                  <div
+                    key={doc.doc_id}
+                    className={`doc-card ${isActive ? 'doc-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
+                  >
                     <div className="doc-card-top">
                       <div className="doc-title-row">
                         <FileText size={17} />
@@ -329,7 +335,7 @@ export default function DocumentsView({
                         ) : (
                           <strong>{doc.filename}</strong>
                         )}
-                        <span className="pill-subtle">v{doc.version || 1}</span>
+                        <span className="pill-subtle mono-num">v{doc.version || 1}</span>
                         <span className="pill-subtle">{doc.source_type.toUpperCase()}</span>
                         {isActive && (
                           <span className="verified-pill">
@@ -339,7 +345,7 @@ export default function DocumentsView({
                         )}
                       </div>
 
-                      <div className="doc-meta-row">
+                      <div className="doc-meta-row mono-num">
                         <span>{doc.passage_count} passages</span>
                         <span>·</span>
                         <span>{formatBytes(doc.size_bytes)}</span>
@@ -410,34 +416,104 @@ export default function DocumentsView({
             )}
           </div>
 
-          {previewDoc && (
-            <div className="doc-preview-col">
+          {inspectedDoc && (
+            <aside className="doc-preview-col" aria-label="Document inspector and passage preview">
               <div className="doc-preview-head">
-                <h2>Preview: {previewDoc.filename}</h2>
-                <button
-                  type="button"
-                  className="icon-pill-btn"
-                  onClick={() => setPreviewDoc(null)}
-                  aria-label="Close document preview"
-                >
-                  <X size={16} />
+                <div>
+                  <span className="bento-sub-label">Handout inspector</span>
+                  <h2>{inspectedDoc.filename}</h2>
+                </div>
+                {previewDoc && (
+                  <button
+                    type="button"
+                    className="icon-pill-btn"
+                    onClick={() => setPreviewDoc(null)}
+                    aria-label="Close document preview"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+
+              <div className="diag-kv-list">
+                <div className="diag-kv-row">
+                  <span>Source format &amp; version</span>
+                  <span className="mono-num">
+                    {inspectedDoc.source_type?.toUpperCase()} · v{inspectedDoc.version || 1}
+                  </span>
+                </div>
+                <div className="diag-kv-row">
+                  <span>Indexed structure</span>
+                  <span className="mono-num">
+                    {inspectedDoc.page_count ? `${inspectedDoc.page_count} pages · ` : ''}
+                    {inspectedDoc.passage_count} passages · {formatBytes(inspectedDoc.size_bytes)}
+                  </span>
+                </div>
+                {inspectedDoc.content_hash && (
+                  <div className="diag-kv-row">
+                    <span>Content hash (SHA-256)</span>
+                    <span><code>{inspectedDoc.content_hash.slice(0, 14)}…</code></span>
+                  </div>
+                )}
+              </div>
+
+              <div className="doc-inspector-launchers">
+                <button type="button" className="btn btn-primary btn-sm" onClick={onOpenChat}>
+                  <MessageSquareText size={14} />
+                  <span>Ask in AI Chat</span>
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate?.('recovery')}>
+                  <GraduationCap size={14} />
+                  <span>Recovery Roadmap</span>
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate?.('quiz')}>
+                  <BrainCircuit size={14} />
+                  <span>Practice Quiz</span>
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate?.('flashcards')}>
+                  <Layers size={14} />
+                  <span>Study Flashcards</span>
                 </button>
               </div>
-              <div className="doc-preview-passages">
-                {(previewDoc.passages || []).map((p) => (
-                  <div key={`${previewDoc.doc_id}-${p.passage_id}`} className="indexed-passage-item">
-                    <div className="indexed-passage-meta">
-                      <span className="pid-tag">{p.passage_id}</span>
-                      <span>{p.location_label}</span>
-                    </div>
-                    <p className="indexed-passage-preview">{p.text}</p>
+
+              {inspectedPassages.length > 0 ? (
+                <div className="doc-preview-passages">
+                  <div className="indexed-passages-heading mono-num">
+                    Previewing {visiblePreviewPassages.length}/{inspectedPassages.length} passages
                   </div>
-                ))}
-              </div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={onOpenChat}>
-                Ask Questions in Chat
-              </button>
-            </div>
+                  {visiblePreviewPassages.map((p) => (
+                    <div key={`${inspectedDoc.doc_id}-${p.passage_id}`} className="indexed-passage-item">
+                      <div className="indexed-passage-meta">
+                        <span className="pid-tag">{p.passage_id}</span>
+                        <span>{p.location_label}</span>
+                      </div>
+                      <p className="indexed-passage-preview">{p.text}</p>
+                    </div>
+                  ))}
+                  {remainingPreviewCount > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setPreviewLimit((n) => n + PREVIEW_PAGE_SIZE)}
+                    >
+                      Load {Math.min(PREVIEW_PAGE_SIZE, remainingPreviewCount)} more ({remainingPreviewCount} remaining)
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="bento-empty-mini">
+                  <p>Select <strong>Preview</strong> on this document card to load all indexed passage text.</p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => handlePreview(inspectedDoc.doc_id)}
+                  >
+                    <Eye size={14} />
+                    <span>Load Full Passages</span>
+                  </button>
+                </div>
+              )}
+            </aside>
           )}
         </div>
 

@@ -12,7 +12,6 @@ import {
   GraduationCap,
   Layers,
   ShieldCheck,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import AIOrb from './bento/AIOrb';
@@ -63,15 +62,15 @@ export default function LandingView({
           <div className="landing-hero-surface">
             <div className="landing-hero-copy">
               <span className="bento-eyebrow-pill">
-                <Sparkles size={13} />
-                <span>workshop. · Knowledge without limits.</span>
+                <BookOpen size={13} />
+                <span>Workshop AI · Evidence-Grounded Workspace</span>
               </span>
 
-              <h1 className="landing-hero-title">Make knowledge your superpower.</h1>
+              <h1 className="landing-hero-title">Learn from the workshops you missed.</h1>
 
               <p className="landing-hero-lead">
-                Missed a workshop? Turn your notes into verified AI answers, interactive lessons,
-                quizzes and a personalized learning journey.
+                Turn lab manuals, PDF handouts, and workshop notes into verifiable answers,
+                structured catch-up plans, quizzes, and interactive concept practice.
               </p>
 
               <div className="landing-cta-group">
@@ -83,18 +82,20 @@ export default function LandingView({
                   <Upload size={17} />
                   <span>Upload handout</span>
                 </button>
-                {onOpenPasteModal && (
-                  <button type="button" className="btn btn-ghost btn-lg" onClick={onOpenPasteModal}>
-                    <ClipboardPaste size={17} />
-                    <span>Paste notes</span>
-                  </button>
-                )}
               </div>
+              {onOpenPasteModal && (
+                <div className="landing-inline-alt">
+                  <button type="button" className="text-link-btn" onClick={onOpenPasteModal}>
+                    <ClipboardPaste size={14} />
+                    <span>Or paste workshop notes directly</span>
+                  </button>
+                </div>
+              )}
 
               <div className="landing-stack-strip">
-                <span>PDF &amp; TXT parsing</span>
+                <span>PDF &amp; TXT indexing</span>
                 <span>FAISS + BM25 RRF</span>
-                <span>Verbatim citations</span>
+                <span>Verbatim source citations</span>
                 <span>Groq + SQLite</span>
               </div>
             </div>
@@ -104,7 +105,7 @@ export default function LandingView({
                 <DocsToKnowledgeIllustration className="landing-hero-svg" />
                 <div className="landing-art-caption">
                   <strong>Miss a workshop, not the knowledge.</strong>
-                  <span>Raw handouts transform into structured, verifiable recall.</span>
+                  <span>Raw handouts map directly to cited answers and revision tools.</span>
                 </div>
               </div>
 
@@ -147,28 +148,28 @@ export default function LandingView({
         {/* How It Works — 4 Step Pipeline */}
         <section className="landing-process-section" aria-label="How workshop works">
           <div className="landing-section-head">
-            <h2>Upload → Ask → Verify → Learn</h2>
+            <h2>Upload → Ask → Verify → Practice</h2>
             <p>Every step keeps your uploaded handouts as the single source of truth.</p>
           </div>
           <div className="process-bento-row">
             <div className="process-tile tile-gray">
               <span className="process-step-num">01</span>
               <h3>Upload</h3>
-              <p>Index text-based PDFs, TXT files, or pasted notes with page &amp; paragraph tracking.</p>
+              <p>Index text-based PDFs, TXT files, or pasted notes with page and section labels.</p>
             </div>
             <div className="process-tile tile-periwinkle">
               <span className="process-step-num">02</span>
               <h3>Ask</h3>
-              <p>Hybrid FAISS vector + BM25 keyword RRF retrieval fetches exact relevant context.</p>
+              <p>Hybrid FAISS vector and BM25 keyword fusion retrieves the exact relevant passages.</p>
             </div>
             <div className="process-tile tile-yellow">
               <span className="process-step-num">03</span>
               <h3>Verify</h3>
-              <p>Strict backend validation rejects hallucinated IDs and reads verbatim quotations.</p>
+              <p>Strict backend validation rejects ungrounded IDs and shows verbatim quotations.</p>
             </div>
             <div className="process-tile tile-mint">
               <span className="process-step-num">04</span>
-              <h3>Learn</h3>
+              <h3>Practice</h3>
               <p>Generate 5–60 min recovery plans, quizzes, SM-2 flashcards, and concept maps.</p>
             </div>
           </div>
@@ -178,14 +179,14 @@ export default function LandingView({
         <section className="landing-showcase-section" aria-label="Platform capabilities">
           <div className="landing-section-head">
             <h2>Every learning mode in one workspace</h2>
-            <p>Jump straight into the capability you need — powered by the same grounded note index.</p>
+            <p>Open the mode you need, backed by the same verified handout index.</p>
           </div>
 
           <div className="landing-asymmetric-bento">
             <div className="bento-showcase-card bento-span-2 accent-periwinkle">
               <div className="showcase-split">
                 <div>
-                  <span className="bento-chip-dark">AI Assistant &amp; Knowledge Studio</span>
+                  <span className="bento-chip-dark">AI Assistant &amp; Evidence Explorer</span>
                   <h3>Conversational Q&amp;A with clickable proof</h3>
                   <p>
                     Ask follow-up questions in English, Telugu, or Hindi, switch between FAISS and
@@ -201,7 +202,7 @@ export default function LandingView({
                   </button>
                 </div>
                 <div className="showcase-orb-mini">
-                  <AIOrb size="sm" state="idle" caption="Grounded on your active notes" />
+                  <AIOrb size="sm" state="idle" caption="Grounded on active notes" />
                 </div>
               </div>
             </div>
@@ -210,8 +211,8 @@ export default function LandingView({
               <ShieldCheck size={22} className="showcase-icon" />
               <h3>Verified Citations</h3>
               <p>
-                Every bracketed badge links directly to stored passage text, document filename,
-                page or paragraph number, and abstains plainly when absent.
+                Every badge opens the exact stored passage, document filename, and page or paragraph
+                label, and abstains cleanly when missing.
               </p>
             </div>
 
@@ -232,7 +233,7 @@ export default function LandingView({
               </div>
               <QuizTrophyIllustration className="showcase-art-sm" />
               <h3>Smart Quiz Lab</h3>
-              <p>MCQ, True/False, Short Answer, and Scenario assessments with cited rationales.</p>
+              <p>MCQ, True/False, Short Answer, and Scenario quizzes with cited rationales.</p>
             </div>
 
             <div className="bento-showcase-card accent-pink">
@@ -248,11 +249,11 @@ export default function LandingView({
             <div className="bento-showcase-card accent-lavender">
               <div className="showcase-head-row">
                 <GitBranch size={20} />
-                <span>React Flow</span>
+                <span>Interactive Graph</span>
               </div>
               <ConnectedNetworkIllustration className="showcase-art-sm" />
               <h3>Mind Maps</h3>
-              <p>Visual concept hierarchy with clickable nodes wired to passage evidence.</p>
+              <p>Documented concept relationships with clickable nodes wired to evidence.</p>
             </div>
 
             <div className="bento-showcase-card bento-span-2 accent-black">
@@ -302,8 +303,8 @@ export default function LandingView({
         <section className="landing-final-cta">
           <div className="final-cta-inner">
             <div>
-              <h2>Ready to recover your missed workshop?</h2>
-              <p>Start with your own PDF/TXT notes or explore the Bento Workspace dashboard.</p>
+              <h2>Ready to catch up on missed sessions?</h2>
+              <p>Start with your own PDF or TXT notes, or open the workspace overview.</p>
             </div>
             <div className="landing-cta-group">
               <button type="button" className="btn hero-btn-light btn-lg" onClick={onStartLearning}>
@@ -319,7 +320,7 @@ export default function LandingView({
         </section>
 
         <footer className="landing-footer-bar">
-          <span>workshop. — Intelligent Learning &amp; Knowledge Recovery System</span>
+          <span>Workshop AI — Evidence-Grounded Learning Workspace</span>
           <span>React · FastAPI · FAISS · all-MiniLM-L6-v2 · Groq · SQLite</span>
         </footer>
       </div>

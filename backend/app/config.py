@@ -34,6 +34,16 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw.strip())
+    except ValueError:
+        return default
+
+
 @dataclass(frozen=True)
 class Settings:
     groq_api_base_url: str
@@ -51,6 +61,40 @@ class Settings:
     enable_ocr: bool = False
     rate_limit_rpm: int = 120
     sqlite_path: str = ""
+    groq_connect_timeout: float = 10.0
+    groq_read_timeout: float = 45.0
+    groq_max_concurrency: int = 6
+    enable_whisper_transcription: bool = True
+    enable_public_research: bool = True
+    enable_concept_labs: bool = True
+    diagnostics_token: str = ""
+
+
+def get_groq_env_status() -> dict[str, Any]:
+    """Inspect environment credential presence and source precedence without exposing secret material."""
+    pre_env = bool(os.getenv("GROQ_API_KEY", "").strip())
+    be_exists = (BACKEND_DIR / ".env").exists()
+    root_exists = (PROJECT_ROOT / ".env").exists()
+    if not pre_env:
+        load_dotenv(BACKEND_DIR / ".env", override=False)
+        load_dotenv(PROJECT_ROOT / ".env", override=False)
+    active = bool(os.getenv("GROQ_API_KEY", "").strip())
+    if not active:
+        source = "missing"
+    elif pre_env:
+        source = "process_env"
+    elif be_exists:
+        source = "backend_.env"
+    elif root_exists:
+        source = "root_.env"
+    else:
+        source = "env"
+    return {
+        "configured": active,
+        "source": source,
+        "backend_env_file": be_exists,
+        "root_env_file": root_exists,
+    }
 
 
 def get_groq_api_key() -> str:
@@ -88,4 +132,11 @@ def get_settings() -> Settings:
         enable_ocr=_env_bool("ENABLE_OCR", False),
         rate_limit_rpm=max(0, _env_int("RATE_LIMIT_RPM", 120)),
         sqlite_path=os.getenv("SQLITE_DB_PATH", default_db).strip() or default_db,
+        groq_connect_timeout=max(2.0, _env_float("GROQ_CONNECT_TIMEOUT", 10.0)),
+        groq_read_timeout=max(5.0, _env_float("GROQ_READ_TIMEOUT", 45.0)),
+        groq_max_concurrency=max(1, min(32, _env_int("GROQ_MAX_CONCURRENCY", 6))),
+        enable_whisper_transcription=_env_bool("ENABLE_WHISPER_TRANSCRIPTION", True),
+        enable_public_research=_env_bool("ENABLE_PUBLIC_RESEARCH", True),
+        enable_concept_labs=_env_bool("ENABLE_CONCEPT_LABS", True),
+        diagnostics_token=os.getenv("DIAGNOSTICS_TOKEN", "").strip(),
     )

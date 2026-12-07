@@ -1,5 +1,33 @@
 # Changelog — Workshop AI
 
+## [6.0.0] — Intelligent Learning Operating System (`feat/workshop-ai-v6.0`)
+
+### Added
+- **Pooled Provider Runtime & API Diagnostics Console (`backend/app/provider.py`, `backend/app/main.py`, `frontend/src/components/DiagnosticsView.jsx`):**
+  - Centralized shared connection-pooled `httpx.Client` (`connect=10s`, `read=45s`), bounded concurrency (`groq_max_concurrency=6`), circuit-breaker state machine, safe rate-limit header extraction, and sanitized request trace logging.
+  - Added `GET /api/models`, `GET /api/diagnostics` (reporting `Not Tested` before explicit verification and respecting optional `DIAGNOSTICS_TOKEN`), and `POST /api/diagnostics/probe` (`389.4 ms` live verification against `11` Groq account models including `openai/gpt-oss-20b` default and `openai/gpt-oss-120b` optional).
+  - Fixed Starlette `StreamingResponse` cross-context `ContextVar` reset `ValueError` inside `_sse_generator` and preserved partial SSE drafts cleanly inside chat error cards.
+- **54-Case Benchmark Suite, Dynamic Starters & Paginated Evidence Explorer (`backend/app/evaluation.py`, `parser.py`, `retrieval.py`, `security.py`, `SourcePanel.jsx`, `EvalLabView.jsx`):**
+  - Expanded benchmark suite from `12` core cases to `54` labeled cases (`16` categories including code snippets, tables, multi-doc isolation, long manual, false-abstention guard, and expanded prompt-injection checks).
+  - Added table header preservation (`_split_table_preserving_header`), code-block cohesion (`_is_code_block`), networking/ML query bridges, and `GET /api/documents/{doc_id}/suggestions` (`generate_document_starter_questions`).
+  - Added `PASSAGES_PAGE_SIZE = 25` windowing + `Show more`/`Show all`, `source-location-filter` dropdown, `<mark className="ev-highlight">` highlights, and external card distinction in `SourcePanel.jsx` / `SourceCard.jsx`.
+- **Groq Whisper Audio Transcription & 8-State AI Orb (`backend/app/llm.py`, `main.py`, `speechController.js`, `ChatPanel.jsx`, `styles.css`):**
+  - Added opt-in `MediaRecorder` recording (`useWhisperRecorder`) -> `POST /api/audio/transcribe` (`whisper-large-v3-turbo`/`whisper-large-v3`, `25 MB` cap, MIME/extension allowlist, zero disk persistence), TTS system voice `<select>`, and `8` styled orbital states (`idle`, `recording`, `transcribing`, `retrieving`, `generating`, `verifying`, `speaking`, `error`).
+- **`Ctrl+K` Command Palette, Concept Labs & Upgraded Mind Maps (`CommandPalette.jsx`, `ConceptLabView.jsx`, `MindMapView.jsx`, `AnalyticsView.jsx`):**
+  - Added `Ctrl/Cmd+K` universal launcher, deterministic interactive **Concept Labs** (IPv4 CIDR subnetting, linear regression `df.dropna` visualizer, BFS/DFS stepper), node search & `evidence_kind` (`documented`/`inferred`) styling in Mind Maps, and rule-transparent `adaptive_actions` in Analytics.
+- **SSRF-Hardened Public APIs & Note-First Glossary (`backend/app/research.py`, `storage.py`, `ResearchView.jsx`):**
+  - Additive SQLite schema `v2` (`external_cache`) preserving existing workspaces (`ws_zldo5vp9`, `ws_rg434yr5`).
+  - Integrated strictly HTTPS allowlisted adapters (`api.crossref.org`, `api.openalex.org`, `export.arxiv.org`, `openlibrary.org`, `api.dictionaryapi.dev`) rejecting private IPs/redirects/XXE payloads, plus note-first glossary lookups (`GET /api/research/search`, `GET /api/glossary/define`).
+
+### Changed (Unslop 9-Pass Design Transformation)
+- Applied the Unslop visual refinement methodology (attribution: **Damir Sokolovsky** / `@heydamir`, CC BY 4.0) across `tokens.css`, `styles.css`, `LandingView.jsx`, `OverviewDashboard.jsx`, `DocumentsView.jsx`, `ChatPanel.jsx`, and `EvalLabView.jsx`:
+  - Removed all `<Sparkles>` icons, CSS `text-transform: uppercase` rules, `.orb-glow` gradient haze, `"Good morning, learner."` greeting, and `"100% PDF"` single-doc donut.
+  - Added calm `"Learn from the workshops you missed."` Landing hero, `"Workspace: <filename>"` header with **Active Source Summary**, 2-column `.docs-split.has-inspector` Library inspector, `.mono-num` tabular figures, `@media (prefers-reduced-motion: reduce)`, and wrapped `EvalLabView` methodology copy.
+
+### Documentation & Tests
+- Added [UNSLOP_DESIGN_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/UNSLOP_DESIGN_REPORT.md), [DESIGN_SYSTEM_V6.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/DESIGN_SYSTEM_V6.md), [API_INTEGRATION_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/API_INTEGRATION_REPORT.md), [SECURITY_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/SECURITY_REPORT.md), [VOICE_ENGINE_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/VOICE_ENGINE_REPORT.md), [RELEASE_EVALUATION.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/RELEASE_EVALUATION.md), [THIRD_PARTY_NOTICES.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/THIRD_PARTY_NOTICES.md), updated [BASELINE_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/BASELINE_REPORT.md), [DEFECT_REGISTER.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/DEFECT_REGISTER.md), [RAG_ACCURACY_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/RAG_ACCURACY_REPORT.md), [PERFORMANCE_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/PERFORMANCE_REPORT.md), and [TEST_REPORT.md](file:///c:/Users/pedda/OneDrive/Desktop/Ani/TEST_REPORT.md).
+- Added backend Phase tests (`test_phase1_provider_reliability.py`, `test_phase2_rag_accuracy.py`, `test_phase4_whisper_voice.py`, `test_phase5_studio_upgrades.py`, `test_phase6_public_research.py` — `39 passed` total) and frontend Vitest suites (`WorkshopAI_v60_Phase1.test.jsx`–`WorkshopAI_v60_Phase6.test.jsx` — `9` files / `29 passed` total).
+
 ## [5.2.0] — Video-Driven Chat Layout, RAG Accuracy & Voice Repair (`fix/workshop-ai-v5.2`)
 
 ### Fixed & Improved

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import faiss  # noqa: F401  # Load FAISS native DLL before other C-extensions on Windows
+import hmac
 import json
 import os
 import threading
@@ -10,19 +11,26 @@ from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 import httpx
-from fastapi import FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from .config import Settings, get_groq_api_key, get_settings
-from .evaluation import RAG_EVAL_CASES, run_retrieval_benchmark
+from .evaluation import CORE_EVAL_CASES, RAG_EVAL_CASES, run_retrieval_benchmark
 from .llm import (
+    MAX_AUDIO_UPLOAD_BYTES,
     GroqServiceError,
     build_groq_messages,
     call_groq_chat,
+    call_groq_whisper_transcribe,
     stream_groq_chat,
     verify_and_build_response,
+)
+from .provider import (
+    ProviderRuntime,
+    current_provider_runtime,
+    current_request_id,
 )
 from .models import (
     AnalyticsSummary,
@@ -52,7 +60,8 @@ from .models import (
     TutorResponse,
 )
 from .parser import DocumentParseError, NoReadableTextError, UnsupportedFileTypeError
-from .retrieval import build_retrieval_queries, is_broad_summary_query
+from .research import lookup_glossary_term, search_public_research
+from .retrieval import build_retrieval_queries, generate_document_starter_questions, is_broad_summary_query
 from .security import (
     InvalidUploadContentError,
     RateLimitExceededError,
@@ -91,6 +100,7 @@ def create_app(
     settings: Optional[Settings] = None,
     store: Optional[ActiveNoteStore] = None,
     groq_http_client: Optional[httpx.Client] = None,
+    research_http_client: Optional[httpx.Client] = None,
     storage: Optional[SQLiteStorage] = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
@@ -111,6 +121,11 @@ def create_app(
         )
 
     rate_limiter = SlidingWindowRateLimiter(max_requests_per_minute=cfg.rate_limit_rpm)
+    provider_runtime = ProviderRuntime(
+        connect_timeout=cfg.groq_connect_timeout,
+        read_timeout=cfg.groq_read_timeout,
+        max_concurrency=cfg.groq_max_concurrency,
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -123,10 +138,11 @@ def create_app(
 
             threading.Thread(target=_bg_warmup, daemon=True).start()
         yield
+        provider_runtime.close()
 
     app = FastAPI(
-        title="Workshop AI — Intelligent Learning & Knowledge Recovery API",
-        version="3.0.0",
+        title="Workshop AI — Intelligent Learning Operating System API",
+        version="6.0.0",
         lifespan=lifespan,
     )
 
@@ -137,11 +153,26 @@ def create_app(
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-Id"],
     )
+
+    @app.middleware("http")
+    async def _attach_provider_context(request: Request, call_next):
+        req_id = (request.headers.get("X-Request-Id") or "").strip()[:48] or f"req_{uuid.uuid4().hex[:10]}"
+        tok_rt = current_provider_runtime.set(provider_runtime)
+        tok_id = current_request_id.set(req_id)
+        try:
+            response = await call_next(request)
+        finally:
+            current_request_id.reset(tok_id)
+            current_provider_runtime.reset(tok_rt)
+        response.headers["X-Request-Id"] = req_id
+        return response
 
     app.state.settings = cfg
     app.state.note_store = note_store
     app.state.storage = db
+    app.state.provider_runtime = provider_runtime
 
     def _ws(x_workspace_id: Optional[str]) -> str:
         return validate_workspace_id(x_workspace_id)
@@ -175,6 +206,11 @@ def create_app(
             enable_hybrid_retrieval=cfg.enable_hybrid_retrieval,
             enable_cross_encoder=cfg.enable_cross_encoder,
             document_count=len(docs),
+            features={
+                "whisper_transcription": cfg.enable_whisper_transcription,
+                "public_research": cfg.enable_public_research,
+                "concept_labs": cfg.enable_concept_labs,
+            },
         )
 
     @app.get("/api/document", response_model=Optional[DocumentMetadata])
@@ -200,6 +236,21 @@ def create_app(
         if doc is None:
             return _error_response(404, "document_not_found", "Document not found.")
         return doc
+
+    @app.get("/api/documents/{doc_id}/suggestions", response_model=None)
+    def get_document_suggestions(
+        doc_id: str,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> dict[str, Any] | JSONResponse:
+        doc = note_store.get_document(doc_id, workspace_id=_ws(x_workspace_id))
+        if doc is None:
+            return _error_response(404, "document_not_found", "Document not found.")
+        suggestions = generate_document_starter_questions(doc.passages, doc.filename)
+        return {
+            "doc_id": doc.doc_id,
+            "filename": doc.filename,
+            "suggestions": suggestions,
+        }
 
     @app.post("/api/documents/{doc_id}/activate", response_model=DocumentMetadata)
     def activate_document(
@@ -386,6 +437,8 @@ def create_app(
                 messages=retry_messages,
                 model=model_override or payload.model,
                 http_client=groq_http_client,
+                operation="chat_evidence_retry",
+                runtime=provider_runtime,
             )
         except GroqServiceError:
             return initial_resp
@@ -474,6 +527,8 @@ def create_app(
                 messages=messages,
                 model=payload.model,
                 http_client=groq_http_client,
+                operation="chat",
+                runtime=provider_runtime,
             )
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
@@ -537,6 +592,9 @@ def create_app(
 
         def _sse_generator():
             selected_model = (payload.model or "").strip() or cfg.groq_model
+            req_id = current_request_id.get() or f"req_{uuid.uuid4().hex[:10]}"
+            tok_rt = current_provider_runtime.set(provider_runtime)
+            tok_id = current_request_id.set(req_id)
             try:
                 final_raw = ""
                 for kind, data in stream_groq_chat(
@@ -544,6 +602,7 @@ def create_app(
                     messages=messages,
                     model=selected_model,
                     http_client=groq_http_client,
+                    runtime=provider_runtime,
                 ):
                     if kind == "delta":
                         yield f"event: delta\ndata: {json.dumps({'token': data})}\n\n"
@@ -584,8 +643,20 @@ def create_app(
                 )
                 yield f"event: verified\ndata: {resp.model_dump_json()}\n\n"
             except GroqServiceError as exc:
-                err_payload = {"error_type": exc.error_type, "message": exc.message, "status_code": exc.status_code}
+                err_payload = {
+                    "error_type": exc.error_type,
+                    "message": exc.message,
+                    "status_code": exc.status_code,
+                    "partial_received": bool(getattr(exc, "partial_received", False)),
+                }
                 yield f"event: error\ndata: {json.dumps(err_payload)}\n\n"
+            finally:
+                for _var, _tok in ((current_request_id, tok_id), (current_provider_runtime, tok_rt)):
+                    try:
+                        _var.reset(_tok)
+                    except ValueError:
+                        # Starlette StreamingResponse iterates sync generators across per-chunk copy_context() calls.
+                        pass
 
         return StreamingResponse(_sse_generator(), media_type="text/event-stream")
 
@@ -972,19 +1043,68 @@ def create_app(
                 recent_topics.append(t)
 
         recommendations: list[str] = []
+        adaptive_actions: list[dict[str, Any]] = []
         if not docs:
             recommendations.append("Upload a workshop PDF or TXT handout to begin learning.")
+            adaptive_actions.append(
+                {
+                    "rule_id": "empty_workspace",
+                    "priority": "high",
+                    "action": "Upload or paste your first workshop handout",
+                    "reason": "Triggered because your document library currently has 0 indexed handouts.",
+                    "target_view": "documents",
+                }
+            )
         elif not recoveries and not attempts:
             recommendations.append(
                 f"Start a 15-minute Missed Workshop Recovery or Quick Quiz on {docs[0].filename}."
+            )
+            adaptive_actions.append(
+                {
+                    "rule_id": "cold_start_active_doc",
+                    "priority": "medium",
+                    "action": f"Start a 15-min Recovery Roadmap or Quiz on {docs[0].filename}",
+                    "reason": "Triggered because notes are indexed, with 0 completed quizzes or recovery sessions.",
+                    "target_view": "recovery",
+                }
+            )
+        if total_steps > 0 and done_steps < total_steps:
+            remaining_steps = total_steps - done_steps
+            adaptive_actions.append(
+                {
+                    "rule_id": "incomplete_recovery",
+                    "priority": "medium",
+                    "action": f"Finish {remaining_steps} remaining recovery milestone(s)",
+                    "reason": f"Triggered because {done_steps}/{total_steps} saved recovery steps are marked done.",
+                    "target_view": "recovery",
+                }
             )
         if weak_topics:
             recommendations.append(
                 f"Review {', '.join(weak_topics)} using Flashcards or AI Tutor (quiz score below 70%)."
             )
+            adaptive_actions.append(
+                {
+                    "rule_id": "quiz_below_70_threshold",
+                    "priority": "high",
+                    "action": f"Reinforce {', '.join(weak_topics)} in AI Tutor & Flashcards",
+                    "reason": f"Triggered because recorded quiz accuracy for {', '.join(weak_topics)} is below the 70% threshold.",
+                    "target_view": "studio",
+                }
+            )
         if cards and cards_reviewed < len(cards):
+            unreviewed = len(cards) - cards_reviewed
             recommendations.append(
-                f"You have {len(cards) - cards_reviewed} unreviewed flashcard(s) waiting in spaced repetition."
+                f"You have {unreviewed} unreviewed flashcard(s) waiting in spaced repetition."
+            )
+            adaptive_actions.append(
+                {
+                    "rule_id": "unreviewed_flashcards",
+                    "priority": "medium",
+                    "action": f"Review {unreviewed} pending SM-2 flashcard(s)",
+                    "reason": f"Triggered because {unreviewed} of {len(cards)} flashcards have 0 completed reviews.",
+                    "target_view": "flashcards",
+                }
             )
 
         return AnalyticsSummary(
@@ -1001,6 +1121,7 @@ def create_app(
             recent_topics=recent_topics[:6],
             weak_topics=weak_topics,
             recommendations=recommendations,
+            adaptive_actions=adaptive_actions,
             recent_conversations=convs[:5],
             recent_quizzes=attempts[:5],
             recent_recovery=recoveries[:5],
@@ -1009,12 +1130,241 @@ def create_app(
     # ---------- RAG Evaluation Lab ----------
 
     @app.get("/api/eval/dataset")
-    def get_eval_dataset() -> dict[str, Any]:
-        return {"dataset_size": len(RAG_EVAL_CASES), "cases": RAG_EVAL_CASES}
+    def get_eval_dataset(suite: str = Query(default="full")) -> dict[str, Any]:
+        cases = CORE_EVAL_CASES if suite == "core" else RAG_EVAL_CASES
+        return {
+            "suite": "core" if suite == "core" else "full",
+            "dataset_size": len(cases),
+            "core_dataset_size": len(CORE_EVAL_CASES),
+            "cases": cases,
+        }
 
     @app.post("/api/eval/run")
-    def run_eval() -> dict[str, Any]:
-        return run_retrieval_benchmark(embedder)
+    def run_eval(suite: str = Query(default="full")) -> dict[str, Any]:
+        selected_suite = "core" if suite == "core" else "full"
+        return run_retrieval_benchmark(embedder, suite=selected_suite)
+
+    # ---------- Model Management & Sanitized API Diagnostics ----------
+
+    def _authorize_diagnostics(x_diagnostics_token: Optional[str]) -> Optional[JSONResponse]:
+        if not cfg.diagnostics_token:
+            return None
+        provided = (x_diagnostics_token or "").strip()
+        if not provided or not hmac.compare_digest(provided, cfg.diagnostics_token):
+            return _error_response(403, "diagnostics_forbidden", "Valid X-Diagnostics-Token header is required.")
+        return None
+
+    def _build_external_integrations_status() -> dict[str, Any]:
+        return {
+            "public_research": {
+                "enabled": cfg.enable_public_research,
+                "providers": ["crossref", "openalex", "arxiv", "openlibrary"] if cfg.enable_public_research else [],
+            },
+            "dictionary": {
+                "enabled": cfg.enable_public_research,
+                "provider": "dictionaryapi.dev" if cfg.enable_public_research else "disabled",
+            },
+            "whisper_audio": {
+                "enabled": cfg.enable_whisper_transcription,
+                "models": ["whisper-large-v3-turbo", "whisper-large-v3"] if cfg.enable_whisper_transcription else [],
+            },
+        }
+
+    @app.get("/api/models")
+    def get_models(refresh: bool = Query(default=False)) -> dict[str, Any]:
+        if refresh:
+            provider_runtime.fetch_live_models(settings=cfg, http_client=groq_http_client)
+        snap = provider_runtime.get_snapshot(settings=cfg, storage=db)
+        live_ids = snap.get("available_models") or []
+        checked_live = bool(snap.get("available_models_checked_at"))
+        candidate_chat_models = []
+        for mid, tier_label, notes in (
+            ("openai/gpt-oss-20b", "Default Balanced", "Primary default for grounded RAG, quick responses, compact 8k TPM footprint"),
+            ("openai/gpt-oss-120b", "Complex Reasoning", "Optional higher-capacity model for complex multi-step synthesis"),
+        ):
+            available = (mid in live_ids) if checked_live else (mid == cfg.groq_model)
+            candidate_chat_models.append(
+                {
+                    "id": mid,
+                    "tier": tier_label,
+                    "notes": notes,
+                    "is_default": mid == cfg.groq_model,
+                    "verified_available": available,
+                }
+            )
+        return {
+            "default_model": cfg.groq_model,
+            "key_configured": snap["key_configured"],
+            "checked_live": checked_live,
+            "checked_at": snap.get("available_models_checked_at"),
+            "available_models": live_ids,
+            "candidates": candidate_chat_models,
+        }
+
+    @app.get("/api/diagnostics", response_model=None)
+    def get_diagnostics(
+        x_diagnostics_token: Optional[str] = Header(default=None),
+    ) -> dict[str, Any] | JSONResponse:
+        denied = _authorize_diagnostics(x_diagnostics_token)
+        if denied is not None:
+            return denied
+        return provider_runtime.get_snapshot(
+            settings=cfg,
+            storage=db,
+            external_integrations=_build_external_integrations_status(),
+        )
+
+    @app.post("/api/diagnostics/probe", response_model=None)
+    def probe_diagnostics(
+        payload: dict[str, Any] = Body(default_factory=dict),
+        x_diagnostics_token: Optional[str] = Header(default=None),
+    ) -> dict[str, Any] | JSONResponse:
+        denied = _authorize_diagnostics(x_diagnostics_token)
+        if denied is not None:
+            return denied
+
+        models_res = provider_runtime.fetch_live_models(settings=cfg, http_client=groq_http_client)
+        completion_res: Optional[dict[str, Any]] = None
+        if bool(payload.get("include_completion", False)) and models_res.get("auth_status") == "operational":
+            t0 = time.perf_counter()
+            try:
+                probe_text, used_model = call_groq_chat(
+                    settings=cfg,
+                    messages=[{"role": "user", "content": "Reply with OK"}],
+                    model=str(payload.get("model") or "").strip() or cfg.groq_model,
+                    http_client=groq_http_client,
+                    temperature=0.0,
+                    json_mode=False,
+                    max_retries=0,
+                    operation="completion_probe",
+                    runtime=provider_runtime,
+                )
+                completion_res = {
+                    "ok": True,
+                    "model": used_model,
+                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                    "preview": probe_text.strip()[:32],
+                }
+            except GroqServiceError as exc:
+                completion_res = {
+                    "ok": False,
+                    "error_type": exc.error_type,
+                    "message": exc.message,
+                    "status_code": exc.status_code,
+                }
+
+        snap = provider_runtime.get_snapshot(
+            settings=cfg,
+            storage=db,
+            external_integrations=_build_external_integrations_status(),
+        )
+        snap["probe_result"] = {
+            "models_check": models_res,
+            "completion_check": completion_res,
+        }
+        return snap
+
+    # ---------- Opt-in Speech-to-Text via Groq Whisper ----------
+
+    @app.post("/api/audio/transcribe", response_model=None)
+    async def transcribe_audio(
+        request: Request,
+        file: UploadFile = File(...),
+        model: Optional[str] = Form(default=None),
+        language: Optional[str] = Form(default="en"),
+        mode: str = Form(default="transcribe"),
+    ) -> dict[str, Any] | JSONResponse:
+        if not cfg.enable_whisper_transcription:
+            return _error_response(
+                403,
+                "whisper_disabled",
+                "Whisper audio transcription is disabled by backend configuration.",
+            )
+        rl = _check_rate_limit(request, "audio")
+        if rl is not None:
+            return rl
+
+        raw_audio = await file.read()
+        if len(raw_audio) > MAX_AUDIO_UPLOAD_BYTES:
+            return _error_response(413, "audio_too_large", "Audio file exceeds the 25 MB Groq Whisper upload limit.")
+        try:
+            return await run_in_threadpool(
+                call_groq_whisper_transcribe,
+                settings=cfg,
+                audio_bytes=raw_audio,
+                filename=file.filename or "recording.webm",
+                content_type=file.content_type,
+                model=model,
+                language=language,
+                mode=mode,
+                http_client=groq_http_client,
+                runtime=provider_runtime,
+            )
+        except GroqServiceError as exc:
+            return _error_response(exc.status_code, exc.error_type, exc.message)
+
+    # ---------- SSRF-Hardened Public API Research & Technical Glossary ----------
+
+    @app.get("/api/research/search", response_model=None)
+    async def public_research_search(
+        request: Request,
+        q: str = Query(..., min_length=2, max_length=160),
+        providers: Optional[str] = Query(default="crossref,openalex"),
+        limit: int = Query(default=5, ge=1, le=10),
+    ) -> dict[str, Any] | JSONResponse:
+        if not cfg.enable_public_research:
+            return _error_response(
+                403,
+                "public_research_disabled",
+                "External public research integrations are disabled by backend configuration.",
+            )
+        rl = _check_rate_limit(request, "research")
+        if rl is not None:
+            return rl
+
+        prov_list = [p.strip().lower() for p in (providers or "").split(",") if p.strip()]
+        try:
+            return await run_in_threadpool(
+                search_public_research,
+                query=q,
+                providers=prov_list,
+                limit=limit,
+                storage=db,
+                http_client=research_http_client,
+                enforce_arxiv_delay=(research_http_client is None),
+            )
+        except ValueError as exc:
+            return _error_response(400, "invalid_research_query", str(exc))
+
+    @app.get("/api/glossary/define", response_model=None)
+    async def glossary_define(
+        request: Request,
+        term: str = Query(..., min_length=1, max_length=80),
+        doc_id: Optional[str] = Query(default=None),
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> dict[str, Any] | JSONResponse:
+        rl = _check_rate_limit(request, "glossary")
+        if rl is not None:
+            return rl
+
+        ws = _ws(x_workspace_id)
+        target_doc = (
+            note_store.get_document(doc_id, workspace_id=ws)
+            if doc_id
+            else note_store.get_active_metadata(include_passages=True, workspace_id=ws)
+        )
+        passages = target_doc.passages if target_doc else []
+        try:
+            return await run_in_threadpool(
+                lookup_glossary_term,
+                term=term,
+                passages=passages,
+                enable_dictionary_api=cfg.enable_public_research,
+                storage=db,
+                http_client=research_http_client,
+            )
+        except ValueError as exc:
+            return _error_response(400, "invalid_glossary_term", str(exc))
 
     return app
 

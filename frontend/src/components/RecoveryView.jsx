@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Award,
   CheckCircle2,
   CheckSquare,
   Clock,
   GraduationCap,
   Loader2,
-  Sparkles,
   Square,
 } from 'lucide-react';
 import {
@@ -299,7 +299,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                     <MilestoneStarIllustration className="complete-star-svg" />
                     <div>
                       <strong>
-                        <Sparkles size={15} /> All {totalCount} milestones completed
+                        <Award size={15} /> All {totalCount} milestones completed
                       </strong>
                       <p>You finished every step in your {activeSession.topic} recovery plan. Test recall next in Quiz Lab or Flashcards.</p>
                     </div>

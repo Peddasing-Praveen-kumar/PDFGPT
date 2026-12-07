@@ -9,10 +9,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Loader2, Play, Sparkles } from 'lucide-react';
+import { CheckCircle2, Info, Loader2, Play } from 'lucide-react';
 import { fetchEvalDataset, runEvalBenchmark } from '../api';
 
 export default function EvalLabView({ theme = 'light' }) {
+  const [suite, setSuite] = useState('full');
   const [dataset, setDataset] = useState([]);
   const [results, setResults] = useState(null);
   const [running, setRunning] = useState(false);
@@ -23,7 +24,7 @@ export default function EvalLabView({ theme = 'light' }) {
 
   useEffect(() => {
     let active = true;
-    fetchEvalDataset()
+    fetchEvalDataset(suite)
       .then((d) => {
         if (active) setDataset(d.cases || []);
       })
@@ -31,13 +32,13 @@ export default function EvalLabView({ theme = 'light' }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [suite]);
 
   const handleRun = async () => {
     setRunning(true);
     setError(null);
     try {
-      const res = await runEvalBenchmark();
+      const res = await runEvalBenchmark(suite);
       setResults(res);
     } catch (err) {
       setError(err.message || 'Could not execute RAG benchmark.');
@@ -46,22 +47,49 @@ export default function EvalLabView({ theme = 'light' }) {
     }
   };
 
+  const categories = Object.entries(results?.category_breakdown || {});
+  const categoryCount = new Set(dataset.map((c) => c.category)).size || 1;
+
   return (
     <div className="view-scroll">
       <div className="page-container">
         <div className="page-bento-header eval-technical-header">
           <div>
-            <span className="page-kicker eval-kicker">Technical Retrieval Benchmark</span>
+            <span className="page-kicker eval-kicker">Retrieval Benchmark &amp; Grounding Audit</span>
             <h1>RAG Evaluation Lab</h1>
             <p className="muted-sm">
-              Execute reproducible benchmarks across the {dataset.length}-case workshop evaluation set comparing
-              Baseline FAISS, Hybrid (FAISS + BM25 RRF), and Hybrid + Reranker. Retrieval recall quantifies passage ranking separately from end-to-end generation.
+              Reproducible retrieval ranking benchmark across {dataset.length} labeled cases comparing
+              Baseline FAISS, Hybrid (FAISS + BM25 RRF), and Hybrid + Lightweight Reranker.
             </p>
           </div>
-          <button type="button" className="btn btn-primary" onClick={handleRun} disabled={running}>
-            {running ? <Loader2 size={15} className="spin" /> : <Play size={15} />}
-            <span>{running ? 'Running Benchmark…' : 'Run Real Benchmark'}</span>
-          </button>
+          <div className="page-head-actions">
+            <select
+              aria-label="Evaluation suite"
+              className="select-compact"
+              value={suite}
+              onChange={(e) => {
+                setSuite(e.target.value);
+                setResults(null);
+              }}
+              disabled={running}
+            >
+              <option value="full">Extended Multi-Domain Suite (54 cases)</option>
+              <option value="core">Core Regression Baseline (12 cases)</option>
+            </select>
+            <button type="button" className="btn btn-primary" onClick={handleRun} disabled={running}>
+              {running ? <Loader2 size={15} className="spin" /> : <Play size={15} />}
+              <span>{running ? 'Running Benchmark…' : 'Run Real Benchmark'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="bento-card eval-methodology-note">
+          <p className="eval-methodology-copy">
+            <Info size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+            <strong>Methodology &amp; Scope:</strong> Recall@1, Recall@3, and MRR evaluate{' '}
+            <em>offline passage retrieval</em> (`all-MiniLM-L6-v2`) separately from Groq LLM generation and
+            citation verification. Unanswerable and prompt-injection cases track pattern detection and scope isolation.
+          </p>
         </div>
 
         {error && <div className="inline-alert-error">{error}</div>}
@@ -75,7 +103,7 @@ export default function EvalLabView({ theme = 'light' }) {
               </div>
               <div className="bento-kpi-tile eval-tile">
                 <div className="kpi-value">{results.indexing_total_ms} ms</div>
-                <div className="kpi-label">Sample Indexing Time</div>
+                <div className="kpi-label">Indexing Time</div>
               </div>
               <div className="bento-kpi-tile eval-tile">
                 <div className="kpi-value">{results.process_memory_mb} MB</div>
@@ -108,11 +136,41 @@ export default function EvalLabView({ theme = 'light' }) {
                       {results.comparison.map((row) => (
                         <tr key={row.label}>
                           <td><strong>{row.label}</strong></td>
-                          <td>{row.recall_at_1}</td>
-                          <td>{row.recall_at_3}</td>
-                          <td>{row.mrr}</td>
-                          <td>{row.p50_latency_ms} ms</td>
-                          <td>{row.p95_latency_ms} ms</td>
+                          <td className="mono-num">{row.recall_at_1}</td>
+                          <td className="mono-num">{row.recall_at_3}</td>
+                          <td className="mono-num">{row.mrr}</td>
+                          <td className="mono-num">{row.p50_latency_ms} ms</td>
+                          <td className="mono-num">{row.p95_latency_ms} ms</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {categories.length > 0 && (
+              <div className="chart-card">
+                <h2>Category Breakdown (Hybrid + Reranker)</h2>
+                <div className="md-table-wrap">
+                  <table className="md-table">
+                    <thead>
+                      <tr>
+                        <th>Category</th>
+                        <th>Cases</th>
+                        <th>Answerable</th>
+                        <th>Recall@1</th>
+                        <th>Recall@3</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {categories.map(([cat, stats]) => (
+                        <tr key={cat}>
+                          <td><code>{cat}</code></td>
+                          <td className="mono-num">{stats.total}</td>
+                          <td className="mono-num">{stats.answerable}</td>
+                          <td className="mono-num">{stats.recall_at_1 ?? 'Abstention / Guard'}</td>
+                          <td className="mono-num">{stats.recall_at_3 ?? 'Abstention / Guard'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -208,7 +266,7 @@ export default function EvalLabView({ theme = 'light' }) {
                         <td>{c.category}</td>
                         <td>{c.top_hit_filename} ({c.top_hit_location})</td>
                         <td>{c.expect_answerable ? (c.hit_rank ? `#${c.hit_rank}` : 'Miss') : 'Abstain case'}</td>
-                        <td>{c.latency_ms} ms</td>
+                        <td className="mono-num">{c.latency_ms} ms</td>
                       </tr>
                     ))}
                   </tbody>
@@ -220,7 +278,10 @@ export default function EvalLabView({ theme = 'light' }) {
 
         {!results && (
           <div className="chart-card">
-            <h2><Sparkles size={16} /> Benchmark Dataset ({dataset.length} Cases Across 8 Categories)</h2>
+            <h2>
+              <CheckCircle2 size={16} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+              Benchmark Dataset ({dataset.length} Cases Across {categoryCount} Categories)
+            </h2>
             <div className="md-table-wrap">
               <table className="md-table">
                 <thead>

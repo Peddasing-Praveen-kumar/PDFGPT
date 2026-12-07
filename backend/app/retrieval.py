@@ -195,11 +195,91 @@ _TECHNICAL_BRIDGES: dict[str, tuple[str, ...]] = {
     "remaining": ("shape", "count", "dropna", "after"),
     "row": ("shape", "count", "len", "dropna"),
     "rows": ("shape", "count", "len", "dropna"),
+    "shape": ("rows", "columns", "dropna", "dimension"),
     "visualize": ("plt", "scatter", "plot", "show", "chart"),
     "visualized": ("plt", "scatter", "plot", "show", "chart"),
     "graph": ("plt", "scatter", "plot", "chart"),
     "regression": ("linearregression", "coef", "intercept", "predict", "plot"),
+    "subnet": ("cidr", "subnet", "mask", "network", "broadcast"),
+    "subnetting": ("cidr", "subnet", "mask", "network", "host"),
+    "routing": ("ospf", "rip", "bgp", "route", "gateway"),
+    "packet": ("frame", "header", "tcp", "udp", "wireshark"),
 }
+
+
+def classify_question_intent(question: str) -> str:
+    """Classify the expected answer form ('code'|'steps'|'comparison'|'summary'|'fact') without altering grounding rules."""
+    q = (question or "").strip().lower()
+    if not q:
+        return "fact"
+    if re.search(r"\b(?:compare|difference|differ|vs\.?|versus|between\b.*\band\b|changed)\b", q):
+        return "comparison"
+    if is_broad_summary_query(q) or re.search(r"\b(?:what is (?:this|the) (?:document|handout|manual|workshop) about)\b", q):
+        return "summary"
+    if re.search(r"\b(?:code|snippet|command|syntax|function|script|pandas|matplotlib|import|dropna|scatter|cli|config)\b", q):
+        return "code"
+    if re.search(r"\b(?:steps?|how do i|how to|procedure|workflow|sequence|walk through|perform|configure|run)\b", q):
+        return "steps"
+    return "fact"
+
+
+def generate_document_starter_questions(
+    passages: list[Passage],
+    filename: str = "",
+    *,
+    max_questions: int = 3,
+) -> list[str]:
+    """Generate concise, strictly note-grounded starter questions directly from extracted headings and terms."""
+    if not passages:
+        return []
+
+    doc_label = (filename or passages[0].filename or "these notes").strip()
+    suggestions: list[str] = [f"Summarize the key topics covered in {doc_label}"]
+    seen_norm: set[str] = {re.sub(r"\W+", " ", suggestions[0].lower()).strip()}
+
+    def _add(cand: str) -> None:
+        clean = re.sub(r"\s+", " ", cand).strip()
+        if not clean or len(clean) > 96:
+            return
+        norm = re.sub(r"\W+", " ", clean.lower()).strip()
+        if norm and norm not in seen_norm:
+            seen_norm.add(norm)
+            suggestions.append(clean)
+
+    # 1. Grounded section/experiment/step topics extracted from clean passages
+    for p in passages:
+        if len(suggestions) >= max_questions:
+            break
+        if _LOW_SIGNAL_ACCOUNT_RE.search(p.text or "") or _ARRAY_DUMP_RE.search(p.text or ""):
+            continue
+        sec = (p.section_title or "").strip()
+        if sec and len(sec) >= 5 and not _LOW_SIGNAL_ACCOUNT_RE.search(sec):
+            clean_sec = re.sub(r"^#{1,6}\s+", "", sec).strip()
+            if not any(tok in clean_sec.lower() for tok in ("gmail", "register", "roll")):
+                _add(f"What is covered in {clean_sec}?")
+
+    # 2. Grounded technical terms/commands present in passages (never invent unmentioned deliverables)
+    combined_sample = "\n".join(p.text for p in passages[:40] if not _ARRAY_DUMP_RE.search(p.text or ""))
+    lower_sample = combined_sample.lower()
+
+    if len(suggestions) < max_questions and any(k in lower_sample for k in ("dropna", "linearregression", "plt.scatter", "import pandas")):
+        _add("What preprocessing or Python code steps are shown in the notes?")
+    if len(suggestions) < max_questions and any(k in lower_sample for k in ("ospf", "vlan", "subnet", "cidr", "wireshark", "router")):
+        _add("What networking protocols or commands are configured in this manual?")
+    if len(suggestions) < max_questions and any(k in lower_sample for k in ("submit ", "results.csv", "summary.pdf", "deliverable")):
+        _add("What files or outputs are required to be submitted?")
+
+    # 3. Fallback directly tied to earliest substantive page/section content
+    for p in passages:
+        if len(suggestions) >= max_questions:
+            break
+        if _LOW_SIGNAL_ACCOUNT_RE.search(p.text or "") or _ARRAY_DUMP_RE.search(p.text or ""):
+            continue
+        first_line = next((ln.strip() for ln in p.text.splitlines() if len(ln.strip()) >= 12), "")
+        if first_line and not _LOW_SIGNAL_ACCOUNT_RE.search(first_line):
+            _add(f"What details are explained in {p.location_label}?")
+
+    return suggestions[:max_questions]
 
 
 def _simple_stem(tok: str) -> str:
