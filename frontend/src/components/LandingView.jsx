@@ -173,23 +173,23 @@ export default function LandingView({
             <p>Every step keeps your uploaded handouts as the single source of truth.</p>
           </div>
           <div className="process-bento-row">
-            <div className="process-tile tile-gray">
-              <span className="process-step-num">01</span>
+            <div className="process-tile haven-card">
+              <span className="process-step-num haven-step-sage">01</span>
               <h3>Upload</h3>
               <p>Index text-based PDFs, TXT files, or pasted notes with page and section labels.</p>
             </div>
-            <div className="process-tile tile-periwinkle">
-              <span className="process-step-num">02</span>
+            <div className="process-tile haven-card">
+              <span className="process-step-num haven-step-lavender">02</span>
               <h3>Ask</h3>
               <p>Hybrid FAISS vector and BM25 keyword fusion retrieves the exact relevant passages.</p>
             </div>
-            <div className="process-tile tile-yellow">
-              <span className="process-step-num">03</span>
+            <div className="process-tile haven-card">
+              <span className="process-step-num haven-step-sand">03</span>
               <h3>Verify</h3>
               <p>Strict backend validation rejects ungrounded IDs and shows verbatim quotations.</p>
             </div>
-            <div className="process-tile tile-mint">
-              <span className="process-step-num">04</span>
+            <div className="process-tile haven-card">
+              <span className="process-step-num haven-step-blue">04</span>
               <h3>Practice</h3>
               <p>Generate 5–60 min recovery plans, quizzes, SM-2 flashcards, and concept maps.</p>
             </div>
@@ -204,10 +204,10 @@ export default function LandingView({
           </div>
 
           <div className="landing-asymmetric-bento">
-            <div className="bento-showcase-card bento-span-2 accent-periwinkle">
+            <div className="bento-showcase-card bento-span-2 haven-showcase-primary">
               <div className="showcase-split">
                 <div>
-                  <span className="bento-chip-dark">AI Assistant &amp; Evidence Explorer</span>
+                  <span className="haven-tag-quiet">AI Assistant &amp; Evidence Explorer</span>
                   <h3>Conversational Q&amp;A with clickable proof</h3>
                   <p>
                     Ask follow-up questions in English, Telugu, or Hindi, switch between FAISS and
@@ -228,8 +228,8 @@ export default function LandingView({
               </div>
             </div>
 
-            <div className="bento-showcase-card accent-white">
-              <ShieldCheck size={22} className="showcase-icon" />
+            <div className="bento-showcase-card haven-showcase-card">
+              <ShieldCheck size={20} className="showcase-icon" />
               <h3>Verified Citations</h3>
               <p>
                 Every badge opens the exact stored passage, document filename, and page or paragraph
@@ -237,9 +237,9 @@ export default function LandingView({
               </p>
             </div>
 
-            <div className="bento-showcase-card accent-peach">
+            <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
-                <GraduationCap size={20} />
+                <GraduationCap size={18} />
                 <span>5–60 min</span>
               </div>
               <RecoveryJourneyIllustration className="showcase-art-sm" />
@@ -247,9 +247,9 @@ export default function LandingView({
               <p>Step-by-step prerequisites, exercises, checkpoints, and saved progress.</p>
             </div>
 
-            <div className="bento-showcase-card accent-orange">
+            <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
-                <BrainCircuit size={20} />
+                <BrainCircuit size={18} />
                 <span>Deterministic + AI</span>
               </div>
               <QuizTrophyIllustration className="showcase-art-sm" />
@@ -257,9 +257,9 @@ export default function LandingView({
               <p>MCQ, True/False, Short Answer, and Scenario quizzes with cited rationales.</p>
             </div>
 
-            <div className="bento-showcase-card accent-pink">
+            <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
-                <Layers size={20} />
+                <Layers size={18} />
                 <span>SM-2 Spaced Recall</span>
               </div>
               <FlashcardDeckIllustration className="showcase-art-sm" />
@@ -267,9 +267,9 @@ export default function LandingView({
               <p>Interactive flip cards with transparent interval scheduling and citations.</p>
             </div>
 
-            <div className="bento-showcase-card accent-lavender">
+            <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
-                <GitBranch size={20} />
+                <GitBranch size={18} />
                 <span>Interactive Graph</span>
               </div>
               <ConnectedNetworkIllustration className="showcase-art-sm" />
@@ -277,7 +277,7 @@ export default function LandingView({
               <p>Documented concept relationships with clickable nodes wired to evidence.</p>
             </div>
 
-            <div className="bento-showcase-card bento-span-2 accent-black">
+            <div className="bento-showcase-card bento-span-2 accent-forest-deep">
               <div className="showcase-split">
                 <div>
                   <span className="bento-chip-light">Technical Transparency</span>

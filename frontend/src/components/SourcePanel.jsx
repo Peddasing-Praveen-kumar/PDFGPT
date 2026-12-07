@@ -383,7 +383,7 @@ export default function SourcePanel({
             <div className="source-action-chips">
               <button
                 type="button"
-                className="studio-quick-pill accent-yellow"
+                className="studio-quick-pill"
                 onClick={() => onNavigate('recovery')}
               >
                 <GraduationCap size={13} />
@@ -391,7 +391,7 @@ export default function SourcePanel({
               </button>
               <button
                 type="button"
-                className="studio-quick-pill accent-orange"
+                className="studio-quick-pill"
                 onClick={() => onNavigate('quiz')}
               >
                 <BrainCircuit size={13} />
@@ -399,7 +399,7 @@ export default function SourcePanel({
               </button>
               <button
                 type="button"
-                className="studio-quick-pill accent-pink"
+                className="studio-quick-pill"
                 onClick={() => onNavigate('flashcards')}
               >
                 <Layers size={13} />
@@ -407,7 +407,7 @@ export default function SourcePanel({
               </button>
               <button
                 type="button"
-                className="studio-quick-pill accent-lavender"
+                className="studio-quick-pill"
                 onClick={() => onNavigate('mindmap')}
               >
                 <GitBranch size={13} />

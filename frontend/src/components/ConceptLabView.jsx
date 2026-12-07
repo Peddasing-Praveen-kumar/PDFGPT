@@ -360,7 +360,7 @@ export default function ConceptLabView({ activeDoc, documents = [], modelId }) {
                       cx={cx}
                       cy={cy}
                       r={i === regression.usable.length - 1 ? 6 : 4.2}
-                      fill={pt.hp === 0 ? '#dc2626' : i === regression.usable.length - 1 ? '#F78D2D' : '#1D4ED8'}
+                      fill={pt.hp === 0 ? '#a53339' : i === regression.usable.length - 1 ? '#a47936' : '#315E47'}
                     />
                   );
                 })}

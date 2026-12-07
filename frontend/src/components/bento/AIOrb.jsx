@@ -59,7 +59,7 @@ export default function AIOrb({
   const rawStateKey = String(state || 'idle').toLowerCase();
   const isPaused = !inView || !tabVisible || state === 'disabled' || omegaState === 'PAUSED' || !allowContinuousMotion;
   const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick || onOpenVoiceTutorClick);
-  const useThreeOrb = (size === 'lg' || size === 'xl') && allowHeroWebGL && detectWebGLSupport();
+  const useThreeOrb = allowHeroWebGL && detectWebGLSupport();
 
   const svgOrbCore = (
     <div className="orb-core-wrap">
@@ -69,9 +69,9 @@ export default function AIOrb({
       <svg viewBox="0 0 180 180" className="orb-ribbons-svg" fill="none">
         <defs>
           <radialGradient id="orbInnerGrad" cx="42%" cy="38%" r="60%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
-            <stop offset="65%" stopColor="#EEF3FE" stopOpacity="0.72" />
-            <stop offset="100%" stopColor="#97B5FA" stopOpacity="0.24" />
+            <stop offset="0%" stopColor="#FAFBF8" stopOpacity="0.98" />
+            <stop offset="58%" stopColor="#99C8A4" stopOpacity="0.82" />
+            <stop offset="100%" stopColor="#315E47" stopOpacity="0.92" />
           </radialGradient>
         </defs>
         <circle cx="90" cy="90" r="46" fill="url(#orbInnerGrad)" />
@@ -81,9 +81,9 @@ export default function AIOrb({
           rx="62"
           ry="34"
           transform="rotate(-24 90 90)"
-          stroke="#FFFFFF"
+          stroke="#99C8A4"
           strokeOpacity="0.88"
-          strokeWidth="4.2"
+          strokeWidth="3.6"
           className="orb-ring ring-a"
         />
         <ellipse
@@ -92,9 +92,9 @@ export default function AIOrb({
           rx="58"
           ry="36"
           transform="rotate(34 90 90)"
-          stroke="#FFFFFF"
-          strokeOpacity="0.76"
-          strokeWidth="3.6"
+          stroke="#FAFBF8"
+          strokeOpacity="0.78"
+          strokeWidth="3.0"
           className="orb-ring ring-b"
         />
         <ellipse
@@ -103,9 +103,9 @@ export default function AIOrb({
           rx="50"
           ry="42"
           transform="rotate(82 90 90)"
-          stroke="#E8DDFB"
+          stroke="#DDD2A9"
           strokeOpacity="0.82"
-          strokeWidth="2.6"
+          strokeWidth="2.4"
           className="orb-ring ring-c"
         />
       </svg>
@@ -155,7 +155,7 @@ export default function AIOrb({
             <ThreeIntelligenceOrb
               state={omegaState}
               audioLevel={audioLevel}
-              minHeight={size === 'xl' ? 236 : 148}
+              minHeight={size === 'xl' ? 236 : size === 'sm' ? 68 : 148}
               fallback={svgOrbCore}
             />
           </Suspense>

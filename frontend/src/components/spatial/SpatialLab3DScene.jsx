@@ -150,7 +150,7 @@ export default function SpatialLab3DScene({
           const ny = ((pt.mpg - 22) / 12) * 1.4;
           const nz = ((idx % 3) - 1) * 0.55;
           const pr = project(nx, ny, nz, w, h, yaw, pitch);
-          ctx.fillStyle = '#5478F4';
+          ctx.fillStyle = '#315E47';
           ctx.beginPath();
           ctx.arc(pr.sx, pr.sy, 5.5 * pr.scale, 0, Math.PI * 2);
           ctx.fill();
@@ -158,7 +158,7 @@ export default function SpatialLab3DScene({
         // Regression plane spine
         const l1 = project(-2.1, 1.0, 0, w, h, yaw, pitch);
         const l2 = project(2.1, -1.0, 0, w, h, yaw, pitch);
-        ctx.strokeStyle = '#F78D2D';
+        ctx.strokeStyle = '#99C8A4';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(l1.sx, l1.sy);

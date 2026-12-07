@@ -339,17 +339,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div
-          className={`page-bento-header ${
-            subTab === 'tutor'
-              ? 'accent-banner-mint'
-              : subTab === 'exam'
-                ? 'accent-banner-lavender'
-                : subTab === 'podcast'
-                  ? 'accent-banner-indigo'
-                  : 'accent-banner-yellow'
-          }`}
-        >
+        <div className="haven-page-header">
           <div>
             <span className="page-kicker">
               {subTab === 'tutor'

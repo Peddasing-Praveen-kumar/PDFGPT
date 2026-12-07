@@ -84,7 +84,9 @@ export default function DocumentsView({
 
   const filtered = documents.filter((d) => {
     const matchesSearch = !search.trim() || d.filename.toLowerCase().includes(search.toLowerCase());
-    const matchesType = typeFilter === 'all' || d.source_type === typeFilter;
+    const matchesType =
+      typeFilter === 'all' ||
+      (typeFilter === 'active' ? activeDoc?.doc_id === d.doc_id : d.source_type === typeFilter);
     return matchesSearch && matchesType;
   });
 
@@ -97,7 +99,7 @@ export default function DocumentsView({
   const inspectedPassages =
     inspectedDoc?.passages && inspectedDoc.passages.length > 0
       ? inspectedDoc.passages
-      : inspectedDoc?.doc_id === activeDoc?.doc_id
+      : inspectedDoc?.doc_id && activeDoc?.doc_id && inspectedDoc.doc_id === activeDoc.doc_id
         ? activeDoc.passages || []
         : [];
 
@@ -175,10 +177,13 @@ export default function DocumentsView({
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header surface-white-soft">
+        <div className="haven-page-header">
           <div>
             <span className="page-kicker">Documents &amp; Library</span>
-            <h1>Document Library</h1>
+            <div className="haven-title-with-count">
+              <h1>Document Library</h1>
+              <span className="pill-subtle mono-num">{documents.length}</span>
+            </div>
             <p className="muted-sm">
               Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and combine multiple handouts in chat.
             </p>
@@ -266,10 +271,11 @@ export default function DocumentsView({
             onChange={(e) => setTypeFilter(e.target.value)}
             aria-label="Filter by file type"
           >
-            <option value="all">All types</option>
+            <option value="all">All documents</option>
             <option value="pdf">PDF only</option>
             <option value="txt">TXT only</option>
-            <option value="pasted">Pasted only</option>
+            <option value="pasted">Pasted notes</option>
+            <option value="active">Active document</option>
           </select>
           <div className="layout-toggle-group" role="group" aria-label="Library layout">
             <button

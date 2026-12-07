@@ -33,6 +33,21 @@ async function assertNoOverflow(page, label) {
 
 async function assertSingleRowDesktopNav(page, label) {
   const info = await page.evaluate(() => {
+    const util = document.querySelector('.haven-top-utility');
+    const rail = document.querySelector('.haven-rail-col');
+    if (util && rail) {
+      const utilRect = util.getBoundingClientRect();
+      const railItems = Array.from(document.querySelectorAll('.haven-vertical-rail .haven-rail-item'));
+      const lefts = railItems.map((b) => Math.round(b.getBoundingClientRect().left));
+      return {
+        mode: 'haven-vertical-rail',
+        barHeight: Math.round(utilRect.height),
+        minPillTop: Math.min(...lefts),
+        maxPillTop: Math.max(...lefts),
+        minRightTop: Math.round(utilRect.top),
+        maxRightTop: Math.round(utilRect.top),
+      };
+    }
     const bar = document.querySelector('.floating-topbar');
     const pills = Array.from(document.querySelectorAll('.floating-pill-nav .nav-pill-btn'));
     const tops = pills.map((p) => Math.round(p.getBoundingClientRect().top));
@@ -50,7 +65,7 @@ async function assertSingleRowDesktopNav(page, label) {
     };
   });
   if (info.barHeight > 74 || info.maxPillTop - info.minPillTop > 6 || info.maxRightTop - info.minRightTop > 10) {
-    throw new Error(`Header wrapped onto multiple rows at ${label}: ${JSON.stringify(info)}`);
+    throw new Error(`Header/Rail misaligned at ${label}: ${JSON.stringify(info)}`);
   }
   return info;
 }

@@ -18,8 +18,8 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
-  const tickColor = isDark ? '#D1D5DB' : '#111111';
-  const gridColor = isDark ? '#2C3447' : '#E5E7EB';
+  const tickColor = isDark ? '#B7BEB8' : '#656961';
+  const gridColor = isDark ? 'rgba(237,240,237,0.1)' : '#E3E6DF';
 
   useEffect(() => {
     let active = true;
@@ -39,11 +39,11 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   const fcData =
     data && data.flashcards_total > 0
       ? [
-          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#F78D2D' },
+          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#99C8A4' },
           {
             name: 'Remaining',
             value: Math.max(0, data.flashcards_total - data.flashcards_reviewed),
-            fill: isDark ? '#2C3447' : '#E5E7EB',
+            fill: isDark ? '#26302A' : '#B6B0D8',
           },
         ]
       : [];
@@ -51,11 +51,11 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header accent-banner-dark-contrast">
+        <div className="haven-page-header">
           <div>
-            <span className="page-kicker kicker-light">Insights &amp; Measured Telemetry</span>
+            <span className="page-kicker">Insights &amp; Measured Telemetry</span>
             <h1>Learning Analytics</h1>
-            <p className="muted-banner">
+            <p className="muted-sm">
               Transparent metrics computed directly from your recorded recovery steps, quiz scores,
               and flashcard reviews. Quiz scores reflect tested accuracy rather than guaranteed mastery.
             </p>
@@ -67,21 +67,21 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
         {data ? (
           <>
             <div className="kpi-grid">
-              <SpatialCard className="bento-kpi-tile kpi-bg-gray">
+              <SpatialCard className="haven-stat-card">
                 <div className="kpi-value">{data.documents_count}</div>
                 <div className="kpi-label">Documents ({data.passages_count} passages)</div>
               </SpatialCard>
-              <SpatialCard className="bento-kpi-tile kpi-bg-yellow">
+              <SpatialCard className="haven-stat-card">
                 <div className="kpi-value">{data.recovery_completion_pct}%</div>
                 <div className="kpi-label">Recovery Progress ({data.recovery_sessions_count} sessions)</div>
               </SpatialCard>
-              <SpatialCard className="bento-kpi-tile kpi-bg-periwinkle">
+              <SpatialCard className="haven-stat-card">
                 <div className="kpi-value">
                   {data.average_quiz_score_pct !== null ? `${data.average_quiz_score_pct}%` : '—'}
                 </div>
                 <div className="kpi-label">Quiz Accuracy ({data.quiz_attempts_count} attempts)</div>
               </SpatialCard>
-              <SpatialCard className="bento-kpi-tile kpi-bg-orange">
+              <SpatialCard className="haven-stat-card">
                 <div className="kpi-value">
                   {data.flashcards_reviewed}/{data.flashcards_total}
                 </div>
@@ -104,10 +104,17 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                           <Bar
                             dataKey="quiz_avg_pct"
                             name="Quiz Accuracy (%)"
-                            fill="#F78D2D"
+                            fill="#315E47"
                             radius={[8, 8, 0, 0]}
-                            isAnimationActive={false}
-                          />
+                            isAnimationActive
+                          >
+                            {data.topic_performance.map((entry, idx) => (
+                              <Cell
+                                key={entry.topic}
+                                fill={idx === 0 ? '#315E47' : '#99C8A4'}
+                              />
+                            ))}
+                          </Bar>
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

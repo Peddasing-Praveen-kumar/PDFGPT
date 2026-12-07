@@ -22,6 +22,7 @@ import PasteNotesModal from './components/PasteNotesModal';
 import SourcePanel from './components/SourcePanel';
 import FloatingNav from './components/bento/FloatingNav';
 import StudioSubNav from './components/bento/StudioSubNav';
+import CinematicIntro from './components/bento/CinematicIntro';
 import CommandPalette from './components/CommandPalette';
 import { MotionPreferencesProvider } from './components/spatial/MotionPreferences';
 import { OrbStateProvider } from './components/spatial/OrbStateController';
@@ -31,6 +32,7 @@ const LoginView = lazy(() => import('./components/LoginView'));
 
 const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
 const LandingView = lazy(() => import('./components/LandingView'));
+const LearningStudioView = lazy(() => import('./components/LearningStudioView'));
 const DocumentsView = lazy(() => import('./components/DocumentsView'));
 const RecoveryView = lazy(() => import('./components/RecoveryView'));
 const QuizLabView = lazy(() => import('./components/QuizLabView'));
@@ -757,6 +759,7 @@ function AppWorkspace() {
   if (activeView === 'login') {
     return (
       <MotionConfig reducedMotion="user">
+        <CinematicIntro />
         <div className="periwinkle-outer-canvas login-canvas-bg">
           <Suspense fallback={<ViewLoader />}>
             <LoginView
@@ -772,6 +775,7 @@ function AppWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <CinematicIntro />
       <div className="periwinkle-outer-canvas">
         <AmbientBackground />
         <div className={`creative-app-shell ${activeView === 'chat' ? 'shell-chat-focus' : ''}`}>
@@ -902,6 +906,15 @@ function AppWorkspace() {
                         onNavigate={setActiveView}
                         onTriggerUpload={triggerHeaderUpload}
                         onOpenPasteModal={() => setPasteModalOpen(true)}
+                      />
+                    )}
+                    {activeView === 'studio_hub' && (
+                      <LearningStudioView
+                        activeDoc={activeDoc}
+                        analyticsData={analyticsCache.data}
+                        conceptLabsEnabled={features.concept_labs !== false}
+                        onNavigate={setActiveView}
+                        onSelectStudioTab={handleOpenStudioTab}
                       />
                     )}
                     {activeView === 'documents' && (

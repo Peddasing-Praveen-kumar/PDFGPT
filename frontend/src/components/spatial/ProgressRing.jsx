@@ -1,16 +1,17 @@
 import React from 'react';
 
 /**
- * Dimensional calibrated ProgressRing with aligned tabular numerals (never tilted or distorted).
+ * Dimensional calibrated ProgressRing supporting Haven muted pastel segments
+ * with crisp gaps, initial entrance stroke sweep, and tabular numerals.
  */
 export default function ProgressRing({
   percentage = 0,
-  size = 96,
-  strokeWidth = 10,
-  trackColor = 'var(--surface-subtle)',
-  strokeColor = 'var(--electric-blue)',
+  size = 112,
+  strokeWidth = 14,
+  trackColor = 'var(--surface-muted)',
+  strokeColor = 'var(--forest)',
   label = 'Progress',
-  sublabel = '',
+  sublabel = 'Completed',
   segments = null,
   className = '',
 }) {
@@ -20,8 +21,10 @@ export default function ProgressRing({
   const circumference = 2 * Math.PI * radius;
 
   const hasMultiSegments = Array.isArray(segments) && segments.length > 0;
-  const totalSeg = hasMultiSegments ? segments.reduce((s, x) => s + (Number(x.count) || 0), 0) : 0;
-  let runningPct = 0;
+  const nonZeroSegs = hasMultiSegments ? segments.filter((s) => Number(s.count) > 0) : [];
+  const totalSeg = nonZeroSegs.reduce((s, x) => s + Number(x.count), 0);
+  const gapLen = nonZeroSegs.length > 1 ? 2.4 : 0;
+  let runningLen = 0;
 
   return (
     <div
@@ -39,12 +42,12 @@ export default function ProgressRing({
           stroke={trackColor}
           strokeWidth={strokeWidth}
         />
-        {hasMultiSegments && totalSeg > 0 ? (
-          segments.map((seg) => {
-            const pct = (seg.count / totalSeg) * 100;
-            const dash = (pct / 100) * circumference;
-            const offset = -((runningPct / 100) * circumference);
-            runningPct += pct;
+        {nonZeroSegs.length > 0 && totalSeg > 0 ? (
+          nonZeroSegs.map((seg) => {
+            const rawLen = (Number(seg.count) / totalSeg) * circumference;
+            const drawLen = Math.max(2, rawLen - gapLen);
+            const offset = -runningLen;
+            runningLen += rawLen;
             return (
               <circle
                 key={seg.label}
@@ -54,9 +57,11 @@ export default function ProgressRing({
                 fill="none"
                 stroke={seg.color}
                 strokeWidth={strokeWidth}
-                strokeDasharray={`${dash} ${circumference}`}
+                strokeLinecap="butt"
+                strokeDasharray={`${drawLen} ${circumference}`}
                 strokeDashoffset={offset}
                 transform={`rotate(-90 ${center} ${center})`}
+                className="haven-donut-seg"
               />
             );
           })
@@ -71,6 +76,7 @@ export default function ProgressRing({
             strokeLinecap="round"
             strokeDasharray={`${(clamped / 100) * circumference} ${circumference}`}
             transform={`rotate(-90 ${center} ${center})`}
+            className="haven-donut-seg"
           />
         )}
       </svg>

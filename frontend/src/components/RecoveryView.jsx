@@ -192,7 +192,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header accent-banner-yellow">
+        <div className="haven-page-header">
           <div>
             <span className="page-kicker">Interactive Catch-Up Roadmap</span>
             <h1>Missed Workshop Recovery</h1>

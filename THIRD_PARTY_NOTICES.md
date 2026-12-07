@@ -28,4 +28,4 @@ Integrated strictly through SSRF-hardened, explicit HTTPS allowlisted adapters i
 
 - **Groq API** (`https://console.groq.com`): Cloud LLM inference (`openai/gpt-oss-20b`, optional `openai/gpt-oss-120b`) and Whisper audio transcription (`whisper-large-v3-turbo`, `whisper-large-v3`). API credentials are supplied by the deployment owner via backend environment variables (`GROQ_API_KEY`).
 - **Hugging Face Sentence Transformers** (`sentence-transformers/all-MiniLM-L6-v2`) & **FAISS** (`faiss-cpu`) & **pypdf** & **FastAPI** (`backend/requirements.txt`).
-- **React**, **Vite**, **Lucide React**, **Framer Motion**, **Recharts**, **`@xyflow/react`**, and self-hosted **Fontsource** packages (`@fontsource/outfit`, `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` — SIL Open Font License 1.1).
+- **React**, **Vite**, **Lucide React**, **Framer Motion**, **Recharts**, **`@xyflow/react`**, and self-hosted **Fontsource** packages (`@fontsource/manrope`, `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` — SIL Open Font License 1.1).

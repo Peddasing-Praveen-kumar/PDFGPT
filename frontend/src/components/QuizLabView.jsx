@@ -327,7 +327,7 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header accent-banner-orange">
+        <div className="haven-page-header">
           <div>
             <span className="page-kicker">Interactive Assessment Studio</span>
             <h1>Smart Quiz Lab</h1>

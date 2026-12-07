@@ -301,7 +301,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header accent-banner-pink">
+        <div className="haven-page-header">
           <div>
             <span className="page-kicker">Spaced Active Recall (SM-2)</span>
             <h1>Flashcards &amp; Spaced Repetition</h1>

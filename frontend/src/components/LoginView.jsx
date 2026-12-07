@@ -88,15 +88,15 @@ export default function LoginView({
         {/* Left Spatial Scene Panel */}
         <section className="login-visual-panel" aria-label="Workshop AI spatial workspace preview">
           <div className="login-brand-row">
-            <WorkshopLogo size={36} />
+            <WorkshopLogo size={36} inverted />
           </div>
 
           <div className="login-hero-copy">
-            <span className="login-universe-tag">Your notes. Your progress. Your universe.</span>
+            <span className="login-universe-tag">Workshop AI · Grounded Academic Workspace</span>
             <h1>Your notes. Your scores. Only yours.</h1>
             <p>
-              Sign in to access your own handouts, grounded chat citations, SM-2 flashcards,
-              recovery milestones, and quiz results.
+              Sign in to access your handouts, grounded chat citations, SM-2 flashcards,
+              recovery timelines, and recorded quiz telemetry.
             </p>
           </div>
 

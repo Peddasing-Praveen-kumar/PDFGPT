@@ -6,16 +6,16 @@ import { useMotionPreferences } from '../MotionPreferences';
 import { normalizeOrbState } from '../OrbStateController';
 
 const STATE_PALETTES = {
-  IDLE: { core: '#6d82f8', rim: '#ffffff', halo: '#d9ccfa', ringA: '#ffffff', ringB: '#a5acf7', speed: 0.45, amp: 0.045 },
-  LISTENING: { core: '#32c79a', rim: '#d0f5e1', halo: '#91f0c8', ringA: '#d0f5e1', ringB: '#f8d64e', speed: 1.35, amp: 0.14 },
-  TRANSCRIBING: { core: '#8d7af6', rim: '#f7d9ef', halo: '#d9ccfa', ringA: '#ffe4c8', ringB: '#919ef5', speed: 1.65, amp: 0.11 },
-  UNDERSTANDING: { core: '#5e6fe8', rim: '#ffe4c8', halo: '#a5acf7', ringA: '#ffffff', ringB: '#d9ccfa', speed: 1.45, amp: 0.09 },
-  RETRIEVING: { core: '#4d7ef7', rim: '#f8d64e', halo: '#a5acf7', ringA: '#f8d64e', ringB: '#ffffff', speed: 1.85, amp: 0.1 },
-  GENERATING: { core: '#5e6fe8', rim: '#d0f5e1', halo: '#d9ccfa', ringA: '#ffffff', ringB: '#f7d9ef', speed: 2.1, amp: 0.12 },
-  SPEAKING: { core: '#7e6ff7', rim: '#ffe4c8', halo: '#f7d9ef', ringA: '#ffffff', ringB: '#d0f5e1', speed: 1.7, amp: 0.13 },
-  PAUSED: { core: '#919ef5', rim: '#ffffff', halo: '#d9ccfa', ringA: '#d9ccfa', ringB: '#e3ddf2', speed: 0.12, amp: 0.02 },
-  COMPLETED: { core: '#3cc58d', rim: '#d0f5e1', halo: '#d0f5e1', ringA: '#f8d64e', ringB: '#ffffff', speed: 0.65, amp: 0.06 },
-  ERROR: { core: '#eb5e4f', rim: '#ffe4c8', halo: '#f7d9ef', ringA: '#f8d64e', ringB: '#ffe4c8', speed: 0.25, amp: 0.03 },
+  IDLE: { core: '#315E47', rim: '#FAFBF8', halo: '#DFE8DF', ringA: '#99C8A4', ringB: '#DDD2A9', speed: 0.42, amp: 0.04 },
+  LISTENING: { core: '#244A36', rim: '#DFE8DF', halo: '#99C8A4', ringA: '#FAFBF8', ringB: '#99C8A4', speed: 1.25, amp: 0.12 },
+  TRANSCRIBING: { core: '#3F6E57', rim: '#FAFBF8', halo: '#C1D8DF', ringA: '#DDD2A9', ringB: '#99C8A4', speed: 1.5, amp: 0.095 },
+  UNDERSTANDING: { core: '#315E47', rim: '#DDD2A9', halo: '#DFE8DF', ringA: '#FAFBF8', ringB: '#B6B0D8', speed: 1.35, amp: 0.08 },
+  RETRIEVING: { core: '#2E5966', rim: '#FAFBF8', halo: '#C1D8DF', ringA: '#DDD2A9', ringB: '#99C8A4', speed: 1.7, amp: 0.09 },
+  GENERATING: { core: '#315E47', rim: '#DFE8DF', halo: '#99C8A4', ringA: '#FAFBF8', ringB: '#C1D8DF', speed: 1.9, amp: 0.105 },
+  SPEAKING: { core: '#3B6B52', rim: '#DDD2A9', halo: '#DFE8DF', ringA: '#FAFBF8', ringB: '#99C8A4', speed: 1.55, amp: 0.115 },
+  PAUSED: { core: '#656961', rim: '#FAFBF8', halo: '#E3E6DF', ringA: '#C1D8DF', ringB: '#E3E6DF', speed: 0.1, amp: 0.015 },
+  COMPLETED: { core: '#315E47', rim: '#99C8A4', halo: '#DFE8DF', ringA: '#DDD2A9', ringB: '#FAFBF8', speed: 0.6, amp: 0.05 },
+  ERROR: { core: '#A53339', rim: '#FAFBF8', halo: '#E7C9CD', ringA: '#EBD7CA', ringB: '#DDD2A9', speed: 0.25, amp: 0.025 },
 };
 
 const CORE_VERTEX_SHADER = `
@@ -226,7 +226,7 @@ function IntelligenceOrbMesh({ orbState = 'idle', audioLevel = 0, particleCount 
 
       <mesh ref={ringCRef} rotation={[1.12, -0.35, -0.4]}>
         <torusGeometry args={[1.22, 0.016, 12, 64]} />
-        <meshStandardMaterial color="#ffe4c8" roughness={0.25} metalness={0.42} transparent opacity={0.74} />
+        <meshStandardMaterial color="#DDD2A9" roughness={0.28} metalness={0.48} transparent opacity={0.78} />
       </mesh>
 
       {/* Instanced Energy Satellites */}

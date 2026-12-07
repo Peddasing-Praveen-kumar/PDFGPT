@@ -193,21 +193,21 @@ export default function EvalLabView({ theme = 'light' }) {
                       <Bar
                         dataKey="recall_at_1"
                         name="Recall@1"
-                        fill={isDark ? '#E5E7EB' : '#080808'}
+                        fill={isDark ? '#88BC97' : '#315E47'}
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="recall_at_3"
                         name="Recall@3"
-                        fill="#1D4ED8"
+                        fill="#99C8A4"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="mrr"
                         name="MRR"
-                        fill="#97B5FA"
+                        fill="#B6B0D8"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
@@ -229,14 +229,14 @@ export default function EvalLabView({ theme = 'light' }) {
                       <Bar
                         dataKey="p50_latency_ms"
                         name="Median (p50)"
-                        fill="#1D4ED8"
+                        fill="#315E47"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="p95_latency_ms"
                         name="p95"
-                        fill="#EFBE50"
+                        fill="#DDD2A9"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
