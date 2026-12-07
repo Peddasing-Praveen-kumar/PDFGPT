@@ -85,6 +85,7 @@ export function MotionPreferencesProvider({ children }) {
       tabVisible,
       allow3DTilt: effectiveMode !== 'essential',
       allowContinuousMotion: effectiveMode !== 'essential' && tabVisible && !reducedMotion,
+      allowHeroWebGL: effectiveMode !== 'essential' && !reducedMotion,
       allowWebGLScenes: effectiveMode === 'immersive' && !reducedMotion,
       setGraphicsMode,
     };

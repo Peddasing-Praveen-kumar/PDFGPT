@@ -56,7 +56,7 @@ Open `http://127.0.0.1:5173` in your browser. Vite automatically proxies `/api/*
 
 ## Automated Tests & Production Build
 
-**Backend (`43` pytest tests covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, Argon2id auth & student workspace isolation, SQLite persistence, pooled provider diagnostics, Groq Whisper validation, and real `all-MiniLM-L6-v2` RAG benchmarks):**
+**Backend (`49` pytest tests covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, Argon2id auth & student workspace isolation, SQLite persistence, pooled provider diagnostics, Groq Whisper validation, custom `1–100` flashcard / `1–50` quiz generation & Exam mode grading, and real `all-MiniLM-L6-v2` RAG benchmarks):**
 ```powershell
 cd backend
 $env:OMP_NUM_THREADS='1'
@@ -64,7 +64,7 @@ $env:KMP_DUPLICATE_LIB_OK='TRUE'
 .\.venv\Scripts\python.exe -m pytest -s -p no:faulthandler -q
 ```
 
-**Frontend (`33` Vitest UI/3D/auth/voice/accessibility tests across `10` test files & Vite production build):**
+**Frontend (`37` Vitest UI/3D/auth/voice/studio/accessibility tests across `11` test files & Vite production build):**
 ```powershell
 cd frontend
 npm test -- --run
@@ -192,7 +192,30 @@ git checkout 7241529
   - [Visual Audit V7](VISUAL_AUDIT_V7.md)
   - [Core Protection Report](CORE_PROTECTION_REPORT.md)
   - [Performance Report](PERFORMANCE_REPORT.md) & [Test Report](TEST_REPORT.md)
+
+---
+
+## Workshop AI 8.0 — Spatial Learning Operating System (`design/workshop-ai-v8-spatial-os`)
+
+- **3-Layer Spatial Identity & Clean Responsive Nav:** Introduces Daylight Studio (`#F8F9FC` Pearl / `#5374F4` Sapphire) and Deep Space Studio (`#0B0D17` / `#6E8DFF`) ceramic/glass/paper surfaces, informed by **Damir Sokolovsky's Unslop methodology** (`CC BY 4.0`, [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)), paired with clean `FloatingNav.jsx` responsive wrapping across `1280×800`, `1366×768`, and `1920×1080`.
+- **Lazy Three.js / React Three Fiber 3D Scenes (`three`, `@react-three/fiber`, `@react-three/drei`):** Interactive 3D Hero Constellation (`ThreeHeroScene`), Login Polyhedron (`ThreeLoginScene`), Studio Intelligence Orb (`ThreeIntelligenceOrb`), and 3D Mind Map Orbit (`ThreeMindMapScene`) gated behind `webglCapability.js`, `WebGLErrorBoundary`, DPR caps, and `IntersectionObserver` pausing (main bundle `513.39 kB` raw / `160.71 kB` gzip; R3F async chunk `847.75 kB`), with automatic CSS/SVG fallback when WebGL is unavailable.
+- **Navigation Metric Flicker Fix & Dashboard Balance:** Eliminated Overview tab-switch metric reset/flicker via workspace-scoped monotonic `analyticsCache` + `analyticsReqIdRef` in `App.jsx`, removed noisy corner gradient haze and duplicate login badges, balanced equal-row dashboard height (`996px`/`996px`), and added Dimensional Cover grid/list views in `DocumentsView`.
+- **Custom Student Generation Studio (`1–100` Flashcards & `1–50` Quizzes):** Added `GenerationConfig.jsx` and `backend/app/generation_studio.py` supporting multi-batch generation, cancellable live progress jobs with partial saves, Practice vs server-locked Exam Mode, optional timer, `multi_select`, `fill_blank`, and `code` formats with deterministic + `[AI-assisted / rubric evaluation]` grading, `5–180` min Recovery plans, and `Concise | Balanced | Detailed` Chat depth.
+- **v8.0 Verification & Architecture Reports:**
+  - [Visual & Video Defect Audit](V8_VISUAL_AND_VIDEO_DEFECT_AUDIT.md)
+  - [Spatial Design System](V8_SPATIAL_DESIGN_SYSTEM.md)
+  - [3D Architecture Report](V8_THREE_D_ARCHITECTURE_REPORT.md)
+  - [Generation Studio Report](V8_GENERATION_STUDIO_REPORT.md)
+  - [Custom Count Test Report](V8_CUSTOM_COUNT_TEST_REPORT.md)
+  - [Navigation Metric Flicker Report](V8_NAVIGATION_METRIC_FLICKER_REPORT.md)
+  - [Performance & Bundle Report](V8_PERFORMANCE_AND_BUNDLE_REPORT.md)
+  - [Accessibility Report](V8_ACCESSIBILITY_REPORT.md)
+  - [Security & Core Protection Report](V8_SECURITY_AND_CORE_PROTECTION_REPORT.md)
+  - [Browser Verification Report](V8_BROWSER_VERIFICATION_REPORT.md)
+  - [Comprehensive Test Report](V8_COMPREHENSIVE_TEST_REPORT.md)
+  - [Executive Release Evaluation](V8_EXECUTIVE_RELEASE_EVALUATION.md)
 - **Safe Git Rollback Points:**
-  - Current Spatial Intelligence branch: `design/workshop-ai-v7-spatial`
+  - Current Spatial Learning OS branch: `design/workshop-ai-v8-spatial-os`
+  - Prior v7.0 Spatial Intelligence branch: `git checkout design/workshop-ai-v7-spatial` (`94d2887`)
   - Prior v6.0 Intelligent Learning OS: `git checkout feat/workshop-ai-v6.0` (`7b79c56`)
   - Prior v5.2 / v3.2 / v3.1 / v1.0 checkpoints: `e448466`, `35a4eac`, `ce72327`, `7241529`

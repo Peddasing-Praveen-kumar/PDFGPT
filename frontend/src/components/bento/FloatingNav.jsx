@@ -205,17 +205,16 @@ export default function FloatingNav({
           >
             {isUploading ? (
               <>
-                <Loader2 size={14} className="spin" />
+                <Loader2 size={13} className="spin" />
                 <span>Indexing…</span>
               </>
             ) : activeDoc ? (
               <>
-                <CheckCircle2 size={14} className="status-icon" />
+                <CheckCircle2 size={13} className="status-icon" />
                 <span className="status-filename" title={activeDoc.filename}>
                   {activeDoc.filename}
                 </span>
-                <span className="status-ready-sep visually-hidden-lg" aria-hidden="true">·</span>
-                <span className="status-ready-label visually-hidden-lg">Ready for questions</span>
+                <span className="visually-hidden"> Ready for questions</span>
               </>
             ) : (
               <span className="status-empty-text">No handout</span>
@@ -377,14 +376,14 @@ export default function FloatingNav({
 
           <button
             type="button"
-            className="btn btn-secondary btn-pill-soft"
+            className="btn btn-secondary btn-pill-soft topbar-paste-btn"
             onClick={onOpenPasteModal}
             disabled={isUploading}
             aria-label="Paste Notes"
             title="Paste workshop notes"
           >
             <ClipboardPaste size={14} />
-            <span className="hide-md-label">Paste Notes</span>
+            <span className="hide-compact-label">Paste Notes</span>
           </button>
 
           <button
@@ -396,7 +395,6 @@ export default function FloatingNav({
             data-testid="command-palette-trigger"
           >
             <Search size={14} />
-            <span className="cmd-k-kbd">⌘K</span>
           </button>
 
           <button

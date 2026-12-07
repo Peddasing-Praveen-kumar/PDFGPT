@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   Background,
   Controls,
@@ -6,10 +6,15 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ChevronDown, ChevronRight, GitBranch, Loader2, Search } from 'lucide-react';
+import { Box, ChevronDown, ChevronRight, GitBranch, Loader2, Search } from 'lucide-react';
 import { generateMindMap } from '../api';
 import SourceCard from './SourceCard';
 import { ConnectedNetworkIllustration } from './bento/Illustrations';
+import GenerationConfig from './studio/GenerationConfig';
+import { useMotionPreferences } from './spatial/MotionPreferences';
+import { detectWebGLSupport } from './spatial/three/webglCapability';
+
+const ThreeMindMapScene = lazy(() => import('./spatial/three/ThreeMindMapScene'));
 
 const LIGHT_BRANCH_PALETTE = ['#E8DDFB', '#97B5FA', '#E995F5', '#EFBE50', '#C7EBD7'];
 
@@ -153,6 +158,10 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
 export default function MindMapView({ activeDoc, documents = [], theme = 'light', modelId }) {
   const [topic, setTopic] = useState('Workshop Concept Architecture');
   const [selectedDocId, setSelectedDocId] = useState('');
+  const [conceptCount, setConceptCount] = useState(10);
+  const [conceptDraft, setConceptDraft] = useState('10');
+  const [mapDepth, setMapDepth] = useState('overview');
+  const [viewMode, setViewMode] = useState('2d');
   const [nodeFilter, setNodeFilter] = useState('');
   const [onlyDocumented, setOnlyDocumented] = useState(false);
   const [collapsedRoots, setCollapsedRoots] = useState({});
@@ -162,6 +171,8 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
+  const { allowHeroWebGL } = useMotionPreferences();
+  const can3DMindMap = allowHeroWebGL && detectWebGLSupport();
 
   const visibleGraph = useMemo(() => {
     if (!mapData) return { nodes: [], edges: [] };
@@ -200,7 +211,18 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
     try {
       const targetId = selectedDocId || activeDoc?.doc_id || documents[0]?.doc_id;
       const docIds = targetId ? [targetId] : [];
-      const data = await generateMindMap({ topic, doc_ids: docIds, model: modelId || undefined });
+      const isBaseline = Number(conceptCount) === 10 && mapDepth === 'overview';
+      const data = await generateMindMap(
+        isBaseline
+          ? { topic, doc_ids: docIds, model: modelId || undefined }
+          : {
+              topic,
+              doc_ids: docIds,
+              concept_count: Number(conceptCount),
+              depth: mapDepth,
+              model: modelId || undefined,
+            }
+      );
       setMapData(data);
       if (data.nodes?.length > 0) {
         setSelectedNode(data.nodes[0]);
@@ -264,6 +286,42 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
               <span>{loading ? 'Building Map…' : 'Generate Mind Map'}</span>
             </button>
           </div>
+          <GenerationConfig
+            quantity={{
+              id: 'mm-concepts',
+              label: 'Concept Nodes',
+              value: conceptCount,
+              draftValue: conceptDraft,
+              min: 5,
+              max: 30,
+              batchSize: 30,
+              presets: [5, 10, 20, 30],
+              unitLabel: 'nodes',
+              onChange: (v) => {
+                setConceptCount(v);
+                setConceptDraft(String(v));
+              },
+              onDraftChange: (raw) => {
+                setConceptDraft(raw);
+                const parsed = Number.parseInt(raw, 10);
+                if (!Number.isNaN(parsed) && parsed >= 5 && parsed <= 30) {
+                  setConceptCount(parsed);
+                }
+              },
+            }}
+            selectFields={[
+              {
+                id: 'mm-depth',
+                label: 'Hierarchy Depth',
+                value: mapDepth,
+                onChange: setMapDepth,
+                options: [
+                  { value: 'overview', label: 'Core Overview' },
+                  { value: 'detailed', label: 'Detailed Branches' },
+                ],
+              },
+            ]}
+          />
           {error && <div className="inline-alert-error">{error}</div>}
         </form>
 
@@ -289,27 +347,61 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
                 />
                 <span>Documented nodes only</span>
               </label>
+
+              {can3DMindMap && (
+                <div className="response-length-switch" role="group" aria-label="Mind map projection">
+                  <button
+                    type="button"
+                    className={`chip-toggle ${viewMode === '2d' ? 'active' : ''}`}
+                    onClick={() => setViewMode('2d')}
+                  >
+                    2D Graph
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip-toggle ${viewMode === '3d' ? 'active' : ''}`}
+                    onClick={() => setViewMode('3d')}
+                  >
+                    <Box size={12} />
+                    <span>3D Orbit</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="mindmap-split">
               <div className="mindmap-canvas">
-                <ReactFlow
-                  nodes={visibleGraph.nodes}
-                  edges={visibleGraph.edges}
-                  fitView
-                  onNodeClick={(_evt, node) => {
-                    setSelectedNode(node.data.raw);
-                    setActiveCitation(node.data.raw?.citations?.[0] || null);
-                  }}
-                >
-                  <Background color={isDark ? '#2E3A54' : '#B5CAF8'} gap={18} size={1.2} />
-                  <MiniMap
-                    nodeColor={isDark ? '#97B5FA' : '#080808'}
-                    maskColor={isDark ? 'rgba(11, 15, 26, 0.72)' : 'rgba(216, 226, 250, 0.6)'}
-                    style={{ backgroundColor: isDark ? '#121722' : '#FFFFFF' }}
-                  />
-                  <Controls />
-                </ReactFlow>
+                {viewMode === '3d' && can3DMindMap ? (
+                  <Suspense fallback={<div className="view-skeleton">Loading 3D Orbit View…</div>}>
+                    <ThreeMindMapScene
+                      nodes={visibleGraph.nodes.map((n) => n.data?.raw || n)}
+                      edges={mapData.edges || []}
+                      selectedNodeId={selectedNode?.id}
+                      onSelectNode={(rawNode) => {
+                        setSelectedNode(rawNode);
+                        setActiveCitation(rawNode?.citations?.[0] || null);
+                      }}
+                    />
+                  </Suspense>
+                ) : (
+                  <ReactFlow
+                    nodes={visibleGraph.nodes}
+                    edges={visibleGraph.edges}
+                    fitView
+                    onNodeClick={(_evt, node) => {
+                      setSelectedNode(node.data.raw);
+                      setActiveCitation(node.data.raw?.citations?.[0] || null);
+                    }}
+                  >
+                    <Background color={isDark ? '#2E3A54' : '#B5CAF8'} gap={18} size={1.2} />
+                    <MiniMap
+                      nodeColor={isDark ? '#97B5FA' : '#080808'}
+                      maskColor={isDark ? 'rgba(11, 15, 26, 0.72)' : 'rgba(216, 226, 250, 0.6)'}
+                      style={{ backgroundColor: isDark ? '#121722' : '#FFFFFF' }}
+                    />
+                    <Controls />
+                  </ReactFlow>
+                )}
               </div>
 
               <div className="mindmap-inspector">

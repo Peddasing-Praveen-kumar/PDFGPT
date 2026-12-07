@@ -2,7 +2,18 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _ensure_strict_int(value: Any) -> Any:
+    """Reject booleans and floating-point values for strict item-count fields."""
+    if isinstance(value, bool):
+        raise ValueError("Count must be an integer, not a boolean.")
+    if isinstance(value, float):
+        raise ValueError("Count must be a whole integer.")
+    if isinstance(value, str) and "." in value.strip():
+        raise ValueError("Count must be a whole integer.")
+    return value
 
 
 class Passage(BaseModel):
@@ -65,6 +76,7 @@ class ChatRequest(BaseModel):
     selected_doc_ids: Optional[list[str]] = None
     retrieval_mode: Literal["faiss", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
     language: Literal["en", "te", "hi"] = "en"
+    response_length: Literal["concise", "balanced", "detailed"] = "balanced"
     conversation_id: Optional[str] = None
 
 
@@ -125,10 +137,19 @@ class RecoveryRequest(BaseModel):
     topic: str = Field(..., min_length=1)
     doc_ids: list[str] = Field(default_factory=list)
     knowledge_level: Literal["beginner", "intermediate", "advanced"] = "beginner"
-    duration_minutes: Literal[5, 15, 30, 60] = 15
+    duration_minutes: int = Field(default=15, ge=5, le=180)
+    target_steps: Optional[int] = Field(default=None, ge=3, le=15)
+    depth: Literal["quick_review", "balanced", "deep_mastery"] = "balanced"
+    practice_count: int = Field(default=3, ge=1, le=20)
+    difficulty: Literal["beginner", "intermediate", "advanced", "easy", "medium", "hard", "mixed"] = "intermediate"
     language: Literal["en", "te", "hi"] = "en"
     objective: str = "Understand the core concepts and complete the exercises."
     model: Optional[str] = None
+
+    @field_validator("duration_minutes", "target_steps", "practice_count", mode="before")
+    @classmethod
+    def _validate_recovery_ints(cls, value: Any) -> Any:
+        return None if value is None else _ensure_strict_int(value)
 
 
 class RecoveryProgressUpdate(BaseModel):
@@ -171,23 +192,34 @@ class RecoverySessionResponse(BaseModel):
 class QuizGenerateRequest(BaseModel):
     topic: str = "Workshop Core Concepts"
     doc_ids: list[str] = Field(default_factory=list)
-    question_count: int = Field(default=4, ge=1, le=10)
-    difficulty: Literal["beginner", "intermediate", "advanced"] = "intermediate"
-    question_types: list[Literal["mcq", "true_false", "short_answer", "scenario"]] = Field(
-        default_factory=lambda: ["mcq", "true_false", "short_answer"]
-    )
+    question_count: int = Field(default=4, ge=1, le=50)
+    difficulty: Literal["beginner", "intermediate", "advanced", "easy", "medium", "hard", "mixed"] = "intermediate"
+    question_types: list[
+        Literal["mcq", "multi_select", "true_false", "fill_blank", "short_answer", "scenario", "code", "mixed"]
+    ] = Field(default_factory=lambda: ["mcq", "true_false", "short_answer"])
+    mode: Literal["practice", "exam"] = "practice"
+    time_limit_minutes: Optional[int] = Field(default=None, ge=1, le=180)
+    include_explanations: bool = True
+    include_citations: bool = True
+    focus_sections: list[str] = Field(default_factory=list)
     language: Literal["en", "te", "hi"] = "en"
     model: Optional[str] = None
+
+    @field_validator("question_count", "time_limit_minutes", mode="before")
+    @classmethod
+    def _validate_quiz_ints(cls, value: Any) -> Any:
+        return None if value is None else _ensure_strict_int(value)
 
 
 class QuizQuestion(BaseModel):
     question_id: str
-    question_type: Literal["mcq", "true_false", "short_answer", "scenario"]
+    question_type: Literal["mcq", "multi_select", "true_false", "fill_blank", "short_answer", "scenario", "code"]
     topic: str
     difficulty: str
     prompt: str
     options: list[str] = Field(default_factory=list)
     correct_answer: str
+    correct_answers: list[str] = Field(default_factory=list)
     explanation: str
     cited_passage_ids: list[str] = Field(default_factory=list)
     citations: list[Citation] = Field(default_factory=list)
@@ -196,11 +228,12 @@ class QuizQuestion(BaseModel):
 class QuizPublicQuestion(BaseModel):
     """Quiz question sent before submission (never leaks answers prematurely)."""
     question_id: str
-    question_type: Literal["mcq", "true_false", "short_answer", "scenario"]
+    question_type: Literal["mcq", "multi_select", "true_false", "fill_blank", "short_answer", "scenario", "code"]
     topic: str
     difficulty: str
     prompt: str
     options: list[str] = Field(default_factory=list)
+    max_select: Optional[int] = None
 
 
 class QuizGenerateResponse(BaseModel):
@@ -209,11 +242,18 @@ class QuizGenerateResponse(BaseModel):
     difficulty: str
     doc_ids: list[str]
     questions: list[QuizPublicQuestion]
+    mode: str = "practice"
+    time_limit_minutes: Optional[int] = None
+    requested_count: Optional[int] = None
+    generated_count: Optional[int] = None
+    generation_status: str = "completed"
+    partial_warning: Optional[str] = None
 
 
 class QuizSubmitRequest(BaseModel):
     quiz_id: str
-    answers: dict[str, str] = Field(default_factory=dict)
+    answers: dict[str, str | list[str]] = Field(default_factory=dict)
+    elapsed_seconds: Optional[int] = None
     model: Optional[str] = None
 
 
@@ -246,10 +286,23 @@ class QuizSubmitResponse(BaseModel):
 
 class TutorRequest(BaseModel):
     question: str = Field(..., min_length=1)
-    mode: Literal["beginner", "intermediate", "advanced", "socratic", "code"] = "beginner"
+    mode: Literal[
+        "beginner",
+        "intermediate",
+        "advanced",
+        "socratic",
+        "code",
+        "simple",
+        "technical",
+        "step_by_step",
+        "analogy",
+        "exam",
+    ] = "beginner"
     language: Literal["en", "te", "hi"] = "en"
     doc_ids: list[str] = Field(default_factory=list)
     history: list[ChatTurn] = Field(default_factory=list)
+    example_count: int = Field(default=1, ge=0, le=5)
+    practice_count: int = Field(default=0, ge=0, le=10)
     model: Optional[str] = None
 
 
@@ -266,9 +319,22 @@ class TutorResponse(BaseModel):
 class FlashcardGenerateRequest(BaseModel):
     doc_ids: list[str] = Field(default_factory=list)
     topic: str = "Key Concepts"
-    count: int = Field(default=6, ge=2, le=15)
+    count: int = Field(default=6, ge=1, le=100)
+    card_style: Literal["definitions", "concept", "qa", "code", "formula", "application", "exam", "mixed"] = "concept"
+    difficulty: Literal["easy", "medium", "hard", "mixed"] = "mixed"
+    include_hints: bool = False
+    include_examples: bool = False
+    include_explanations: bool = True
+    include_citations: bool = True
+    append_to_deck: bool = True
+    focus_sections: list[str] = Field(default_factory=list)
     language: Literal["en", "te", "hi"] = "en"
     model: Optional[str] = None
+
+    @field_validator("count", mode="before")
+    @classmethod
+    def _validate_flashcard_count(cls, value: Any) -> Any:
+        return _ensure_strict_int(value)
 
 
 class FlashcardItem(BaseModel):
@@ -278,6 +344,10 @@ class FlashcardItem(BaseModel):
     difficulty: str
     front: str
     back: str
+    hint: Optional[str] = None
+    example: Optional[str] = None
+    explanation: Optional[str] = None
+    card_style: Optional[str] = None
     citations: list[Citation] = Field(default_factory=list)
     interval_days: int = 1
     ease_factor: float = 2.5
@@ -293,7 +363,14 @@ class FlashcardReviewRequest(BaseModel):
 class MindMapGenerateRequest(BaseModel):
     doc_ids: list[str] = Field(default_factory=list)
     topic: str = "Workshop Concept Map"
+    concept_count: int = Field(default=10, ge=5, le=30)
+    depth: Literal["overview", "detailed"] = "overview"
     model: Optional[str] = None
+
+    @field_validator("concept_count", mode="before")
+    @classmethod
+    def _validate_concept_count(cls, value: Any) -> Any:
+        return _ensure_strict_int(value)
 
 
 class MindMapNode(BaseModel):
@@ -325,6 +402,11 @@ class MindMapResponse(BaseModel):
 class StudyNotesGenerateRequest(BaseModel):
     doc_ids: list[str] = Field(default_factory=list)
     topic: str = "Workshop Study Guide"
+    detail_level: Literal["quick_sheet", "standard", "comprehensive"] = "standard"
+    format_style: Literal["structured", "cornell", "exam_cram", "cheatsheet"] = "structured"
+    include_examples: bool = True
+    include_glossary: bool = True
+    focus_sections: list[str] = Field(default_factory=list)
     language: Literal["en", "te", "hi"] = "en"
     model: Optional[str] = None
 
@@ -362,3 +444,23 @@ class AnalyticsSummary(BaseModel):
     recent_conversations: list[dict[str, Any]] = Field(default_factory=list)
     recent_quizzes: list[dict[str, Any]] = Field(default_factory=list)
     recent_recovery: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class GenerationJobCreateRequest(BaseModel):
+    target: Literal["flashcards", "quiz"]
+    flashcards: Optional[FlashcardGenerateRequest] = None
+    quiz: Optional[QuizGenerateRequest] = None
+
+
+class GenerationJobStatus(BaseModel):
+    job_id: str
+    target: Literal["flashcards", "quiz"]
+    status: Literal["running", "completed", "partial", "cancelled", "failed"]
+    requested_count: int
+    generated_count: int
+    batches_completed: int
+    batches_total: int
+    warning_message: Optional[str] = None
+    items: list[dict[str, Any]] = Field(default_factory=list)
+    quiz_id: Optional[str] = None
+    quiz_meta: Optional[dict[str, Any]] = None

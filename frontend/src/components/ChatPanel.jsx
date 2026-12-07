@@ -141,6 +141,8 @@ export default function ChatPanel({
   onChangeRetrievalMode,
   language = 'en',
   onChangeLanguage,
+  responseLength = 'balanced',
+  onChangeResponseLength,
   conversations = [],
   onLoadConversation,
   onNewConversation,
@@ -594,6 +596,26 @@ export default function ChatPanel({
                 <option value="te">Telugu</option>
                 <option value="hi">Hindi</option>
               </select>
+            )}
+
+            {onChangeResponseLength && (
+              <div className="response-length-switch" role="group" aria-label="Response detail level">
+                {[
+                  { id: 'concise', label: 'Concise' },
+                  { id: 'balanced', label: 'Balanced' },
+                  { id: 'detailed', label: 'Detailed' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`chip-toggle ${responseLength === opt.id ? 'active' : ''}`}
+                    aria-pressed={responseLength === opt.id}
+                    onClick={() => onChangeResponseLength(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             )}
 
             <span

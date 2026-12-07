@@ -1,12 +1,14 @@
 import React, { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import {
+  fetchAnalytics,
   fetchAuthMe,
   fetchConversationMessages,
   fetchConversations,
   fetchDocuments,
   fetchHealth,
   fetchModels,
+  getWorkspaceId,
   logoutStudent,
   sendChatQuestion,
   sendMessageFeedback,
@@ -144,6 +146,12 @@ function AppWorkspace() {
   const [useStreaming, setUseStreaming] = useState(false);
   const [retrievalMode, setRetrievalMode] = useState('hybrid_rerank');
   const [language, setLanguage] = useState('en');
+  const [responseLength, setResponseLength] = useState('balanced');
+  const [analyticsCache, setAnalyticsCache] = useState({
+    data: null,
+    workspaceKey: '',
+    loading: false,
+  });
 
   const [uploadError, setUploadError] = useState(null);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
@@ -173,7 +181,46 @@ function AppWorkspace() {
   const abortReasonRef = useRef('stop');
   const isAskingRef = useRef(false);
   const activeRequestIdRef = useRef(0);
+  const analyticsReqIdRef = useRef(0);
+  const activeWorkspaceKeyRef = useRef(getWorkspaceId());
   const mountedRef = useRef(true);
+
+  const refreshAnalytics = async (explicitKey) => {
+    const targetKey = explicitKey || activeWorkspaceKeyRef.current || getWorkspaceId();
+    const seq = ++analyticsReqIdRef.current;
+    setAnalyticsCache((prev) => ({
+      data: prev.workspaceKey === targetKey ? prev.data : null,
+      workspaceKey: targetKey,
+      loading: true,
+    }));
+    try {
+      const data = await fetchAnalytics();
+      if (
+        !mountedRef.current ||
+        seq !== analyticsReqIdRef.current ||
+        targetKey !== activeWorkspaceKeyRef.current
+      ) {
+        return;
+      }
+      setAnalyticsCache({
+        data,
+        workspaceKey: targetKey,
+        loading: false,
+      });
+    } catch {
+      if (
+        !mountedRef.current ||
+        seq !== analyticsReqIdRef.current ||
+        targetKey !== activeWorkspaceKeyRef.current
+      ) {
+        return;
+      }
+      setAnalyticsCache((prev) => ({
+        ...prev,
+        loading: false,
+      }));
+    }
+  };
 
   const resetInFlightChat = () => {
     abortReasonRef.current = 'reset';
@@ -209,6 +256,7 @@ function AppWorkspace() {
       if (modelCatalog && Array.isArray(modelCatalog.available_models)) {
         setAvailableModels(modelCatalog.available_models);
       }
+      refreshAnalytics(activeWorkspaceKeyRef.current);
     } catch {
       // Non-fatal background refresh
     }
@@ -292,6 +340,7 @@ function AppWorkspace() {
     setConversationId(null);
     setDocuments([]);
     setActiveDoc(null);
+    analyticsReqIdRef.current += 1;
     if (typeof window !== 'undefined') {
       try {
         window.sessionStorage?.removeItem('workshop_ai_local_guest');
@@ -302,7 +351,15 @@ function AppWorkspace() {
     if (payload?.user) {
       setAuthUser(payload.user);
       setWorkspaceId(payload.user.default_workspace_id);
+      activeWorkspaceKeyRef.current = payload.user.default_workspace_id;
+    } else {
+      activeWorkspaceKeyRef.current = getWorkspaceId();
     }
+    setAnalyticsCache({
+      data: null,
+      workspaceKey: activeWorkspaceKeyRef.current,
+      loading: true,
+    });
     try {
       const h = await fetchHealth();
       if (h?.active_document) setActiveDoc(h.active_document);
@@ -354,6 +411,9 @@ function AppWorkspace() {
     setConversationId(null);
     setDocuments([]);
     setActiveDoc(null);
+    analyticsReqIdRef.current += 1;
+    activeWorkspaceKeyRef.current = 'logged_out';
+    setAnalyticsCache({ data: null, workspaceKey: 'logged_out', loading: false });
     const me = await fetchAuthMe().catch(() => null);
     if (me) {
       setAuthMeta({
@@ -533,6 +593,7 @@ function AppWorkspace() {
         selectedDocIds,
         retrievalMode,
         language,
+        responseLength,
         conversationId,
         signal: controller?.signal,
       };
@@ -657,6 +718,12 @@ function AppWorkspace() {
     setActiveView('studio');
   };
 
+  useEffect(() => {
+    if (activeView === 'overview') {
+      refreshAnalytics(activeWorkspaceKeyRef.current);
+    }
+  }, [activeView]);
+
   const handleQuickAskFromOverview = (q) => {
     if (!activeDoc || isAskingRef.current || isUploading) return;
     setActiveView('chat');
@@ -754,6 +821,8 @@ function AppWorkspace() {
                   onChangeRetrievalMode={setRetrievalMode}
                   language={language}
                   onChangeLanguage={setLanguage}
+                  responseLength={responseLength}
+                  onChangeResponseLength={setResponseLength}
                   conversations={conversations}
                   onLoadConversation={handleLoadConversation}
                   onNewConversation={handleNewConversation}
@@ -801,6 +870,8 @@ function AppWorkspace() {
                         activeDoc={activeDoc}
                         documents={documents}
                         modelId={modelId}
+                        analyticsData={analyticsCache.data}
+                        analyticsLoading={analyticsCache.loading}
                         isAsking={isAsking}
                         isUploading={isUploading}
                         userName={authUser?.display_name || ''}

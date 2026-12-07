@@ -1,5 +1,20 @@
 # Changelog — Workshop AI
 
+## [8.0.0] — Spatial Learning Operating System (`design/workshop-ai-v8-spatial-os`)
+- **Spatial Design System & Responsive Nav Shell:**
+  - Updated `frontend/src/styles/tokens.css` with Light ("Daylight Studio" Pearl `#F8F9FC` / Sapphire `#5374F4`) & Dark ("Deep Space Studio" `#0B0D17` / `#6E8DFF`) ceramic, glass, paper, and metallic depth tokens, plus Damir Sokolovsky (`@heydamir`, Unslop CC BY 4.0) design methodology attribution.
+  - Updated `FloatingNav.jsx` and `styles.css` responsive breakpoints (`1500px`, `1295px`) to prevent button wrapping/clipping on `1280x800` and `1366x768` viewports while preserving full 10-room navigation and document status telemetry.
+- **Lazy Three.js / React Three Fiber 3D Scenes & Clean Fallbacks:**
+  - Added lazy-loaded Three.js spatial scenes (`three`, `@react-three/fiber`, `@react-three/drei`) with `SpatialCanvasWrapper.jsx`, `ThreeHeroScene.jsx`, `ThreeLoginScene.jsx`, `ThreeIntelligenceOrb.jsx`, and `ThreeMindMapScene.jsx`, gated via `webglCapability.js`, `WebGLErrorBoundary`, DPR caps, `IntersectionObserver` pausing, and seamless SVG/CSS fallbacks when WebGL or motion is restricted.
+  - Removed noisy corner gradient fog blobs from Login/Workspace views, removed duplicate PDF badges on Login, and added Dimensional Cover grid/list cards to Documents Library (`DocumentsView.jsx`).
+- **Overview Metric Flicker Fix & Dashboard Balance:**
+  - Fixed Overview tab-switch metric flicker at the state source via workspace-scoped monotonic `analyticsCache` + `analyticsReqIdRef` in `App.jsx` and guarded synchronous cache hydration in `OverviewDashboard.jsx`, plus `.dashboard-bento-grid` equal-height row alignment (`996px`/`996px`).
+- **Custom Batched Generation Studio (`1–100` Flashcards, `1–50` Quizzes, Exam Mode):**
+  - Added `backend/app/generation_studio.py` and backward-compatible schema extensions in `backend/app/models.py` supporting `1–100` flashcards (chunked 10/batch), `1–50` quizzes (chunked 8/batch), Practice vs server-held Exam Mode, optional countdown timer, `multi_select`, `fill_blank`, `code`, and `mixed` formats with deterministic + `[AI-assisted / rubric evaluation]` grading, cancellable jobs (`POST /api/generation/jobs`, `GET /api/generation/jobs/{job_id}`, `POST /api/generation/jobs/{job_id}/cancel`) preserving verified partial saves, and Chat `Concise | Balanced | Detailed` `response_length` control.
+  - Added `frontend/src/components/studio/GenerationConfig.jsx` across Flashcards, Quiz Lab, Workshop Recovery, AI Tutor/Notes, and Mind Map (`2D Graph` / lazy `3D Orbit`).
+- **Core RAG & Security Protection:**
+  - Preserved all core RAG, FAISS/BM25/RRF retrieval, Groq integration, parsing, Argon2id workspace isolation, SQLite data, `render.yaml`, and `vercel.json` (`14/14` protected files `MATCH=True`).
+
 ## [7.0.0] — Spatial Intelligence, Premium 3D Login & Real Authentication (`design/workshop-ai-v7-spatial`)
 
 ### Added

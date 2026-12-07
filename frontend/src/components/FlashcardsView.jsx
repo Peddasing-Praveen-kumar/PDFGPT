@@ -1,28 +1,94 @@
-import React, { useEffect, useState } from 'react';
-import { Layers, Loader2, RotateCw } from 'lucide-react';
-import { fetchFlashcards, generateFlashcards, reviewFlashcard } from '../api';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Filter, Layers, Lightbulb, Loader2, RotateCw, Shuffle } from 'lucide-react';
+import {
+  cancelGenerationJob,
+  fetchFlashcards,
+  generateFlashcards,
+  reviewFlashcard,
+  runProgressiveGenerationJob,
+} from '../api';
 import SourceCard from './SourceCard';
 import { FlashcardDeckIllustration } from './bento/Illustrations';
 import { useMotionPreferences } from './spatial/MotionPreferences';
+import GenerationConfig, {
+  loadStudioPrefs,
+  saveStudioPrefs,
+  validateStrictQuantity,
+} from './studio/GenerationConfig';
 
 export default function FlashcardsView({ activeDoc, documents, modelId }) {
   const { effectiveMode, reducedMotion } = useMotionPreferences();
   const isFlatFlip = effectiveMode === 'essential' || reducedMotion;
+  const saved = useMemo(
+    () =>
+      loadStudioPrefs('flashcards', {
+        count: 6,
+        cardStyle: 'concept',
+        difficulty: 'mixed',
+        language: 'en',
+        includeHints: false,
+        includeExamples: false,
+        includeExplanations: true,
+        includeCitations: true,
+        appendToDeck: true,
+      }),
+    []
+  );
+
   const [topic, setTopic] = useState('Key Workshop Concepts');
-  const [count, setCount] = useState(6);
+  const [count, setCount] = useState(saved.count);
+  const [countDraft, setCountDraft] = useState(String(saved.count));
+  const [cardStyle, setCardStyle] = useState(saved.cardStyle);
+  const [difficulty, setDifficulty] = useState(saved.difficulty);
+  const [language, setLanguage] = useState(saved.language);
+  const [includeHints, setIncludeHints] = useState(saved.includeHints);
+  const [includeExamples, setIncludeExamples] = useState(saved.includeExamples);
+  const [includeExplanations, setIncludeExplanations] = useState(saved.includeExplanations);
+  const [includeCitations, setIncludeCitations] = useState(saved.includeCitations);
+  const [appendToDeck, setAppendToDeck] = useState(saved.appendToDeck);
+  const [focusSectionsRaw, setFocusSectionsRaw] = useState('');
+
   const [cards, setCards] = useState([]);
+  const [deckFilter, setDeckFilter] = useState('all'); // 'all' | 'due'
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   const [activeCitation, setActiveCitation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [error, setError] = useState(null);
+  const [jobProgress, setJobProgress] = useState(null);
+  const activeJobIdRef = useRef(null);
+
+  useEffect(() => {
+    saveStudioPrefs('flashcards', {
+      count,
+      cardStyle,
+      difficulty,
+      language,
+      includeHints,
+      includeExamples,
+      includeExplanations,
+      includeCitations,
+      appendToDeck,
+    });
+  }, [
+    count,
+    cardStyle,
+    difficulty,
+    language,
+    includeHints,
+    includeExamples,
+    includeExplanations,
+    includeCitations,
+    appendToDeck,
+  ]);
 
   useEffect(() => {
     let active = true;
     fetchFlashcards()
       .then((list) => {
-        if (active) setCards(list);
+        if (active) setCards(Array.isArray(list) ? list : []);
       })
       .catch(() => {});
     return () => {
@@ -30,19 +96,32 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
     };
   }, []);
 
+  const visibleCards = useMemo(() => {
+    if (deckFilter === 'due') {
+      const now = Date.now();
+      const due = cards.filter(
+        (c) => !c.last_reviewed_at || (c.next_review_at && new Date(c.next_review_at).getTime() <= now) || c.interval_days <= 1
+      );
+      return due.length > 0 ? due : cards;
+    }
+    return cards;
+  }, [cards, deckFilter]);
+
   useEffect(() => {
-    if (cards.length === 0) return undefined;
+    if (visibleCards.length === 0) return undefined;
     const handleKey = (e) => {
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowRight') {
         setFlipped(false);
+        setShowHint(false);
         setActiveCitation(null);
-        setIdx((prev) => (prev + 1) % cards.length);
+        setIdx((prev) => (prev + 1) % visibleCards.length);
       } else if (e.key === 'ArrowLeft') {
         setFlipped(false);
+        setShowHint(false);
         setActiveCitation(null);
-        setIdx((prev) => (prev - 1 + cards.length) % cards.length);
+        setIdx((prev) => (prev - 1 + visibleCards.length) % visibleCards.length);
       } else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') {
         e.preventDefault();
         setFlipped((f) => !f);
@@ -50,39 +129,147 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [cards.length]);
+  }, [visibleCards.length]);
+
+  const handleCountChange = (val) => {
+    setCount(val);
+    setCountDraft(String(val));
+  };
+
+  const handleCancelJob = async () => {
+    const jid = activeJobIdRef.current;
+    if (!jid) return;
+    try {
+      await cancelGenerationJob(jid);
+    } catch {
+      // Ignore cancel race
+    }
+  };
 
   const handleGenerate = async (e) => {
     e.preventDefault();
+    const check = validateStrictQuantity(countDraft, 1, 100, 'cards');
+    if (!check.valid) {
+      setError(check.error);
+      return;
+    }
+    const targetCount = check.value;
     setLoading(true);
     setError(null);
+    setJobProgress(null);
+    activeJobIdRef.current = null;
+
+    const focusSections = focusSectionsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const docIds = activeDoc ? [activeDoc.doc_id] : documents.map((d) => d.doc_id).slice(0, 1);
+
     try {
-      const docIds = activeDoc ? [activeDoc.doc_id] : documents.map((d) => d.doc_id).slice(0, 1);
-      const created = await generateFlashcards({
-        doc_ids: docIds,
-        topic,
-        count: Number(count),
-        model: modelId || undefined,
-      });
-      setCards((prev) => [...created, ...prev]);
-      setIdx(0);
-      setFlipped(false);
+      if (targetCount > 12) {
+        setJobProgress({
+          active: true,
+          generatedCount: 0,
+          requestedCount: targetCount,
+          batchesCompleted: 0,
+          batchesTotal: Math.ceil(targetCount / 10),
+          warningMessage: null,
+        });
+        const jobResult = await runProgressiveGenerationJob({
+          target: 'flashcards',
+          flashcards: {
+            doc_ids: docIds,
+            topic,
+            count: targetCount,
+            card_style: cardStyle,
+            difficulty,
+            language,
+            include_hints: includeHints,
+            include_examples: includeExamples,
+            include_explanations: includeExplanations,
+            include_citations: includeCitations,
+            append_to_deck: appendToDeck,
+            focus_sections: focusSections,
+            model: modelId || undefined,
+          },
+          onJobCreated: (j) => {
+            activeJobIdRef.current = j.job_id;
+          },
+          onProgress: (j) => {
+            setJobProgress({
+              active: j.status === 'running',
+              generatedCount: j.generated_count,
+              requestedCount: j.requested_count,
+              batchesCompleted: j.batches_completed,
+              batchesTotal: j.batches_total,
+              warningMessage: j.warning_message || null,
+            });
+          },
+        });
+        const created = Array.isArray(jobResult?.items) ? jobResult.items : [];
+        if (created.length > 0) {
+          setCards((prev) => [...created, ...prev]);
+          setIdx(0);
+          setFlipped(false);
+          setShowHint(false);
+        }
+      } else {
+        const isDefaultSimple =
+          cardStyle === 'concept' &&
+          difficulty === 'mixed' &&
+          language === 'en' &&
+          !includeHints &&
+          !includeExamples &&
+          includeExplanations &&
+          includeCitations &&
+          appendToDeck &&
+          focusSections.length === 0;
+        const payload = isDefaultSimple
+          ? {
+              doc_ids: docIds,
+              topic,
+              count: targetCount,
+              model: modelId || undefined,
+            }
+          : {
+              doc_ids: docIds,
+              topic,
+              count: targetCount,
+              card_style: cardStyle,
+              difficulty,
+              language,
+              include_hints: includeHints,
+              include_examples: includeExamples,
+              include_explanations: includeExplanations,
+              include_citations: includeCitations,
+              append_to_deck: appendToDeck,
+              focus_sections: focusSections,
+              model: modelId || undefined,
+            };
+        const created = await generateFlashcards(payload);
+        setCards((prev) => [...created, ...prev]);
+        setIdx(0);
+        setFlipped(false);
+        setShowHint(false);
+      }
     } catch (err) {
       setError(err.message || 'Could not generate flashcards.');
     } finally {
+      activeJobIdRef.current = null;
       setLoading(false);
     }
   };
 
   const handleRate = async (rating) => {
-    const card = cards[idx];
+    const card = visibleCards[idx];
     if (!card || isReviewing) return;
     setIsReviewing(true);
     try {
       const updated = await reviewFlashcard(card.card_id, rating);
       setCards((prev) => prev.map((c) => (c.card_id === updated.card_id ? updated : c)));
       setFlipped(false);
-      setIdx((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
+      setShowHint(false);
+      setIdx((prev) => (prev + 1 < visibleCards.length ? prev + 1 : 0));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -90,7 +277,23 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
     }
   };
 
-  const current = cards[idx] || null;
+  const handleShuffleDeck = () => {
+    if (cards.length <= 1) return;
+    setCards((prev) => {
+      const copy = [...prev];
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    });
+    setIdx(0);
+    setFlipped(false);
+    setShowHint(false);
+  };
+
+  const safeIdx = visibleCards.length > 0 ? Math.min(idx, visibleCards.length - 1) : 0;
+  const current = visibleCards[safeIdx] || null;
 
   return (
     <div className="view-scroll">
@@ -100,38 +303,96 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
             <span className="page-kicker">Spaced Active Recall (SM-2)</span>
             <h1>Flashcards &amp; Spaced Repetition</h1>
             <p className="muted-sm">
-              Study grounded concepts with transparent SM-2 scheduling intervals and arrow-key navigation.
+              Generate 1 to 100 deduplicated cards from your notes, study with a layered 3D card deck, and track SM-2 intervals without resetting prior progress.
             </p>
           </div>
           <FlashcardDeckIllustration className="page-banner-art" />
         </div>
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
-          <div className="form-grid-2">
-            <div>
-              <label className="field-label" htmlFor="fc-topic">Topic</label>
-              <input
-                id="fc-topic"
-                type="text"
-                className="text-input"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="fc-count">Card Count</label>
-              <select
-                id="fc-count"
-                className="text-input"
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-              >
-                <option value={4}>4 Cards</option>
-                <option value={6}>6 Cards</option>
-                <option value={10}>10 Cards</option>
-              </select>
-            </div>
+          <div>
+            <label className="field-label" htmlFor="fc-topic">Topic</label>
+            <input
+              id="fc-topic"
+              type="text"
+              className="text-input"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+            />
           </div>
+
+          <GenerationConfig
+            quantity={{
+              id: 'fc-count',
+              label: 'Card Count',
+              value: count,
+              draftValue: countDraft,
+              min: 1,
+              max: 100,
+              batchSize: 10,
+              presets: [5, 10, 20, 30, 50, 100],
+              unitLabel: 'cards',
+              onChange: handleCountChange,
+              onDraftChange: (raw) => {
+                setCountDraft(raw);
+                const parsed = Number.parseInt(raw, 10);
+                if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 100) {
+                  setCount(parsed);
+                }
+              },
+            }}
+            selectFields={[
+              {
+                id: 'fc-style',
+                label: 'Card Style',
+                value: cardStyle,
+                onChange: setCardStyle,
+                options: [
+                  { value: 'concept', label: 'Core Concepts' },
+                  { value: 'definitions', label: 'Definitions & Terms' },
+                  { value: 'qa', label: 'Q&A Prompts' },
+                  { value: 'code', label: 'Code & Commands' },
+                  { value: 'formula', label: 'Formulas & Rules' },
+                  { value: 'application', label: 'Practical Application' },
+                  { value: 'exam', label: 'Exam Focus' },
+                  { value: 'mixed', label: 'Mixed Deck' },
+                ],
+              },
+              {
+                id: 'fc-diff',
+                label: 'Difficulty',
+                value: difficulty,
+                onChange: setDifficulty,
+                options: [
+                  { value: 'mixed', label: 'Mixed' },
+                  { value: 'easy', label: 'Easy' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'hard', label: 'Hard' },
+                ],
+              },
+              {
+                id: 'fc-lang',
+                label: 'Language',
+                value: language,
+                onChange: setLanguage,
+                options: [
+                  { value: 'en', label: 'English' },
+                  { value: 'te', label: 'Telugu' },
+                  { value: 'hi', label: 'Hindi' },
+                ],
+              },
+            ]}
+            toggles={[
+              { id: 'fc-hints', label: 'Include hints', checked: includeHints, onChange: setIncludeHints },
+              { id: 'fc-examples', label: 'Include examples', checked: includeExamples, onChange: setIncludeExamples },
+              { id: 'fc-expl', label: 'Include explanations', checked: includeExplanations, onChange: setIncludeExplanations },
+              { id: 'fc-cites', label: 'Attach note citations', checked: includeCitations, onChange: setIncludeCitations },
+              { id: 'fc-append', label: 'Keep existing SM-2 history (append & dedup)', checked: appendToDeck, onChange: setAppendToDeck },
+            ]}
+            focusSectionsValue={focusSectionsRaw}
+            onChangeFocusSections={setFocusSectionsRaw}
+            progress={jobProgress ? { ...jobProgress, onCancel: handleCancelJob } : null}
+          />
 
           {error && <div className="inline-alert-error">{error}</div>}
 
@@ -148,14 +409,42 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
         {current ? (
           <div className="flashcard-stage">
             <div className="flashcard-meta-bar">
-              <span>Card {idx + 1} of {cards.length}</span>
-              <span className="pill-subtle">{current.topic} · {current.difficulty}</span>
-              <span className="pill-subtle">
-                Interval: {current.interval_days}d · Reps: {current.repetitions}
-              </span>
+              <div className="flashcard-meta-left">
+                <span>Card {safeIdx + 1} of {visibleCards.length}</span>
+                <span className="pill-subtle">{current.topic} · {current.difficulty}</span>
+                <span className="pill-subtle">
+                  Interval: {current.interval_days}d · Reps: {current.repetitions}
+                </span>
+              </div>
+
+              <div className="flashcard-deck-tools">
+                <button
+                  type="button"
+                  className={`chip-toggle ${deckFilter === 'due' ? 'active' : ''}`}
+                  onClick={() => {
+                    setDeckFilter((f) => (f === 'due' ? 'all' : 'due'));
+                    setIdx(0);
+                    setFlipped(false);
+                  }}
+                >
+                  <Filter size={12} />
+                  <span>{deckFilter === 'due' ? 'Due / Hard Only' : 'All Cards'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleShuffleDeck}
+                  disabled={cards.length <= 1}
+                >
+                  <Shuffle size={13} />
+                  <span>Shuffle</span>
+                </button>
+              </div>
             </div>
 
             <div className="flashcard-3d-stage" data-testid="flashcard-3d-stage">
+              {visibleCards.length > 2 && <div className="fc-stack-layer fc-stack-2" aria-hidden="true" />}
+              {visibleCards.length > 1 && <div className="fc-stack-layer fc-stack-1" aria-hidden="true" />}
               <button
                 type="button"
                 className={`flashcard-surface flashcard-3d-button ${flipped ? 'flipped' : ''} ${isFlatFlip ? 'flat-flip' : ''}`}
@@ -167,6 +456,9 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                   <span className="flashcard-face flashcard-face-front" aria-hidden={flipped}>
                     <span className="flashcard-side-label">QUESTION (Click or press Space to flip)</span>
                     <span className="flashcard-content">{current.front}</span>
+                    {current.hint && showHint && (
+                      <span className="flashcard-extra-box">{current.hint}</span>
+                    )}
                     <span className="flashcard-hint">
                       <RotateCw size={14} />
                       <span>Reveal answer</span>
@@ -175,6 +467,12 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                   <span className="flashcard-face flashcard-face-back" aria-hidden={!flipped}>
                     <span className="flashcard-side-label">ANSWER</span>
                     <span className="flashcard-content">{current.back}</span>
+                    {(current.example || current.explanation) && (
+                      <span className="flashcard-extra-box">
+                        {current.example && <div><strong>Example:</strong> {current.example}</div>}
+                        {current.explanation && <div><strong>Why:</strong> {current.explanation}</div>}
+                      </span>
+                    )}
                     <span className="flashcard-hint">
                       <RotateCw size={14} />
                       <span>Show question</span>
@@ -183,6 +481,19 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                 </span>
               </button>
             </div>
+
+            {current.hint && !flipped && (
+              <div className="flashcard-hint-bar">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setShowHint((h) => !h)}
+                >
+                  <Lightbulb size={13} />
+                  <span>{showHint ? 'Hide Hint' : 'Show Hint'}</span>
+                </button>
+              </div>
+            )}
 
             {current.citations?.length > 0 && (
               <div className="citation-chips-row">
@@ -204,11 +515,12 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                disabled={cards.length <= 1 || isReviewing}
+                disabled={visibleCards.length <= 1 || isReviewing}
                 onClick={() => {
                   setFlipped(false);
+                  setShowHint(false);
                   setActiveCitation(null);
-                  setIdx((prev) => (prev - 1 + cards.length) % cards.length);
+                  setIdx((prev) => (prev - 1 + visibleCards.length) % visibleCards.length);
                 }}
               >
                 Prev
@@ -228,11 +540,12 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                disabled={cards.length <= 1 || isReviewing}
+                disabled={visibleCards.length <= 1 || isReviewing}
                 onClick={() => {
                   setFlipped(false);
+                  setShowHint(false);
                   setActiveCitation(null);
-                  setIdx((prev) => (prev + 1) % cards.length);
+                  setIdx((prev) => (prev + 1) % visibleCards.length);
                 }}
               >
                 Next

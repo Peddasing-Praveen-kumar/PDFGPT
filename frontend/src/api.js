@@ -206,6 +206,7 @@ export async function sendChatQuestion({
   selectedDocIds,
   retrievalMode = 'hybrid_rerank',
   language = 'en',
+  responseLength = 'balanced',
   conversationId,
   signal,
 }) {
@@ -223,6 +224,9 @@ export async function sendChatQuestion({
   }
   if (language && language !== 'en') {
     payload.language = language;
+  }
+  if (responseLength && responseLength !== 'balanced') {
+    payload.response_length = responseLength;
   }
   if (conversationId) {
     payload.conversation_id = conversationId;
@@ -247,6 +251,7 @@ export async function streamChatQuestion({
   selectedDocIds,
   retrievalMode = 'hybrid_rerank',
   language = 'en',
+  responseLength = 'balanced',
   conversationId,
   signal,
   onDelta,
@@ -268,6 +273,7 @@ export async function streamChatQuestion({
         selected_doc_ids: selectedDocIds && selectedDocIds.length > 0 ? selectedDocIds : null,
         retrieval_mode: retrievalMode,
         language,
+        response_length: responseLength || 'balanced',
         conversation_id: conversationId || null,
       }),
       signal,
@@ -608,4 +614,48 @@ export async function claimLocalWorkspace(workspaceId) {
     setWorkspaceId(res.workspace_id);
   }
   return res;
+}
+
+export async function startGenerationJob({ target, flashcards = null, quiz = null }) {
+  return apiJson('/api/generation/jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target, flashcards, quiz }),
+  });
+}
+
+export async function getGenerationJob(jobId) {
+  return apiJson(`/api/generation/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export async function cancelGenerationJob(jobId) {
+  return apiJson(`/api/generation/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function runProgressiveGenerationJob({
+  target,
+  flashcards = null,
+  quiz = null,
+  onProgress,
+  onJobCreated,
+  pollIntervalMs = 280,
+}) {
+  const initial = await startGenerationJob({ target, flashcards, quiz });
+  onJobCreated?.(initial);
+  onProgress?.(initial);
+
+  let latest = initial;
+  while (latest && latest.status === 'running') {
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+    latest = await getGenerationJob(latest.job_id);
+    onProgress?.(latest);
+  }
+  if (latest?.status === 'failed') {
+    const err = new Error(latest.warning_message || 'Generation job failed.');
+    err.errorType = 'generation_failed';
+    throw err;
+  }
+  return latest;
 }

@@ -54,6 +54,8 @@ from .models import (
     FlashcardGenerateRequest,
     FlashcardItem,
     FlashcardReviewRequest,
+    GenerationJobCreateRequest,
+    GenerationJobStatus,
     HealthResponse,
     MindMapGenerateRequest,
     MindMapResponse,
@@ -90,6 +92,18 @@ from .studio import (
     generate_study_notes,
     generate_tutor_response,
     score_quiz_submission,
+)
+from .generation_studio import (
+    MAX_FLASHCARD_BATCH,
+    MAX_QUIZ_BATCH,
+    GenerationJobManager,
+    generate_custom_mind_map,
+    generate_custom_recovery_plan,
+    generate_custom_study_notes,
+    generate_custom_tutor_response,
+    generate_flashcards_batched,
+    generate_quiz_batched,
+    score_extended_quiz_submission,
 )
 from .vector_store import (
     ActiveNoteStore,
@@ -142,6 +156,7 @@ def create_app(
         read_timeout=cfg.groq_read_timeout,
         max_concurrency=cfg.groq_max_concurrency,
     )
+    job_manager = GenerationJobManager()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -447,6 +462,11 @@ def create_app(
             max_history_turns=cfg.max_history_turns,
             language=payload.language,
         )
+        resp_len = getattr(payload, "response_length", "balanced")
+        if resp_len == "concise" and messages:
+            messages[0]["content"] += "\nRESPONSE LENGTH DIRECTIVE: Be crisp, direct, and under ~120 words while keeping every verified citation."
+        elif resp_len == "detailed" and messages:
+            messages[0]["content"] += "\nRESPONSE LENGTH DIRECTIVE: Provide a thorough, structured breakdown with step-by-step explanation grounded only in the retrieved passages."
         return question, mode, active_doc, retrieved, messages, ref_map, injection_flagged
 
     def _maybe_retry_ungrounded(
@@ -764,19 +784,45 @@ def create_app(
             return _error_response(400, "no_document", str(exc))
 
         try:
-            plan = generate_recovery_plan(
-                settings=cfg,
-                topic=payload.topic,
-                knowledge_level=payload.knowledge_level,
-                duration_minutes=payload.duration_minutes,
-                language=payload.language,
-                objective=payload.objective,
-                retrieved=hits,
-                doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
-                filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
-                model=payload.model,
-                http_client=groq_http_client,
+            use_custom_recovery = (
+                payload.duration_minutes not in (5, 15, 30, 60)
+                or payload.target_steps is not None
+                or payload.depth != "balanced"
+                or payload.practice_count != 3
+                or payload.difficulty != "intermediate"
             )
+            if use_custom_recovery:
+                plan = generate_custom_recovery_plan(
+                    settings=cfg,
+                    topic=payload.topic,
+                    knowledge_level=payload.knowledge_level,
+                    duration_minutes=payload.duration_minutes,
+                    language=payload.language,
+                    objective=payload.objective,
+                    retrieved=hits,
+                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
+                    target_steps=payload.target_steps,
+                    depth=payload.depth,
+                    practice_count=payload.practice_count,
+                    difficulty=payload.difficulty,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
+            else:
+                plan = generate_recovery_plan(
+                    settings=cfg,
+                    topic=payload.topic,
+                    knowledge_level=payload.knowledge_level,
+                    duration_minutes=payload.duration_minutes,
+                    language=payload.language,
+                    objective=payload.objective,
+                    retrieved=hits,
+                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
@@ -832,21 +878,54 @@ def create_app(
             return _error_response(400, "no_document", str(exc))
 
         try:
-            quiz_id, questions, public_questions = generate_quiz(
-                settings=cfg,
-                topic=payload.topic,
-                difficulty=payload.difficulty,
-                question_count=payload.question_count,
-                question_types=payload.question_types,
-                language=payload.language,
-                retrieved=hits,
-                model=payload.model,
-                http_client=groq_http_client,
+            standard_types = {"mcq", "true_false", "short_answer", "scenario"}
+            use_batched_quiz = (
+                payload.question_count > 10
+                or payload.difficulty not in ("beginner", "intermediate", "advanced")
+                or any(qt not in standard_types for qt in payload.question_types)
+                or bool(payload.focus_sections)
+                or payload.mode == "exam"
+                or not payload.include_explanations
+                or not payload.include_citations
             )
+            used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+            if use_batched_quiz:
+                quiz_id, questions, public_questions, quiz_meta = generate_quiz_batched(
+                    settings=cfg,
+                    topic=payload.topic,
+                    doc_ids=used_doc_ids,
+                    question_count=payload.question_count,
+                    difficulty=payload.difficulty,
+                    question_types=payload.question_types,
+                    language=payload.language,
+                    retrieved=hits,
+                    include_explanations=payload.include_explanations,
+                    include_citations=payload.include_citations,
+                    focus_sections=payload.focus_sections,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
+            else:
+                quiz_id, questions, public_questions = generate_quiz(
+                    settings=cfg,
+                    topic=payload.topic,
+                    difficulty=payload.difficulty,
+                    question_count=payload.question_count,
+                    question_types=payload.question_types,
+                    language=payload.language,
+                    retrieved=hits,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
+                quiz_meta = {
+                    "requested_count": payload.question_count,
+                    "generated_count": len(questions),
+                    "status": "completed",
+                    "warning_message": None,
+                }
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
-        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
         db.save_quiz(
             quiz_id=quiz_id,
             workspace_id=ws,
@@ -861,6 +940,12 @@ def create_app(
             difficulty=payload.difficulty,
             doc_ids=used_doc_ids,
             questions=public_questions,
+            mode=payload.mode,
+            time_limit_minutes=payload.time_limit_minutes,
+            requested_count=quiz_meta["requested_count"],
+            generated_count=quiz_meta["generated_count"],
+            generation_status=quiz_meta["status"],
+            partial_warning=quiz_meta.get("warning_message"),
         )
 
     @app.post("/api/quiz/submit", response_model=QuizSubmitResponse)
@@ -873,7 +958,7 @@ def create_app(
         if quiz is None:
             return _error_response(404, "quiz_not_found", "Quiz not found.")
 
-        result = score_quiz_submission(
+        result = score_extended_quiz_submission(
             settings=cfg,
             quiz=quiz,
             answers=payload.answers,
@@ -918,16 +1003,34 @@ def create_app(
             return _error_response(400, "no_document", str(exc))
 
         try:
-            resp = generate_tutor_response(
-                settings=cfg,
-                question=payload.question,
-                mode=payload.mode,
-                language=payload.language,
-                retrieved=hits,
-                history=[{"role": h.role, "content": h.content} for h in payload.history],
-                model=payload.model,
-                http_client=groq_http_client,
-            )
+            if (
+                payload.mode not in ("beginner", "intermediate", "advanced", "socratic", "code")
+                or payload.example_count != 1
+                or payload.practice_count != 0
+            ):
+                resp = generate_custom_tutor_response(
+                    settings=cfg,
+                    question=payload.question,
+                    mode=payload.mode,
+                    language=payload.language,
+                    retrieved=hits,
+                    history=payload.history,
+                    example_count=payload.example_count,
+                    practice_count=payload.practice_count,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
+            else:
+                resp = generate_tutor_response(
+                    settings=cfg,
+                    question=payload.question,
+                    mode=payload.mode,
+                    language=payload.language,
+                    retrieved=hits,
+                    history=[{"role": h.role, "content": h.content} for h in payload.history],
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
@@ -941,26 +1044,71 @@ def create_app(
 
     @app.post("/api/flashcards/generate", response_model=list[FlashcardItem])
     def create_flashcards(
+        response: Response,
         payload: FlashcardGenerateRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> list[FlashcardItem] | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=8)
+            primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
 
         try:
-            cards = generate_flashcards(
-                settings=cfg,
-                doc_id=primary_doc.doc_id,
-                topic=payload.topic,
-                count=payload.count,
-                language=payload.language,
-                retrieved=hits,
-                model=payload.model,
-                http_client=groq_http_client,
+            use_batched = (
+                payload.count == 1
+                or payload.count > 12
+                or payload.card_style != "concept"
+                or payload.difficulty != "mixed"
+                or payload.include_hints
+                or payload.include_examples
+                or not payload.include_explanations
+                or not payload.include_citations
+                or bool(payload.focus_sections)
             )
+            if use_batched:
+                existing_fronts = (
+                    [c.front for c in db.list_flashcards(ws)]
+                    if payload.append_to_deck
+                    else []
+                )
+                cards, fc_meta = generate_flashcards_batched(
+                    settings=cfg,
+                    doc_id=primary_doc.doc_id,
+                    topic=payload.topic,
+                    count=payload.count,
+                    language=payload.language,
+                    retrieved=hits,
+                    card_style=payload.card_style,
+                    difficulty=payload.difficulty,
+                    include_hints=payload.include_hints,
+                    include_examples=payload.include_examples,
+                    include_explanations=payload.include_explanations,
+                    include_citations=payload.include_citations,
+                    focus_sections=payload.focus_sections,
+                    existing_fronts=existing_fronts,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
+                response.headers["X-Requested-Count"] = str(fc_meta["requested_count"])
+                response.headers["X-Generated-Count"] = str(fc_meta["generated_count"])
+                response.headers["X-Generation-Status"] = str(fc_meta["status"])
+                if fc_meta.get("warning_message"):
+                    response.headers["X-Partial-Warning"] = str(fc_meta["warning_message"])
+            else:
+                cards = generate_flashcards(
+                    settings=cfg,
+                    doc_id=primary_doc.doc_id,
+                    topic=payload.topic,
+                    count=payload.count,
+                    language=payload.language,
+                    retrieved=hits,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
+                response.headers["X-Requested-Count"] = str(payload.count)
+                response.headers["X-Generated-Count"] = str(len(cards))
+                response.headers["X-Generation-Status"] = "completed"
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
@@ -1018,6 +1166,17 @@ def create_app(
             return _error_response(400, "no_document", str(exc))
 
         try:
+            if payload.concept_count != 10 or payload.depth != "overview":
+                return generate_custom_mind_map(
+                    settings=cfg,
+                    topic=payload.topic,
+                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    retrieved=hits,
+                    concept_count=payload.concept_count,
+                    depth=payload.depth,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
             return generate_mind_map(
                 settings=cfg,
                 topic=payload.topic,
@@ -1036,11 +1195,33 @@ def create_app(
     ) -> StudyNotesResponse | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=8)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
 
         try:
+            if (
+                payload.detail_level != "standard"
+                or payload.format_style != "structured"
+                or not payload.include_examples
+                or not payload.include_glossary
+                or bool(payload.focus_sections)
+            ):
+                return generate_custom_study_notes(
+                    settings=cfg,
+                    topic=payload.topic,
+                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
+                    language=payload.language,
+                    retrieved=hits,
+                    detail_level=payload.detail_level,
+                    format_style=payload.format_style,
+                    include_examples=payload.include_examples,
+                    include_glossary=payload.include_glossary,
+                    focus_sections=payload.focus_sections,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                )
             return generate_study_notes(
                 settings=cfg,
                 topic=payload.topic,
@@ -1523,6 +1704,183 @@ def create_app(
             }
         except AuthError as exc:
             return auth_error_response(exc)
+
+    # ---------- Progressive Batched Generation Jobs (v8.0) ----------
+
+    @app.post("/api/generation/jobs", response_model=GenerationJobStatus)
+    def start_generation_job(
+        payload: GenerationJobCreateRequest,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> GenerationJobStatus | JSONResponse:
+        ws = _ws(x_workspace_id)
+        if payload.target == "flashcards":
+            req = payload.flashcards or FlashcardGenerateRequest()
+            try:
+                primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, req.topic, req.doc_ids, top_k=12)
+            except NoActiveDocumentError as exc:
+                return _error_response(400, "no_document", str(exc))
+
+            job_id, cancel_ev = job_manager.register_job(
+                workspace_id=ws,
+                target="flashcards",
+                requested_count=req.count,
+                batch_limit=MAX_FLASHCARD_BATCH,
+            )
+            existing_fronts = [c.front for c in db.list_flashcards(ws)] if req.append_to_deck else []
+
+            def _run_fc_job() -> None:
+                try:
+                    cards, meta = generate_flashcards_batched(
+                        settings=cfg,
+                        doc_id=primary_doc.doc_id,
+                        topic=req.topic,
+                        count=req.count,
+                        language=req.language,
+                        retrieved=hits,
+                        card_style=req.card_style,
+                        difficulty=req.difficulty,
+                        include_hints=req.include_hints,
+                        include_examples=req.include_examples,
+                        include_explanations=req.include_explanations,
+                        include_citations=req.include_citations,
+                        focus_sections=req.focus_sections,
+                        existing_fronts=existing_fronts,
+                        model=req.model,
+                        http_client=groq_http_client,
+                        cancel_event=cancel_ev,
+                        on_progress=lambda partial, done_b, tot_b: job_manager.update_job(
+                            job_id,
+                            generated_count=len(partial),
+                            batches_completed=done_b,
+                            batches_total=tot_b,
+                            items=[c.model_dump() for c in partial],
+                        ),
+                    )
+                    if cards:
+                        db.save_flashcards(ws, cards)
+                        db.record_event(
+                            event_id=f"evt_{uuid.uuid4().hex[:10]}",
+                            workspace_id=ws,
+                            event_type="flashcards_generated",
+                            topic=req.topic,
+                        )
+                    job_manager.update_job(
+                        job_id,
+                        status=meta["status"],
+                        generated_count=len(cards),
+                        batches_completed=meta["batches_completed"],
+                        batches_total=meta["batches_total"],
+                        warning_message=meta.get("warning_message"),
+                        items=[c.model_dump() for c in cards],
+                    )
+                except GroqServiceError as exc:
+                    job_manager.update_job(
+                        job_id,
+                        status="failed",
+                        warning_message=exc.message,
+                    )
+                except Exception as exc:
+                    job_manager.update_job(
+                        job_id,
+                        status="failed",
+                        warning_message=str(exc),
+                    )
+
+            threading.Thread(target=_run_fc_job, daemon=True).start()
+            return job_manager.get_job(ws, job_id)  # type: ignore[return-value]
+
+        req_q = payload.quiz or QuizGenerateRequest()
+        try:
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, req_q.topic, req_q.doc_ids, top_k=12)
+        except NoActiveDocumentError as exc:
+            return _error_response(400, "no_document", str(exc))
+
+        job_id, cancel_ev = job_manager.register_job(
+            workspace_id=ws,
+            target="quiz",
+            requested_count=req_q.question_count,
+            batch_limit=MAX_QUIZ_BATCH,
+        )
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+
+        def _run_quiz_job() -> None:
+            try:
+                quiz_id, full_qs, pub_qs, meta = generate_quiz_batched(
+                    settings=cfg,
+                    topic=req_q.topic,
+                    doc_ids=used_doc_ids,
+                    question_count=req_q.question_count,
+                    difficulty=req_q.difficulty,
+                    question_types=req_q.question_types,
+                    language=req_q.language,
+                    retrieved=hits,
+                    include_explanations=req_q.include_explanations,
+                    include_citations=req_q.include_citations,
+                    focus_sections=req_q.focus_sections,
+                    model=req_q.model,
+                    http_client=groq_http_client,
+                    cancel_event=cancel_ev,
+                    on_progress=lambda partial_full, done_b, tot_b: job_manager.update_job(
+                        job_id,
+                        generated_count=len(partial_full),
+                        batches_completed=done_b,
+                        batches_total=tot_b,
+                    ),
+                )
+                if full_qs:
+                    db.save_quiz(
+                        quiz_id=quiz_id,
+                        workspace_id=ws,
+                        topic=req_q.topic,
+                        difficulty=req_q.difficulty,
+                        doc_ids=used_doc_ids,
+                        questions=[q.model_dump() for q in full_qs],
+                    )
+                job_manager.update_job(
+                    job_id,
+                    status=meta["status"],
+                    generated_count=len(full_qs),
+                    batches_completed=meta["batches_completed"],
+                    batches_total=meta["batches_total"],
+                    warning_message=meta.get("warning_message"),
+                    items=[q.model_dump() for q in pub_qs],
+                    quiz_id=quiz_id if full_qs else None,
+                    quiz_meta={
+                        "quiz_id": quiz_id,
+                        "topic": req_q.topic,
+                        "difficulty": req_q.difficulty,
+                        "doc_ids": used_doc_ids,
+                        "mode": req_q.mode,
+                        "time_limit_minutes": req_q.time_limit_minutes,
+                    },
+                )
+            except GroqServiceError as exc:
+                job_manager.update_job(job_id, status="failed", warning_message=exc.message)
+            except Exception as exc:
+                job_manager.update_job(job_id, status="failed", warning_message=str(exc))
+
+        threading.Thread(target=_run_quiz_job, daemon=True).start()
+        return job_manager.get_job(ws, job_id)  # type: ignore[return-value]
+
+    @app.get("/api/generation/jobs/{job_id}", response_model=GenerationJobStatus)
+    def get_generation_job(
+        job_id: str,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> GenerationJobStatus | JSONResponse:
+        job = job_manager.get_job(_ws(x_workspace_id), job_id)
+        if job is None:
+            return _error_response(404, "job_not_found", "Generation job not found.")
+        return job
+
+    @app.post("/api/generation/jobs/{job_id}/cancel", response_model=GenerationJobStatus)
+    def cancel_generation_job(
+        job_id: str,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> GenerationJobStatus | JSONResponse:
+        job = job_manager.cancel_job(_ws(x_workspace_id), job_id)
+        if job is None:
+            return _error_response(404, "job_not_found", "Generation job not found.")
+        return job
 
     return app
 

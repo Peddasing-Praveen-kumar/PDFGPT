@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
 import { useMotionPreferences } from '../spatial/MotionPreferences';
+import { detectWebGLSupport } from '../spatial/three/webglCapability';
+
+const ThreeIntelligenceOrb = lazy(() => import('../spatial/three/ThreeIntelligenceOrb'));
 
 /**
  * Dimensional Intelligence Orb with translucent glass rings, specular highlight,
@@ -43,9 +46,59 @@ export default function AIOrb({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  const { allowContinuousMotion, effectiveMode } = useMotionPreferences();
+  const { allowContinuousMotion, allowWebGLScenes, effectiveMode } = useMotionPreferences();
   const isPaused = !inView || !tabVisible || state === 'disabled' || !allowContinuousMotion;
   const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick);
+  const useThreeOrb = size === 'lg' && allowWebGLScenes && detectWebGLSupport();
+
+  const svgOrbCore = (
+    <div className="orb-core-wrap">
+      <div className="orb-glow" />
+      <svg viewBox="0 0 180 180" className="orb-ribbons-svg" fill="none">
+        <defs>
+          <radialGradient id="orbInnerGrad" cx="42%" cy="38%" r="60%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+            <stop offset="65%" stopColor="#EEF3FE" stopOpacity="0.72" />
+            <stop offset="100%" stopColor="#97B5FA" stopOpacity="0.24" />
+          </radialGradient>
+        </defs>
+        <circle cx="90" cy="90" r="46" fill="url(#orbInnerGrad)" />
+        <ellipse
+          cx="90"
+          cy="90"
+          rx="62"
+          ry="34"
+          transform="rotate(-24 90 90)"
+          stroke="#FFFFFF"
+          strokeOpacity="0.88"
+          strokeWidth="4.2"
+          className="orb-ring ring-a"
+        />
+        <ellipse
+          cx="90"
+          cy="90"
+          rx="58"
+          ry="36"
+          transform="rotate(34 90 90)"
+          stroke="#FFFFFF"
+          strokeOpacity="0.76"
+          strokeWidth="3.6"
+          className="orb-ring ring-b"
+        />
+        <ellipse
+          cx="90"
+          cy="90"
+          rx="50"
+          ry="42"
+          transform="rotate(82 90 90)"
+          stroke="#E8DDFB"
+          strokeOpacity="0.82"
+          strokeWidth="2.6"
+          className="orb-ring ring-c"
+        />
+      </svg>
+    </div>
+  );
 
   return (
     <div
@@ -69,52 +122,13 @@ export default function AIOrb({
           <span className="orb-dot d4" />
         </div>
 
-        <div className="orb-core-wrap">
-          <div className="orb-glow" />
-          <svg viewBox="0 0 180 180" className="orb-ribbons-svg" fill="none">
-            <defs>
-              <radialGradient id="orbInnerGrad" cx="42%" cy="38%" r="60%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
-                <stop offset="65%" stopColor="#EEF3FE" stopOpacity="0.72" />
-                <stop offset="100%" stopColor="#97B5FA" stopOpacity="0.24" />
-              </radialGradient>
-            </defs>
-            <circle cx="90" cy="90" r="46" fill="url(#orbInnerGrad)" />
-            <ellipse
-              cx="90"
-              cy="90"
-              rx="62"
-              ry="34"
-              transform="rotate(-24 90 90)"
-              stroke="#FFFFFF"
-              strokeOpacity="0.88"
-              strokeWidth="4.2"
-              className="orb-ring ring-a"
-            />
-            <ellipse
-              cx="90"
-              cy="90"
-              rx="58"
-              ry="36"
-              transform="rotate(34 90 90)"
-              stroke="#FFFFFF"
-              strokeOpacity="0.76"
-              strokeWidth="3.6"
-              className="orb-ring ring-b"
-            />
-            <ellipse
-              cx="90"
-              cy="90"
-              rx="50"
-              ry="42"
-              transform="rotate(82 90 90)"
-              stroke="#E8DDFB"
-              strokeOpacity="0.82"
-              strokeWidth="2.6"
-              className="orb-ring ring-c"
-            />
-          </svg>
-        </div>
+        {useThreeOrb ? (
+          <Suspense fallback={svgOrbCore}>
+            <ThreeIntelligenceOrb state={state} fallback={svgOrbCore} />
+          </Suspense>
+        ) : (
+          svgOrbCore
+        )}
       </div>
 
       {caption && (

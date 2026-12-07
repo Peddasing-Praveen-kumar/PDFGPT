@@ -74,6 +74,8 @@ export default function OverviewDashboard({
   activeDoc,
   documents,
   modelId = 'openai/gpt-oss-20b',
+  analyticsData,
+  analyticsLoading = false,
   isAsking = false,
   isUploading = false,
   userName = '',
@@ -83,8 +85,10 @@ export default function OverviewDashboard({
   onTriggerUpload,
   onOpenPasteModal,
 }) {
-  const [analytics, setAnalytics] = useState(null);
+  const [localAnalytics, setLocalAnalytics] = useState(null);
+  const [localLoading, setLocalLoading] = useState(analyticsData === undefined);
   const [quickQuestion, setQuickQuestion] = useState('');
+  const reqSeqRef = React.useRef(0);
 
   const mic = useSpeechRecognition({
     language: 'en',
@@ -96,22 +100,34 @@ export default function OverviewDashboard({
   });
 
   useEffect(() => {
+    if (analyticsData !== undefined) return undefined;
     let active = true;
+    const seq = ++reqSeqRef.current;
+    setLocalLoading(true);
     fetchAnalytics()
       .then((data) => {
-        if (active) setAnalytics(data);
+        if (active && seq === reqSeqRef.current) {
+          setLocalAnalytics(data);
+          setLocalLoading(false);
+        }
       })
       .catch(() => {
-        if (active) setAnalytics(null);
+        if (active && seq === reqSeqRef.current) {
+          setLocalLoading(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [documents.length, activeDoc?.doc_id]);
+  }, [analyticsData, documents.length, activeDoc?.doc_id]);
+
+  const analytics = analyticsData !== undefined ? analyticsData : localAnalytics;
+  const isInitialLoading =
+    (analyticsData !== undefined ? analyticsLoading : localLoading) && !analytics;
 
   const docCount = analytics?.documents_count ?? documents.length ?? 0;
   const recoverySessionsCount = analytics?.recovery_sessions_count ?? 0;
-  const recoveryPct = analytics ? `${analytics.recovery_completion_pct}%` : '0%';
+  const recoveryPct = analytics ? `${analytics.recovery_completion_pct}%` : isInitialLoading ? '—' : '0%';
   const hasQuizAttempts =
     analytics?.average_quiz_score_pct !== null && analytics?.average_quiz_score_pct !== undefined;
   const quizAvg = hasQuizAttempts ? `${analytics.average_quiz_score_pct}%` : '—';
@@ -787,16 +803,26 @@ export default function OverviewDashboard({
               ) : (
                 <div className="bento-empty-mini">
                   <p>
-                    No recovery roadmap yet. Generate a 5–60 min structured plan from your uploaded handouts.
+                    No recovery roadmap yet. Generate a structured plan from your uploaded handouts.
                   </p>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onNavigate('recovery')}
-                  >
-                    <Compass size={14} />
-                    <span>Build Roadmap</span>
-                  </button>
+                  <div className="mini-action-row">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onNavigate('recovery')}
+                    >
+                      <Compass size={14} />
+                      <span>Build Roadmap</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => onNavigate('quiz')}
+                    >
+                      <BrainCircuit size={14} />
+                      <span>Custom Quiz</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </section>

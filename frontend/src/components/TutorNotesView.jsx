@@ -4,6 +4,7 @@ import { askTutor, generateStudyNotes } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import { OpenNotebookIllustration } from './bento/Illustrations';
+import GenerationConfig from './studio/GenerationConfig';
 
 export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tutor', modelId }) {
   const [subTab, setSubTab] = useState(defaultTab || 'tutor');
@@ -18,12 +19,19 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
   const [tutorQuestion, setTutorQuestion] = useState('');
   const [tutorMode, setTutorMode] = useState('beginner');
   const [tutorLang, setTutorLang] = useState('en');
+  const [tutorExamples, setTutorExamples] = useState(1);
+  const [tutorPractice, setTutorPractice] = useState(0);
   const [tutorTurns, setTutorTurns] = useState([]);
   const [tutorLoading, setTutorLoading] = useState(false);
 
   // Study Notes state
   const [notesTopic, setNotesTopic] = useState('Complete Workshop Revision Guide');
   const [notesLang, setNotesLang] = useState('en');
+  const [notesDetail, setNotesDetail] = useState('standard');
+  const [notesFormat, setNotesFormat] = useState('structured');
+  const [includeExamples, setIncludeExamples] = useState(true);
+  const [includeGlossary, setIncludeGlossary] = useState(true);
+  const [notesFocusRaw, setNotesFocusRaw] = useState('');
   const [studyNotes, setStudyNotes] = useState(null);
   const [notesLoading, setNotesLoading] = useState(false);
 
@@ -43,14 +51,31 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
     setTutorTurns((prev) => [...prev, { role: 'user', content: q }]);
 
     try {
-      const res = await askTutor({
-        question: q,
-        mode: tutorMode,
-        language: tutorLang,
-        doc_ids: docIds,
-        history,
-        model: modelId || undefined,
-      });
+      const isBaselineTutor =
+        ['beginner', 'intermediate', 'advanced', 'socratic', 'code'].includes(tutorMode) &&
+        Number(tutorExamples) === 1 &&
+        Number(tutorPractice) === 0;
+      const res = await askTutor(
+        isBaselineTutor
+          ? {
+              question: q,
+              mode: tutorMode,
+              language: tutorLang,
+              doc_ids: docIds,
+              history,
+              model: modelId || undefined,
+            }
+          : {
+              question: q,
+              mode: tutorMode,
+              language: tutorLang,
+              example_count: Number(tutorExamples),
+              practice_count: Number(tutorPractice),
+              doc_ids: docIds,
+              history,
+              model: modelId || undefined,
+            }
+      );
       setTutorTurns((prev) => [
         ...prev,
         {
@@ -73,12 +98,36 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
     setNotesLoading(true);
     setError(null);
     try {
-      const res = await generateStudyNotes({
-        topic: notesTopic,
-        doc_ids: docIds,
-        language: notesLang,
-        model: modelId || undefined,
-      });
+      const focusSections = notesFocusRaw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const isBaselineNotes =
+        notesDetail === 'standard' &&
+        notesFormat === 'structured' &&
+        includeExamples &&
+        includeGlossary &&
+        focusSections.length === 0;
+      const res = await generateStudyNotes(
+        isBaselineNotes
+          ? {
+              topic: notesTopic,
+              doc_ids: docIds,
+              language: notesLang,
+              model: modelId || undefined,
+            }
+          : {
+              topic: notesTopic,
+              doc_ids: docIds,
+              language: notesLang,
+              detail_level: notesDetail,
+              format_style: notesFormat,
+              include_examples: includeExamples,
+              include_glossary: includeGlossary,
+              focus_sections: focusSections,
+              model: modelId || undefined,
+            }
+      );
       setStudyNotes(res);
     } catch (err) {
       setError(err.message || 'Could not generate study notes.');
@@ -165,9 +214,14 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                     onChange={(e) => setTutorMode(e.target.value)}
                   >
                     <option value="beginner">Beginner (Step-by-step)</option>
+                    <option value="simple">Simple Plain-Language</option>
+                    <option value="step_by_step">Structured Step-by-Step</option>
+                    <option value="analogy">Analogy-Guided</option>
                     <option value="intermediate">Intermediate (Workflow)</option>
                     <option value="advanced">Advanced Technical</option>
+                    <option value="technical">Deep Technical Breakdown</option>
                     <option value="socratic">Socratic Tutoring</option>
+                    <option value="exam">Exam Prep &amp; Common Traps</option>
                     <option value="code">Code &amp; Commands</option>
                   </select>
                 </div>
@@ -182,6 +236,37 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                     <option value="en">English</option>
                     <option value="te">Telugu</option>
                     <option value="hi">Hindi</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-grid-2" style={{ marginTop: 10 }}>
+                <div>
+                  <label className="field-label" htmlFor="tutor-examples">Examples</label>
+                  <select
+                    id="tutor-examples"
+                    className="text-input"
+                    value={tutorExamples}
+                    onChange={(e) => setTutorExamples(Number(e.target.value))}
+                  >
+                    <option value={0}>None (Direct explanation)</option>
+                    <option value={1}>1 Grounded example</option>
+                    <option value={2}>2 Examples</option>
+                    <option value={3}>3 Examples</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="tutor-practice">Follow-up Checks</label>
+                  <select
+                    id="tutor-practice"
+                    className="text-input"
+                    value={tutorPractice}
+                    onChange={(e) => setTutorPractice(Number(e.target.value))}
+                  >
+                    <option value={0}>Explanation only</option>
+                    <option value={1}>1 Practice question</option>
+                    <option value={3}>3 Practice checks</option>
+                    <option value={5}>5 Mini-drill questions</option>
                   </select>
                 </div>
               </div>
@@ -275,6 +360,40 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                   </select>
                 </div>
               </div>
+
+              <GenerationConfig
+                selectFields={[
+                  {
+                    id: 'sn-detail',
+                    label: 'Depth & Length',
+                    value: notesDetail,
+                    onChange: setNotesDetail,
+                    options: [
+                      { value: 'quick_sheet', label: 'Quick 1-Page Sheet' },
+                      { value: 'standard', label: 'Standard Study Guide' },
+                      { value: 'comprehensive', label: 'Comprehensive Synthesis' },
+                    ],
+                  },
+                  {
+                    id: 'sn-format',
+                    label: 'Note Structure',
+                    value: notesFormat,
+                    onChange: setNotesFormat,
+                    options: [
+                      { value: 'structured', label: 'Structured Topic Guide' },
+                      { value: 'cornell', label: 'Cornell Q&A Notes' },
+                      { value: 'exam_cram', label: 'Exam Cram Checklist' },
+                      { value: 'cheatsheet', label: 'Formula & Command Sheet' },
+                    ],
+                  },
+                ]}
+                toggles={[
+                  { id: 'sn-ex', label: 'Include worked examples', checked: includeExamples, onChange: setIncludeExamples },
+                  { id: 'sn-gl', label: 'Include definitions glossary', checked: includeGlossary, onChange: setIncludeGlossary },
+                ]}
+                focusSectionsValue={notesFocusRaw}
+                onChangeFocusSections={setNotesFocusRaw}
+              />
 
               <div className="form-footer-row">
                 <button

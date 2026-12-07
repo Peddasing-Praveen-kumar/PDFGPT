@@ -10,6 +10,8 @@ import {
   FileUp,
   GraduationCap,
   Layers,
+  LayoutGrid,
+  List,
   MessageSquareText,
   Search,
   Trash2,
@@ -54,6 +56,7 @@ export default function DocumentsView({
 }) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [layoutMode, setLayoutMode] = useState('grid');
   const [isDragging, setIsDragging] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
@@ -268,10 +271,32 @@ export default function DocumentsView({
             <option value="txt">TXT only</option>
             <option value="pasted">Pasted only</option>
           </select>
+          <div className="layout-toggle-group" role="group" aria-label="Library layout">
+            <button
+              type="button"
+              className={`icon-pill-btn ${layoutMode === 'grid' ? 'active' : ''}`}
+              onClick={() => setLayoutMode('grid')}
+              aria-pressed={layoutMode === 'grid'}
+              aria-label="Grid view"
+              title="Dimensional Cover Grid"
+            >
+              <LayoutGrid size={15} />
+            </button>
+            <button
+              type="button"
+              className={`icon-pill-btn ${layoutMode === 'list' ? 'active' : ''}`}
+              onClick={() => setLayoutMode('list')}
+              aria-pressed={layoutMode === 'list'}
+              aria-label="List view"
+              title="Compact List"
+            >
+              <List size={15} />
+            </button>
+          </div>
         </div>
 
         <div className={`docs-split ${inspectedDoc ? 'has-inspector' : ''}`}>
-          <div className="docs-list-col">
+          <div className={`docs-list-col ${layoutMode === 'grid' ? 'docs-grid-layout' : ''}`}>
             {filtered.length === 0 ? (
               <div className="empty-bento-card">
                 <EmptyLibraryIllustration className="empty-art-lg" />
@@ -297,8 +322,17 @@ export default function DocumentsView({
                 return (
                   <div
                     key={doc.doc_id}
-                    className={`doc-card ${isActive ? 'doc-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
+                    className={`doc-card ${layoutMode === 'grid' ? 'doc-cover-card' : ''} ${isActive ? 'doc-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
                   >
+                    {layoutMode === 'grid' && (
+                      <div className={`doc-cover-spine spine-${doc.source_type || 'pdf'}`} aria-hidden="true">
+                        <FloatingDocumentStack compact countLabel={doc.source_type?.toUpperCase() || 'PDF'} />
+                        <div className="doc-cover-spine-meta">
+                          <span>v{doc.version || 1}</span>
+                          <strong>{doc.passage_count} passages</strong>
+                        </div>
+                      </div>
+                    )}
                     <div className="doc-card-top">
                       <div className="doc-title-row">
                         <FileText size={17} />

@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import WorkshopLogo from './bento/WorkshopLogo';
 import KnowledgeCube from './spatial/KnowledgeCube';
 import { FloatingDocumentStack, FloatingScoreTile, FloatingVerifiedPill } from './spatial/FloatingDocument';
+import { useMotionPreferences } from './spatial/MotionPreferences';
+import { detectWebGLSupport } from './spatial/three/webglCapability';
 import { loginDemoStudent, loginStudent, registerStudent } from '../api';
+
+const ThreeLoginScene = lazy(() => import('./spatial/three/ThreeLoginScene'));
 
 export default function LoginView({
   authMeta = {},
@@ -21,6 +25,17 @@ export default function LoginView({
   const authRequired = Boolean(authMeta?.auth_required);
   const demoEnabled = Boolean(authMeta?.demo_login_enabled);
   const demoAccounts = Array.isArray(authMeta?.demo_accounts) ? authMeta.demo_accounts : [];
+  const { allowHeroWebGL } = useMotionPreferences();
+  const useThreeLogin = allowHeroWebGL && detectWebGLSupport();
+
+  const loginSpatialFallback = (
+    <div className="login-3d-stage">
+      <FloatingScoreTile label="A+" caption="Quiz mastery" className="login-float-score" />
+      <FloatingDocumentStack countLabel="PDF" className="login-float-docs" />
+      <KnowledgeCube size={142} className="login-center-cube" interactive />
+      <FloatingVerifiedPill label="Isolated & Cited" className="login-float-verified" />
+    </div>
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -77,6 +92,7 @@ export default function LoginView({
           </div>
 
           <div className="login-hero-copy">
+            <span className="login-universe-tag">Your notes. Your progress. Your universe.</span>
             <h1>Your notes. Your scores. Only yours.</h1>
             <p>
               Sign in to access your own handouts, grounded chat citations, SM-2 flashcards,
@@ -84,12 +100,21 @@ export default function LoginView({
             </p>
           </div>
 
-          <div className="login-3d-stage">
-            <FloatingScoreTile label="A+" caption="Quiz mastery" className="login-float-score" />
-            <FloatingDocumentStack countLabel="PDF" className="login-float-docs" />
-            <KnowledgeCube size={142} className="login-center-cube" interactive />
-            <FloatingVerifiedPill label="Isolated & Cited" className="login-float-verified" />
-          </div>
+          {useThreeLogin ? (
+            <div className="login-three-wrap">
+              <Suspense fallback={loginSpatialFallback}>
+                <ThreeLoginScene fallback={loginSpatialFallback} />
+              </Suspense>
+              <div className="login-spatial-pill-row" aria-label="Workspace highlights">
+                <span className="login-micro-badge">PDF &amp; TXT</span>
+                <span className="login-micro-badge">Cited Q&amp;A</span>
+                <span className="login-micro-badge">SM-2 Review</span>
+                <span className="login-micro-badge">Argon2id Private</span>
+              </div>
+            </div>
+          ) : (
+            loginSpatialFallback
+          )}
         </section>
 
         {/* Right Calm White Authentication Panel */}

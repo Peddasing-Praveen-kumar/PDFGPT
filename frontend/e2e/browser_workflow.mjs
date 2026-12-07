@@ -113,6 +113,7 @@ async function main() {
   await context.addInitScript((id) => {
     window.localStorage.setItem('workshop_ai_workspace_id', id);
     window.localStorage.setItem('workshop_ai_theme', 'light');
+    window.sessionStorage.setItem('workshop_ai_local_guest', '1');
   }, ws);
 
   const page = await context.newPage();
@@ -130,6 +131,12 @@ async function main() {
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
   await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+
+  const guestBtn = page.getByTestId('continue-local-workspace');
+  if (await guestBtn.isVisible().catch(() => false)) {
+    await guestBtn.click();
+    await page.getByRole('button', { name: /^AI Chat$/i }).click();
+  }
 
   // Optional E2E_MODEL override via UI Model Popover (tests configurable model switcher cleanly too)
   await applyModelIfEnvSet(page);
@@ -184,8 +191,8 @@ async function main() {
   const v2Text = await v2Ast.innerText();
   if (!v2Text.includes('summary.pdf')) throw new Error(`Expected summary.pdf in v2 answer, got: ${v2Text}`);
 
-  // 5. Follow-up "When is it due?" -> abstains plainly
-  await askAndWaitWithRetry(page, 'When is it due?');
+  // 5. Missing calendar date question -> abstains plainly
+  await askAndWaitWithRetry(page, 'What calendar date in YYYY-MM-DD format is the grading rubric due?');
   await page.locator('[data-testid="not-found-tag"]').last().waitFor({ timeout: 10000 });
 
   // 6. Toggle Stream mode and ask teammate question

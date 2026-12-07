@@ -16,20 +16,39 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import { MilestoneStarIllustration, RecoveryJourneyIllustration } from './bento/Illustrations';
+import GenerationConfig, { loadStudioPrefs, saveStudioPrefs } from './studio/GenerationConfig';
 
 const DURATION_OPTIONS = [
   { minutes: 5, label: '5 min', sub: 'Quick recap' },
   { minutes: 15, label: '15 min', sub: 'Crash course' },
   { minutes: 30, label: '30 min', sub: 'Guided recovery' },
   { minutes: 60, label: '60 min', sub: 'Deep session' },
+  { minutes: 90, label: '90 min', sub: 'Extended lab' },
+  { minutes: 120, label: '120 min', sub: 'Full mastery' },
 ];
 
 export default function RecoveryView({ activeDoc, documents, modelId }) {
+  const saved = React.useMemo(
+    () =>
+      loadStudioPrefs('recovery', {
+        durationMinutes: 15,
+        knowledgeLevel: 'beginner',
+        language: 'en',
+        depth: 'balanced',
+        practiceCount: 3,
+        difficulty: 'intermediate',
+      }),
+    []
+  );
   const [topic, setTopic] = useState('Lab 2 Data Cleaning & Submission');
   const [selectedDocIds, setSelectedDocIds] = useState([]);
-  const [knowledgeLevel, setKnowledgeLevel] = useState('beginner');
-  const [durationMinutes, setDurationMinutes] = useState(15);
-  const [language, setLanguage] = useState('en');
+  const [knowledgeLevel, setKnowledgeLevel] = useState(saved.knowledgeLevel);
+  const [durationMinutes, setDurationMinutes] = useState(saved.durationMinutes);
+  const [durationDraft, setDurationDraft] = useState(String(saved.durationMinutes));
+  const [language, setLanguage] = useState(saved.language);
+  const [depth, setDepth] = useState(saved.depth);
+  const [practiceCount, setPracticeCount] = useState(saved.practiceCount);
+  const [difficulty, setDifficulty] = useState(saved.difficulty);
   const [objective, setObjective] = useState(
     'Catch up on missed workshop concepts and complete all required deliverables.'
   );
@@ -39,6 +58,17 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [updatingStepId, setUpdatingStepId] = useState(null);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    saveStudioPrefs('recovery', {
+      durationMinutes,
+      knowledgeLevel,
+      language,
+      depth,
+      practiceCount,
+      difficulty,
+    });
+  }, [durationMinutes, knowledgeLevel, language, depth, practiceCount, difficulty]);
 
   useEffect(() => {
     let active = true;
@@ -69,15 +99,36 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
             ? [activeDoc.doc_id]
             : [documents[0].doc_id];
 
-      const plan = await createRecoveryPlan({
-        topic,
-        doc_ids: docIds,
-        knowledge_level: knowledgeLevel,
-        duration_minutes: Number(durationMinutes),
-        language,
-        objective,
-        model: modelId || undefined,
-      });
+      const isBaseline =
+        [5, 15, 30, 60].includes(Number(durationMinutes)) &&
+        depth === 'balanced' &&
+        Number(practiceCount) === 3 &&
+        difficulty === 'intermediate';
+
+      const plan = await createRecoveryPlan(
+        isBaseline
+          ? {
+              topic,
+              doc_ids: docIds,
+              knowledge_level: knowledgeLevel,
+              duration_minutes: Number(durationMinutes),
+              language,
+              objective,
+              model: modelId || undefined,
+            }
+          : {
+              topic,
+              doc_ids: docIds,
+              knowledge_level: knowledgeLevel,
+              duration_minutes: Number(durationMinutes),
+              depth,
+              practice_count: Number(practiceCount),
+              difficulty,
+              language,
+              objective,
+              model: modelId || undefined,
+            }
+      );
       setActiveSession(plan);
       setSessions((prev) => [plan, ...prev]);
       setActiveCitation(null);
@@ -167,9 +218,12 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                   <button
                     key={opt.minutes}
                     type="button"
-                    className={`choice-tile-btn ${durationMinutes === opt.minutes ? 'selected' : ''}`}
-                    aria-pressed={durationMinutes === opt.minutes}
-                    onClick={() => setDurationMinutes(opt.minutes)}
+                    className={`choice-tile-btn ${Number(durationMinutes) === opt.minutes ? 'selected' : ''}`}
+                    aria-pressed={Number(durationMinutes) === opt.minutes}
+                    onClick={() => {
+                      setDurationMinutes(opt.minutes);
+                      setDurationDraft(String(opt.minutes));
+                    }}
                   >
                     <strong>{opt.label}</strong>
                     <small>{opt.sub}</small>
@@ -207,6 +261,69 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
               </div>
             </div>
           </div>
+
+          <GenerationConfig
+            quantity={{
+              id: 'rec-custom-mins',
+              label: 'Custom Session Minutes',
+              value: durationMinutes,
+              draftValue: durationDraft,
+              min: 5,
+              max: 180,
+              batchSize: 60,
+              presets: [5, 15, 30, 60, 90, 120],
+              unitLabel: 'min',
+              onChange: (v) => {
+                setDurationMinutes(v);
+                setDurationDraft(String(v));
+              },
+              onDraftChange: (raw) => {
+                setDurationDraft(raw);
+                const parsed = Number.parseInt(raw, 10);
+                if (!Number.isNaN(parsed) && parsed >= 5 && parsed <= 180) {
+                  setDurationMinutes(parsed);
+                }
+              },
+            }}
+            selectFields={[
+              {
+                id: 'rec-depth',
+                label: 'Roadmap Depth',
+                value: depth,
+                onChange: setDepth,
+                options: [
+                  { value: 'quick_review', label: 'Quick Review' },
+                  { value: 'balanced', label: 'Balanced Practice' },
+                  { value: 'deep_mastery', label: 'Deep Mastery' },
+                ],
+              },
+              {
+                id: 'rec-practice-cnt',
+                label: 'Practice Exercises',
+                value: practiceCount,
+                valueAsNumber: true,
+                onChange: setPracticeCount,
+                options: [
+                  { value: 1, label: '1 Exercise' },
+                  { value: 3, label: '3 Exercises' },
+                  { value: 6, label: '6 Exercises' },
+                  { value: 10, label: '10 Exercises' },
+                ],
+              },
+              {
+                id: 'rec-difficulty',
+                label: 'Challenge Level',
+                value: difficulty,
+                onChange: setDifficulty,
+                options: [
+                  { value: 'easy', label: 'Easy' },
+                  { value: 'intermediate', label: 'Balanced' },
+                  { value: 'hard', label: 'Challenging' },
+                  { value: 'mixed', label: 'Progressive Mixed' },
+                ],
+              },
+            ]}
+          />
 
           {documents.length > 0 && (
             <div className="doc-selector-row">

@@ -1,4 +1,4 @@
-/* Workshop AI 5.0 — Creative Bento Intelligence Stylesheet */
+/* Workshop AI 8.0 — Spatial Learning Operating System Stylesheet */
 
 * {
   box-sizing: border-box;
@@ -14,7 +14,7 @@ body,
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--text);
-  background: var(--canvas-blue);
+  background: var(--canvas-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -89,12 +89,12 @@ h3,
 }
 
 /* =========================================================
-   Outer Periwinkle Canvas & Floating Rounded Application Shell
+   Outer Atmospheric Canvas & Ceramic Application Shell
    ========================================================= */
 .periwinkle-outer-canvas {
   min-height: 100vh;
-  padding: 20px 24px;
-  background: var(--canvas-blue);
+  padding: 18px 22px;
+  background: linear-gradient(180deg, var(--canvas-blue) 0%, var(--canvas-bg) 42%, var(--canvas-blue) 100%);
   display: flex;
   flex-direction: column;
 }
@@ -104,11 +104,11 @@ h3,
   max-width: 1540px;
   margin: 0 auto;
   flex: 1;
-  min-height: calc(100vh - 40px);
+  min-height: calc(100vh - 36px);
   background: var(--surface);
   border-radius: var(--radius-shell);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-shell);
+  box-shadow: var(--shadow-shell), var(--mat-ceramic-highlight);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -162,22 +162,25 @@ h3,
 }
 
 /* =========================================================
-   Floating Pill Top Navigation
+   Single-Row Ceramic Navigation Bar (Desktop crisp at 1025px-1920px)
    ========================================================= */
 .floating-topbar {
   position: relative;
   z-index: var(--z-header);
-  background: var(--surface);
+  background: var(--mat-glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
-  padding: 10px 18px;
+  padding: 9px 18px;
 }
 
 .floating-topbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .topbar-left {
@@ -185,7 +188,7 @@ h3,
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex-shrink: 1;
+  flex: 0 1 auto;
 }
 
 .brand-lockup-btn {
@@ -1026,7 +1029,7 @@ h3,
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-5);
-  align-items: start;
+  align-items: stretch;
 }
 
 .bento-col {
@@ -1035,6 +1038,19 @@ h3,
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  height: 100%;
+}
+
+.bento-col-right .bento-roadmap-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.bento-continue-card,
+.studio-mini-bento {
+  margin-top: auto;
 }
 
 .bento-card {
@@ -4870,19 +4886,68 @@ h3,
   flex-shrink: 0;
 }
 
-@media (max-width: 1420px) {
-  .hide-md-label {
+.topbar-paste-btn .hide-compact-label {
+  display: inline;
+}
+
+@media (max-width: 1500px) {
+  .hide-md-label,
+  .topbar-paste-btn .hide-compact-label,
+  .model-label-short {
     display: none;
   }
+  .topbar-paste-btn,
+  .model-pill-btn {
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+  }
+  .floating-topbar {
+    padding: 8px 14px;
+  }
+  .floating-topbar-inner {
+    gap: 6px;
+  }
+  .topbar-left {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .floating-topbar .status-pill {
+    max-width: 108px;
+    min-width: 78px;
+    flex: 0 1 108px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+  .nav-pill-btn {
+    padding: 5px 8px;
+    font-size: 0.785rem;
+    gap: 4px;
+  }
+  .topbar-right {
+    gap: 5px;
+  }
+  .icon-pill-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .nav-student-badge {
+    max-width: 72px;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 1295px) {
   .floating-topbar .status-pill {
     display: none;
   }
-  .floating-topbar {
-    padding: 10px 14px;
-  }
   .nav-pill-btn {
-    padding: 7px 9px;
-    font-size: 0.82rem;
+    padding: 6px 8px;
+    font-size: 0.79rem;
+  }
+  .nav-student-badge .student-name-text {
+    max-width: 66px;
   }
 }
 
@@ -5305,17 +5370,14 @@ h3,
   background: radial-gradient(ellipse at center, rgba(22, 21, 37, 0.22), transparent 70%);
 }
 
-/* Split-Panel Premium 3D Login View */
+/* Split-Panel Spatial 3D Login View (Architectural Pearl & Glacier Lighting, zero neon blobs) */
 .login-canvas-bg {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 18% 22%, rgba(220, 215, 250, 0.9), transparent 48%),
-    radial-gradient(circle at 82% 80%, rgba(255, 210, 186, 0.55), transparent 52%),
-    var(--canvas-blue);
+  background: linear-gradient(180deg, var(--canvas-blue) 0%, var(--canvas-bg) 50%, var(--canvas-blue) 100%);
 }
 
 .login-spatial-shell {
@@ -5335,16 +5397,77 @@ h3,
 
 .login-visual-panel {
   position: relative;
-  padding: 36px 34px;
+  padding: 34px 34px 28px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
-  color: #161525;
-  background:
-    radial-gradient(circle at 75% 24%, rgba(255, 210, 186, 0.72), transparent 46%),
-    radial-gradient(circle at 20% 78%, rgba(218, 142, 242, 0.34), transparent 50%),
-    linear-gradient(155deg, #dde4ff 0%, #dcd7fa 52%, #f4e6f8 100%);
+  gap: 16px;
+  color: #161827;
+  background: linear-gradient(155deg, #dceeff 0%, #eff3ff 54%, #dad5fc 100%);
+  border-right: 1px solid var(--border);
+}
+
+.login-universe-tag {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(83, 116, 244, 0.24);
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.login-three-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.login-spatial-pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.login-micro-badge {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(22, 24, 39, 0.12);
+  color: #161827;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.spatial-three-host {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+}
+
+.spatial-three-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.three-hero-canvas {
+  height: 235px;
+  background: radial-gradient(circle at 50% 45%, rgba(220, 238, 255, 0.72), rgba(248, 249, 252, 0.35));
+}
+
+.three-login-canvas {
+  height: 205px;
+}
+
+.three-orb-canvas {
+  width: 132px;
+  height: 132px;
 }
 
 .login-hero-copy h1 {
@@ -5660,5 +5783,395 @@ h3,
 }
 [data-reduced-motion='true'] .knowledge-cube-body {
   animation: none !important;
+}
+
+/* =========================================================
+   Workshop AI 8.0 — Library Grid Covers & Chat Length Switch
+   ========================================================= */
+.layout-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.layout-toggle-group .icon-pill-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+}
+
+.layout-toggle-group .icon-pill-btn.active {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+}
+
+.docs-list-col.docs-grid-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.doc-cover-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--mat-ceramic-bg);
+  transition: transform var(--motion-hover) var(--ease-standard), box-shadow var(--motion-hover) var(--ease-standard);
+}
+
+.doc-cover-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-depth-2);
+}
+
+.doc-cover-spine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--glacier);
+  border: 1px solid var(--border);
+}
+
+.doc-cover-spine.spine-txt {
+  background: var(--periwinkle-tint);
+}
+
+.doc-cover-spine.spine-pasted {
+  background: rgba(188, 229, 215, 0.45);
+}
+
+.doc-cover-spine-meta {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doc-cover-spine-meta span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.doc-cover-spine-meta strong {
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.response-length-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 900px) {
+  .response-length-switch {
+    display: none;
+  }
+}
+
+/* =========================================================
+   Workshop AI 8.0 — Generation Studio, 3D Stack & Quiz Focus
+   ========================================================= */
+.generation-studio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.gen-mode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gen-mode-pills,
+.gen-presets-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gen-mode-note {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.gen-quantity-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gen-quantity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gen-estimate-pill {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.gen-presets-and-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gen-exact-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gen-exact-num {
+  width: 84px;
+  padding: 6px 10px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.gen-exact-num.input-invalid {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+}
+
+.gen-unit-tag {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.gen-range-slider {
+  width: 100%;
+  accent-color: var(--sapphire);
+  cursor: pointer;
+}
+
+.gen-validation-error {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--error-text);
+}
+
+.gen-select-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.gen-advanced-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gen-advanced-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.gen-toggles-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.gen-progress-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--mat-metallic-edge);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gen-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gen-progress-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gen-partial-notice {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Flashcards 3D Stack Depth & Deck Controls */
+.flashcard-meta-left,
+.flashcard-deck-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.flashcard-3d-stage {
+  position: relative;
+}
+
+.fc-stack-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.fc-stack-layer.fc-stack-1 {
+  transform: translate3d(0, 7px, -10px) scale(0.985);
+  opacity: 0.85;
+}
+
+.fc-stack-layer.fc-stack-2 {
+  transform: translate3d(0, 14px, -20px) scale(0.97);
+  opacity: 0.65;
+}
+
+.flashcard-extra-box {
+  display: block;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: left;
+  max-width: 100%;
+}
+
+.flashcard-hint-bar {
+  display: flex;
+  justify-content: center;
+}
+
+/* Quiz Focus Navigator & Breakdown */
+.quiz-mode-badges,
+.quiz-breakdown-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.quiz-navigator-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.quiz-nav-chip {
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quiz-nav-chip.answered {
+  background: var(--periwinkle-tint);
+  border-color: var(--sapphire);
+  color: var(--text);
+}
+
+.quiz-nav-chip.flagged {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.quiz-flag-btn.flagged {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.mono-code-input {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+}
+
+.three-mindmap-canvas {
+  height: 100%;
+  min-height: 420px;
+}
+
+.three-node-tag {
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.92);
+  color: #161827;
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.three-node-tag.selected {
+  background: var(--sapphire);
+  color: #ffffff;
+  border-color: var(--sapphire);
 }
 

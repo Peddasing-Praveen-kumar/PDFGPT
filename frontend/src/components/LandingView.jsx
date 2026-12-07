@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,6 +17,10 @@ import {
 import AIOrb from './bento/AIOrb';
 import KnowledgeCube from './spatial/KnowledgeCube';
 import { FloatingDocumentStack } from './spatial/FloatingDocument';
+import { useMotionPreferences } from './spatial/MotionPreferences';
+import { detectWebGLSupport } from './spatial/three/webglCapability';
+
+const ThreeHeroScene = lazy(() => import('./spatial/three/ThreeHeroScene'));
 import {
   ConnectedNetworkIllustration,
   DocsToKnowledgeIllustration,
@@ -55,6 +59,15 @@ export default function LandingView({
 }) {
   const [sampleVersion, setSampleVersion] = useState('v1');
   const demo = SAMPLE_DEMOS[sampleVersion];
+  const { allowHeroWebGL } = useMotionPreferences();
+  const useThreeHero = allowHeroWebGL && detectWebGLSupport();
+
+  const heroSpatialFallback = (
+    <div className="landing-spatial-objects">
+      <FloatingDocumentStack countLabel="PDF" />
+      <KnowledgeCube size={114} interactive />
+    </div>
+  );
 
   return (
     <div className="view-scroll">
@@ -65,7 +78,7 @@ export default function LandingView({
             <div className="landing-hero-copy">
               <span className="bento-eyebrow-pill">
                 <BookOpen size={13} />
-                <span>Workshop AI · Evidence-Grounded Workspace</span>
+                <span>Your knowledge. A new dimension.</span>
               </span>
 
               <h1 className="landing-hero-title">Learn from the workshops you missed.</h1>
@@ -104,10 +117,13 @@ export default function LandingView({
 
             <div className="landing-hero-visual-col">
               <div className="landing-art-card landing-spatial-showcase">
-                <div className="landing-spatial-objects">
-                  <FloatingDocumentStack countLabel="PDF" />
-                  <KnowledgeCube size={114} interactive />
-                </div>
+                {useThreeHero ? (
+                  <Suspense fallback={heroSpatialFallback}>
+                    <ThreeHeroScene fallback={heroSpatialFallback} />
+                  </Suspense>
+                ) : (
+                  heroSpatialFallback
+                )}
                 <div className="landing-art-caption">
                   <strong>Miss a workshop, not the knowledge.</strong>
                   <span>Raw handouts map directly to cited answers, 3D active recall, and revision tools.</span>
@@ -325,8 +341,8 @@ export default function LandingView({
         </section>
 
         <footer className="landing-footer-bar">
-          <span>Workshop AI — Evidence-Grounded Learning Workspace</span>
-          <span>React · FastAPI · FAISS · all-MiniLM-L6-v2 · Groq · SQLite</span>
+          <span>Workshop AI 8.0 — Spatial Learning Operating System</span>
+          <span>React · Three.js · FastAPI · FAISS · Groq · Unslop (@heydamir, CC BY 4.0)</span>
         </footer>
       </div>
     </div>
