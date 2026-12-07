@@ -1,4 +1,5 @@
 import React from 'react';
+import { LightSweep } from '../motion/MotionEngine';
 
 const APERTURE_TICKS = [0, 45, 90, 135, 180, 225, 270, 315];
 
@@ -11,9 +12,16 @@ export default function WorkshopLogo({
   showWordmark = true,
   subtitle = '',
   inverted = false,
+  animated = true,
+  sweep = false,
 }) {
   return (
-    <span className={`workshop-logo-lockup ${inverted ? 'inverted' : ''}`}>
+    <span
+      className={`workshop-logo-lockup ${inverted ? 'inverted' : ''} ${
+        animated ? 'is-animated' : ''
+      } ${sweep ? 'motion-sweep-host' : ''}`}
+    >
+      {sweep && <LightSweep trigger="mount" />}
       <svg
         width={size}
         height={size}
@@ -27,6 +35,8 @@ export default function WorkshopLogo({
             cx="0"
             cy="0"
             r="15.5"
+            pathLength="1"
+            className="logo-draw-stroke"
             stroke="currentColor"
             strokeOpacity="0.24"
             strokeWidth="1.4"
@@ -35,6 +45,7 @@ export default function WorkshopLogo({
             cx="0"
             cy="0"
             r="11.2"
+            className="logo-aperture-draw"
             stroke="#FF6B00"
             strokeWidth="1.8"
             strokeDasharray="19 8"

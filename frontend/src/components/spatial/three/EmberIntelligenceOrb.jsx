@@ -28,8 +28,9 @@ const CORE_VERTEX_SHADER = `
 
   void main() {
     vUv = uv;
-    float wave = sin(position.x * 4.2 + uTime * 2.3) * cos(position.y * 3.8 + uTime * 1.9);
-    float disp = (wave * (uAmp + uAudio * 0.18));
+    float waveA = sin(position.x * 4.2 + uTime * 2.3) * cos(position.y * 3.8 + uTime * 1.9);
+    float waveB = sin(position.z * 5.0 - uTime * 2.6) * cos(position.x * 3.1 + uTime * 1.4) * 0.45;
+    float disp = ((waveA + waveB) * (uAmp + uAudio * 0.2));
     vec3 displaced = position + normal * disp;
     vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
     vViewPos = -mvPos.xyz;

@@ -7,6 +7,7 @@ import { useMotionPreferences } from '../MotionPreferences';
 
 function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelectNode }) {
   const groupRef = useRef(null);
+  const edgeGroupRef = useRef(null);
   const { allowContinuousMotion } = useMotionPreferences();
 
   const positions = useMemo(() => {
@@ -31,9 +32,16 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
     return posMap;
   }, [nodes]);
 
-  useFrame((_state, delta) => {
+  useFrame((state, delta) => {
     if (groupRef.current && allowContinuousMotion) {
       groupRef.current.rotation.y += Math.min(delta, 0.05) * 0.14;
+    }
+    if (edgeGroupRef.current && allowContinuousMotion) {
+      edgeGroupRef.current.children.forEach((child, idx) => {
+        if (child?.material && 'dashOffset' in child.material) {
+          child.material.dashOffset = -(state.clock.elapsedTime * 0.8 + idx * 0.15);
+        }
+      });
     }
   });
 
@@ -43,22 +51,26 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
       <OrbitControls enablePan={false} minDistance={2.8} maxDistance={8.5} />
 
       <group ref={groupRef}>
-        {edges.map((e) => {
-          const pA = positions.get(e.source);
-          const pB = positions.get(e.target);
-          if (!pA || !pB) return null;
-          const inferred = Boolean(e.supplementary || e.evidence_kind === 'inferred');
-          return (
-            <Line
-              key={e.id || `${e.source}-${e.target}`}
-              points={[pA, pB]}
-              color={inferred ? '#FFB347' : '#C2410C'}
-              lineWidth={inferred ? 1.2 : 1.8}
-              dashed={inferred}
-              dashScale={4}
-            />
-          );
-        })}
+        <group ref={edgeGroupRef}>
+          {edges.map((e) => {
+            const pA = positions.get(e.source);
+            const pB = positions.get(e.target);
+            if (!pA || !pB) return null;
+            const inferred = Boolean(e.supplementary || e.evidence_kind === 'inferred');
+            const isConnectedToSelected =
+              Boolean(selectedNodeId) && (e.source === selectedNodeId || e.target === selectedNodeId);
+            return (
+              <Line
+                key={e.id || `${e.source}-${e.target}`}
+                points={[pA, pB]}
+                color={isConnectedToSelected ? '#FF6B00' : inferred ? '#FFB347' : '#C2410C'}
+                lineWidth={isConnectedToSelected ? 2.6 : inferred ? 1.2 : 1.8}
+                dashed={inferred || isConnectedToSelected}
+                dashScale={isConnectedToSelected ? 3.5 : 4}
+              />
+            );
+          })}
+        </group>
 
         {nodes.map((n, idx) => {
           const pos = positions.get(n.id) || [0, 0, 0];

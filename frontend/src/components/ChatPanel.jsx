@@ -46,6 +46,7 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import AIOrb from './bento/AIOrb';
+import { MotionIcon } from './motion/MotionEngine';
 const VisualExplanationRenderer = lazy(() => import('./visuals/VisualExplanationRenderer'));
 import { fetchDocumentSuggestions, generateVisualExplanation } from '../api';
 
@@ -1061,7 +1062,7 @@ export default function ChatPanel({
                               <button
                                 key={`${msg.id}-${cit.doc_id || ''}-${cit.passage_id}-${cit.citation_number}-${cIdx}`}
                                 type="button"
-                                className={`citation-chip ${isSelected ? 'selected' : ''}`}
+                                className={`citation-chip motion-btn ${isSelected ? 'selected' : ''}`}
                                 onClick={() => onSelectCitation(msg.id, cit, msg.docId)}
                                 data-testid="citation-chip"
                               >
@@ -1078,17 +1079,19 @@ export default function ChatPanel({
                       <div className="msg-actions-row">
                         <button
                           type="button"
-                          className="icon-btn-sm"
+                          className="icon-btn-sm motion-btn"
                           onClick={() => handleCopyAnswer(msg.id, msg.content)}
                           title="Copy response"
                         >
-                          {copiedId === msg.id ? <Check size={13} /> : <Copy size={13} />}
+                          <MotionIcon iconKey={copiedId === msg.id ? 'copied' : 'copy'}>
+                            {copiedId === msg.id ? <Check size={13} /> : <Copy size={13} />}
+                          </MotionIcon>
                           <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
                         </button>
 
                         <button
                           type="button"
-                          className="icon-btn-sm"
+                          className="icon-btn-sm motion-btn"
                           onClick={() => {
                             if (tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused)) {
                               tts.stop();
@@ -1105,12 +1108,16 @@ export default function ChatPanel({
                         >
                           {tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused) ? (
                             <>
-                              <VolumeX size={13} />
+                              <MotionIcon iconKey="tts-stop">
+                                <VolumeX size={13} />
+                              </MotionIcon>
                               <span>Stop Audio</span>
                             </>
                           ) : (
                             <>
-                              <Volume2 size={13} />
+                              <MotionIcon iconKey="tts-play">
+                                <Volume2 size={13} />
+                              </MotionIcon>
                               <span>Listen</span>
                             </>
                           )}
@@ -1118,7 +1125,7 @@ export default function ChatPanel({
 
                         <button
                           type="button"
-                          className="icon-btn-sm"
+                          className="icon-btn-sm motion-btn"
                           onClick={() => handleVisualizeResponse(msg)}
                           disabled={visualLoadingId === msg.id}
                           title="Generate interactive visual diagram from this explanation"
@@ -1155,7 +1162,7 @@ export default function ChatPanel({
                       </div>
 
                       {tts.activeMessageId === msg.id && (tts.isSpeaking || tts.isPaused) && (
-                        <div className="tts-player-bar" data-testid="tts-player-bar">
+                        <div className="tts-player-bar motion-modal-pop" data-testid="tts-player-bar">
                           <button
                             type="button"
                             className="icon-btn-sm"
@@ -1247,7 +1254,7 @@ export default function ChatPanel({
                       )}
 
                       {(inlineVisuals[msg.id] || msg.visualSpec) && (
-                        <div className="chat-inline-visual-wrap">
+                        <div className="chat-inline-visual-wrap motion-modal-pop">
                           <Suspense fallback={<div className="view-skeleton">Loading visual diagram…</div>}>
                             <VisualExplanationRenderer
                               visualSpec={inlineVisuals[msg.id] || msg.visualSpec}
@@ -1452,14 +1459,16 @@ export default function ChatPanel({
 
             <button
               type="button"
-              className={`icon-pill-btn ${mic.listening ? 'mic-active' : ''}`}
+              className={`icon-pill-btn motion-btn ${mic.listening ? 'mic-active' : ''}`}
               onClick={mic.toggle}
               disabled={!activeDoc || isUploading || isAsking || whisper.recording || whisper.transcribing}
               aria-label={mic.listening ? 'Stop voice input' : 'Start voice input'}
               title={mic.listening ? 'Stop voice input' : 'Browser Speech dictation'}
               data-testid="mic-button"
             >
-              {mic.listening ? <MicOff size={15} /> : <Mic size={15} />}
+              <MotionIcon iconKey={mic.listening ? 'mic-on' : 'mic-off'}>
+                {mic.listening ? <MicOff size={15} /> : <Mic size={15} />}
+              </MotionIcon>
             </button>
 
             {whisper.supported && (
@@ -1502,22 +1511,26 @@ export default function ChatPanel({
             {isAsking && onStopGeneration ? (
               <button
                 type="button"
-                className="btn btn-secondary composer-stop-btn"
+                className="btn btn-secondary composer-stop-btn motion-btn"
                 onClick={onStopGeneration}
               >
-                <Square size={14} />
+                <MotionIcon iconKey="stop-gen">
+                  <Square size={14} />
+                </MotionIcon>
                 <span>Stop</span>
               </button>
             ) : (
               <button
                 type="submit"
-                className="composer-send-circle"
+                className="composer-send-circle motion-btn"
                 disabled={!activeDoc || !question.trim() || isUploading || isAsking}
                 data-testid="ask-button"
                 aria-label="Ask question"
                 title="Ask question"
               >
-                <Send size={15} />
+                <MotionIcon iconKey="send-gen">
+                  <Send size={15} />
+                </MotionIcon>
               </button>
             )}
           </div>

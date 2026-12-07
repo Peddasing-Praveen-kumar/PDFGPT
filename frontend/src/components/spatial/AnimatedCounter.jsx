@@ -8,10 +8,12 @@ import { useMotionPreferences } from './MotionPreferences';
 export default function AnimatedCounter({
   value,
   padZero = false,
+  prefix = '',
   suffix = '',
   denominator = null,
   fallback = '—',
   durationMs = 420,
+  className = 'mono-num',
 }) {
   const isValidNum = typeof value === 'number' && Number.isFinite(value);
   const { allowContinuousMotion } = useMotionPreferences();
@@ -48,14 +50,14 @@ export default function AnimatedCounter({
   }, [value, isValidNum, allowContinuousMotion, durationMs]);
 
   if (!isValidNum) {
-    return <span className="mono-num">{fallback}</span>;
+    return <span className={className}>{fallback}</span>;
   }
 
   const formatted = padZero ? String(displayNum).padStart(2, '0') : String(displayNum);
   const hasDenom = typeof denominator === 'number' && Number.isFinite(denominator);
   return (
-    <span className="mono-num">
-      {hasDenom ? `${formatted}/${denominator}` : `${formatted}${suffix}`}
+    <span className={className}>
+      {hasDenom ? `${prefix}${formatted}/${denominator}` : `${prefix}${formatted}${suffix}`}
     </span>
   );
 }

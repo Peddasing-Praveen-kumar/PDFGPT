@@ -35,7 +35,13 @@ import {
   X,
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
-import { GRAPHICS_MODES, OMEGA_QUALITY_TIERS, useMotionPreferences } from '../spatial/MotionPreferences';
+import {
+  GRAPHICS_MODES,
+  MotionModal,
+  MotionNavIndicator,
+  OMEGA_QUALITY_TIERS,
+  useMotionPreferences,
+} from '../motion/MotionEngine';
 
 const BASE_STUDIO_ITEMS = [
   { id: 'studio_hub', label: 'All Learning Studio', icon: Sparkles, accent: 'sage' },
@@ -246,6 +252,9 @@ export default function FloatingNav({
             title="Overview Dashboard"
             aria-current={activeView === 'overview' ? 'page' : undefined}
           >
+            {activeView === 'overview' && (
+              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+            )}
             <span className="haven-rail-icon-box">
               <LayoutGrid size={18} strokeWidth={1.65} />
             </span>
@@ -261,6 +270,9 @@ export default function FloatingNav({
             aria-current={activeView === 'documents' ? 'page' : undefined}
           >
             <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Documents</span>
+            {activeView === 'documents' && (
+              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+            )}
             <span className="haven-rail-icon-box">
               <FolderOpen size={18} strokeWidth={1.65} />
               {docCount > 0 && !railExpanded && (
@@ -278,6 +290,9 @@ export default function FloatingNav({
             title="AI Chat & Evidence Explorer"
             aria-current={activeView === 'chat' ? 'page' : undefined}
           >
+            {activeView === 'chat' && (
+              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+            )}
             <span className="haven-rail-icon-box">
               <MessageSquareText size={18} strokeWidth={1.65} />
             </span>
@@ -297,6 +312,9 @@ export default function FloatingNav({
               aria-expanded={studioOpen}
               aria-haspopup="menu"
             >
+              {isStudioActive && (
+                <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+              )}
               <span className="haven-rail-icon-box">
                 <GraduationCap size={18} strokeWidth={1.65} />
               </span>
@@ -309,7 +327,7 @@ export default function FloatingNav({
             </button>
 
             {studioOpen && (
-              <div className="haven-rail-menu" role="menu" aria-label="Learning Studio modules">
+              <div className="haven-rail-menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
                 <div className="haven-menu-caption">Learning Studio</div>
                 {studioItems.map((item, sIdx) => {
                   const Icon = item.icon;
@@ -345,6 +363,9 @@ export default function FloatingNav({
             title="Flashcards & Spaced Recall"
             aria-current={activeView === 'flashcards' ? 'page' : undefined}
           >
+            {activeView === 'flashcards' && (
+              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+            )}
             <span className="haven-rail-icon-box">
               <Layers size={18} strokeWidth={1.65} />
             </span>
@@ -359,6 +380,9 @@ export default function FloatingNav({
             title="Concept Mind Maps"
             aria-current={activeView === 'mindmap' ? 'page' : undefined}
           >
+            {activeView === 'mindmap' && (
+              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+            )}
             <span className="haven-rail-icon-box">
               <GitBranch size={18} strokeWidth={1.65} />
             </span>
@@ -378,6 +402,9 @@ export default function FloatingNav({
               aria-expanded={insightsOpen}
               aria-haspopup="menu"
             >
+              {isInsightsActive && (
+                <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+              )}
               <span className="haven-rail-icon-box">
                 <BarChart3 size={18} strokeWidth={1.65} />
               </span>
@@ -390,7 +417,7 @@ export default function FloatingNav({
             </button>
 
             {insightsOpen && (
-              <div className="haven-rail-menu" role="menu" aria-label="Insights modules">
+              <div className="haven-rail-menu motion-modal-pop" role="menu" aria-label="Insights modules">
                 <div className="haven-menu-caption">Insights &amp; Telemetry</div>
                 {insightsItems.map((item) => {
                   const Icon = item.icon;
@@ -437,7 +464,7 @@ export default function FloatingNav({
             </button>
 
             {graphicsOpen && (
-              <div className="haven-rail-menu haven-settings-popover" role="menu" aria-label="Graphics quality mode">
+              <MotionModal className="haven-rail-menu haven-settings-popover" role="menu" aria-label="Graphics quality mode">
                 <span className="popover-label">Spatial Graphics Quality</span>
                 {reducedMotion && (
                   <p className="muted-sm" style={{ margin: '2px 0 6px', fontSize: '0.76rem' }}>
@@ -483,7 +510,7 @@ export default function FloatingNav({
                     </button>
                   ))}
                 </div>
-              </div>
+              </MotionModal>
             )}
           </div>
 
@@ -506,7 +533,7 @@ export default function FloatingNav({
             </button>
 
             {modelEditorOpen && (
-              <form className="haven-rail-menu haven-model-popover" onSubmit={handleSaveModel}>
+              <form className="haven-rail-menu haven-model-popover motion-modal-pop" onSubmit={handleSaveModel}>
                 <label htmlFor="model-id-input" className="popover-label">
                   Groq Model ID
                 </label>

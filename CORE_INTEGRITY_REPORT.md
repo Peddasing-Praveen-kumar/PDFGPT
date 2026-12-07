@@ -1,13 +1,14 @@
-# Protected Core Integrity Report — Workshop AI Ember 3D Edition
+# Protected Core Integrity Report — Workshop AI Ember Motion Engine
 
-**Checkpoint Commit:** `d2366b9` -> **Branch:** `design/workshop-ai-ember-3d`  
-**Verification Command:** `git diff d2366b9 --stat -- backend/ vercel.json render.yaml frontend/src/api.js` (empty output) and SHA-256 comparison against `ember_baseline_manifest.json` (`TOTAL_CHECKED=21`, **`MISMATCHES=0`**).
+**Baseline Commit:** `c081980` (`design/workshop-ai-ember-3d`)  
+**Current Branch:** `feat/ember-motion-engine`  
+**Verification Method:** SHA-256 comparison of all `21` core backend, config, deployment, and API client files against `ember_baseline_manifest.json` -> **`0 / 21` mismatches (`100%` bit-for-bit identical)**.
 
 ---
 
-## 1. Protected File Hash Verification Table (`0 / 21` Mismatches)
+## 1. Protected File Hash Verification (`0 / 21` Mismatches)
 
-| File | Verified SHA-256 (Baseline == Current) | Status |
+| File | SHA-256 (Baseline == Current) | Status |
 | :--- | :--- | :---: |
 | `backend/app/__init__.py` | `56CB68DEA7474C409893362331EF42194A61339367B0E5E96B9B66B2641898DF` | Match |
 | `backend/app/auth.py` | `ADE7DA79C421C76E6B4B81823D46DECB03CB432A7D180F9FFC2F9B077A3E9FB7` | Match |
@@ -33,11 +34,12 @@
 
 ---
 
-## 2. Database & Rollback Protection
+## 2. Database & Account Preservation (`backend/data/workshop_ai.db`)
 
-- **Student Accounts Verified in SQLite (`backend/data/workshop_ai.db`):** `aarav@student.edu`, `meera@student.edu`, `24501a05h5@pvpsit.ac.in`, `24510a05h9@pvpsit.ac.in`.
-- **Documents Preserved:** Existing handouts (`WEEk-8(Linear-D4).pdf`, `CN Lab Manual (1) (2).pdf`, `CN Lab Manual (1).pdf`, `workshop_handout_v1.txt`) preserved; synthetic `ws_e2e%` E2E test rows cleaned (`documents: 4`, `conversations: 6`, `messages: 40`, `study_events: 20`).
+- **Preserved Student Accounts:** `aarav@student.edu`, `meera@student.edu`, `24501a05h5@pvpsit.ac.in`, `24510a05h9@pvpsit.ac.in`.
+- **Backend Pytest Parity:** `53 passed` (`1 warning` from upstream `fastapi.telemetry._api`) in `59.55s` (`exit 0`).
+- **Frontend Unit Test Parity:** `12 passed (12)` files / `42 passed (42)` tests in `11.98s` (`exit 0`), with zero modified test files.
 - **Safe Git Rollback:**
-  ```bash
-  git checkout d2366b9
+  ```powershell
+  git checkout c081980
   ```

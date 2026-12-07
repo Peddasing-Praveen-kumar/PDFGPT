@@ -18,6 +18,7 @@ import AIOrb from './bento/AIOrb';
 import KnowledgeCube from './spatial/KnowledgeCube';
 import { FloatingDocumentStack } from './spatial/FloatingDocument';
 import { EmberPrimaryButton, GlassButton } from './spatial/EmberButton';
+import { MotionCard, MotionText } from './motion/MotionEngine';
 import { useMotionPreferences } from './spatial/MotionPreferences';
 import { detectWebGLSupport } from './spatial/three/webglCapability';
 
@@ -82,7 +83,19 @@ export default function LandingView({
                 <span>Your knowledge. A new dimension.</span>
               </span>
 
-              <h1 className="landing-hero-title">Learn from the workshops you missed.</h1>
+              <h1 className="landing-hero-title">
+                <MotionText variant="mask">Learn from the workshops you missed.</MotionText>
+              </h1>
+              <div className="landing-sample-ticker">
+                <MotionText
+                  variant="typewriter"
+                  phrases={[
+                    'Sample: Parse workshop PDFs & code labs',
+                    'Sample: Cite exact page & chunk evidence',
+                    'Sample: Generate quizzes & spaced flashcards',
+                  ]}
+                />
+              </div>
 
               <p className="landing-hero-lead">
                 Turn lab manuals, PDF handouts, and workshop notes into verifiable answers,

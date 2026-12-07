@@ -208,6 +208,27 @@ h3,
   gap: 9px;
 }
 
+.workshop-logo-lockup.is-animated .logo-draw-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: motionStrokeDraw 460ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) 90ms both;
+}
+
+.workshop-logo-lockup.is-animated .logo-aperture-draw {
+  animation: logoApertureSettle 560ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) 60ms both;
+}
+
+@keyframes logoApertureSettle {
+  0% {
+    stroke-dashoffset: 38;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
 .workshop-logo-mark .logo-bg-rect {
   fill: #080808;
 }
@@ -566,6 +587,7 @@ h3,
 }
 
 .studio-subpill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -578,6 +600,16 @@ h3,
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.nav-pill-content {
+  position: relative;
+  z-index: 1;
+}
+
+.studio-subpill-indicator {
+  background: rgba(255, 107, 0, 0.14);
+  border: 1px solid rgba(255, 107, 0, 0.35);
 }
 
 .studio-subpill.active.accent-yellow { background: var(--yellow); color: #111111; border-color: #111111; }
@@ -3291,13 +3323,27 @@ h3,
 .rec-info-box ul { margin: 0; padding-left: 18px; }
 
 .roadmap-timeline {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin-top: 14px;
 }
 
+.roadmap-spine-svg {
+  position: absolute;
+  left: 22px;
+  top: 16px;
+  width: 16px;
+  height: calc(100% - 32px);
+  pointer-events: none;
+  opacity: 0.45;
+  z-index: 0;
+}
+
 .rec-step-card {
+  position: relative;
+  z-index: 1;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 16px;
@@ -3419,6 +3465,18 @@ h3,
   border: 1.5px solid var(--border);
   border-radius: 14px;
   cursor: pointer;
+  transition:
+    transform var(--motion-quick, 210ms) var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color var(--motion-micro, 130ms) ease,
+    background-color var(--motion-micro, 130ms) ease;
+}
+
+.quiz-option-item:hover {
+  border-color: var(--brand-orange, #FF6B00);
+}
+
+.quiz-option-item:active {
+  transform: scale(0.975);
 }
 
 .quiz-option-item.selected {
@@ -3502,7 +3560,7 @@ h3,
   width: 100%;
   min-height: 236px;
   transform-style: preserve-3d;
-  transition: transform var(--motion-flip, 420ms) var(--ease-standard);
+  transition: transform var(--motion-flip, 440ms) cubic-bezier(0.28, 1.32, 0.48, 1);
 }
 
 .flashcard-surface.flipped .flashcard-3d-inner {
@@ -8484,6 +8542,38 @@ html[data-theme='dark'] .ember-ambient-backdrop {
   transform: scale(0.97);
 }
 
+.haven-rail-item {
+  position: relative;
+}
+
+.haven-rail-item > *:not(.motion-nav-indicator) {
+  position: relative;
+  z-index: 1;
+}
+
+.haven-rail-active-pill {
+  background: var(--brand-orange, #ff6b00);
+  box-shadow: 0 8px 22px rgba(255, 107, 0, 0.34);
+}
+
+.landing-sample-ticker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 107, 0, 0.28);
+  background: rgba(255, 225, 204, 0.36);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+[data-theme='dark'] .landing-sample-ticker {
+  background: rgba(255, 107, 0, 0.12);
+}
+
 .haven-rail-item.active {
   background: var(--cta-bg);
   color: var(--cta-fg);
@@ -9511,8 +9601,9 @@ html[data-theme='dark'] .citation-chip {
   .haven-search-placeholder {
     display: none;
   }
-  .view-scroll {
-    padding: 14px 12px 76px;
+  .view-scroll,
+  .overview-scroll {
+    padding: 14px 12px 92px;
   }
   .creative-app-shell.shell-chat-focus .haven-mobile-bottom-nav {
     display: none;
@@ -9611,6 +9702,10 @@ html[data-theme='dark'] .citation-chip {
     right: 6px;
     padding: 4px 6px;
   }
+  .view-scroll,
+  .overview-scroll {
+    padding-bottom: 92px;
+  }
   .mobile-tab-btn span {
     font-size: 0.62rem;
   }
@@ -9696,10 +9791,10 @@ html[data-theme='dark'] .citation-chip {
   overflow: hidden;
   isolation: isolate;
   transition:
-    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 160ms ease,
-    border-color 160ms ease;
+    transform var(--motion-quick, 210ms) var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow var(--motion-quick, 210ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)),
+    background-color var(--motion-micro, 130ms) ease,
+    border-color var(--motion-micro, 130ms) ease;
 }
 
 .ember-btn-content {
@@ -9728,7 +9823,9 @@ html[data-theme='dark'] .citation-chip {
 }
 
 .ember-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.97);
+  transform: translateY(1px) scale(0.955);
+  transition-duration: var(--motion-micro, 130ms);
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: 0 3px 10px rgba(17, 17, 16, 0.14);
 }
 
@@ -9865,10 +9962,437 @@ html[data-graphics='essential'] .omega-dots i,
 html[data-graphics='essential'] .fc-shimmer-card,
 html[data-graphics='essential'] .fc-shimmer-line,
 html[data-graphics='essential'] .fc-swap-a .flashcard-3d-card,
-html[data-graphics='essential'] .fc-swap-b .flashcard-3d-card {
+html[data-graphics='essential'] .fc-swap-b .flashcard-3d-card,
+html[data-graphics='essential'] .motion-btn,
+html[data-graphics='essential'] .motion-card-pop,
+html[data-graphics='essential'] .motion-page,
+html[data-graphics='essential'] .motion-modal-pop,
+html[data-graphics='essential'] .motion-text-mask-inner,
+html[data-graphics='essential'] .motion-text-word,
+html[data-graphics='essential'] .motion-light-sweep,
+html[data-graphics='essential'] .motion-particle-burst,
+html[data-graphics='essential'] .motion-animated-line path,
+html[data-graphics='essential'] .motion-liquid-transition,
+html[data-graphics='essential'] .motion-impact-shake,
+html[data-graphics='essential'] .login-stagger-item,
+html[data-graphics='essential'] .workshop-logo-lockup.is-animated .logo-draw-stroke,
+html[data-graphics='essential'] .workshop-logo-lockup.is-animated .logo-aperture-draw,
+html[data-graphics='essential'] .gen-num-bump,
+html[data-graphics='essential'] .mindmap-canvas .react-flow__node,
+html[data-graphics='essential'] .mindmap-canvas .react-flow__node > div,
+html[data-graphics='essential'] .mindmap-canvas .react-flow__edge:not(.animated) .react-flow__edge-path {
   animation: none !important;
   transition: none !important;
 }
+
+html[data-graphics='essential'] .doc-card.doc-card-ember-active {
+  transform: none !important;
+}
+
+/* ============================================================
+ * Workshop AI — Ember Cinematic Motion Engine
+ * Paired with Unslop design hierarchy (Damir Sokolovsky, CC BY 4.0)
+ * ============================================================ */
+
+.motion-btn {
+  transition:
+    transform var(--motion-quick, 210ms) var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow var(--motion-quick, 210ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)),
+    background-color var(--motion-micro, 130ms) ease,
+    border-color var(--motion-micro, 130ms) ease;
+}
+
+.motion-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.955);
+  transition-duration: var(--motion-micro, 130ms);
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.motion-icon-frame,
+.motion-icon-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.motion-sweep-host {
+  position: relative;
+  overflow: hidden;
+}
+
+.motion-light-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(255, 179, 71, 0.32) 48%,
+    rgba(255, 255, 255, 0.28) 54%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  z-index: 2;
+}
+
+.motion-light-sweep--mount {
+  animation: motionLightSweepOnce 760ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) 120ms 1 both;
+}
+
+.motion-sweep-host:hover .motion-light-sweep--hover {
+  transform: translateX(130%);
+  transition: transform 540ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+@keyframes motionLightSweepOnce {
+  0% { transform: translateX(-130%); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateX(130%); opacity: 0; }
+}
+
+/* Pop-in Cards (0.94 -> 1 subtle overshoot, single initial run) */
+.motion-card-pop {
+  animation: motionPopIn var(--motion-panel, 360ms) var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  animation-delay: calc(var(--motion-stagger-i, 0) * 55ms);
+}
+
+@keyframes motionPopIn {
+  0% {
+    opacity: 0.01;
+    transform: translateY(10px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Controlled Page Transitions */
+.motion-page--slide {
+  animation: motionPageSlide var(--motion-standard, 290ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.motion-page--zoom-through {
+  animation: motionPageZoomThrough var(--motion-cinematic, 680ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.motion-page--fade {
+  animation: motionPageFade var(--motion-quick, 210ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes motionPageSlide {
+  0% {
+    opacity: 0.01;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes motionPageZoomThrough {
+  0% {
+    opacity: 0.01;
+    transform: scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes motionPageFade {
+  0% { opacity: 0.01; }
+  100% { opacity: 1; }
+}
+
+/* Modal & Popover Pop-in */
+.motion-modal-pop {
+  animation: motionModalPop 260ms var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+@keyframes motionModalPop {
+  0% {
+    opacity: 0.01;
+    transform: translateY(8px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Text Mask Reveal & Bounded Stagger */
+.motion-text-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.motion-text-mask-inner {
+  display: inline-block;
+  animation: motionMaskReveal 420ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: var(--motion-text-delay, 0ms);
+}
+
+@keyframes motionMaskReveal {
+  0% {
+    opacity: 0.01;
+    transform: translateY(28%);
+    clip-path: inset(0 0 100% 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0% 0);
+  }
+}
+
+.motion-text-word {
+  display: inline-block;
+  animation: motionWordRise 360ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: calc(var(--motion-word-i, 0) * 42ms);
+}
+
+@keyframes motionWordRise {
+  0% {
+    opacity: 0.01;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-typewriter-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--brand-orange, #FF6B00);
+  animation: motionCaretBlink 900ms steps(2, start) infinite;
+}
+
+@keyframes motionCaretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* Sliding Navigation Indicator (Frameless pill backing) */
+.motion-nav-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cta-bg, #111110);
+  box-shadow: 0 8px 18px rgba(17, 17, 16, 0.16);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Motion Progress Bar */
+.motion-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle, #f1eeea);
+  overflow: hidden;
+}
+
+.motion-progress-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-orange, #FF6B00), var(--brand-amber, #FFB347));
+  transform-origin: left center;
+}
+
+.motion-progress-track.is-animated .motion-progress-fill {
+  transition: transform var(--motion-panel, 360ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+/* Animated SVG Path Draw */
+.motion-animated-line path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.motion-animated-line.is-animated path {
+  stroke-dashoffset: 1;
+  animation: motionStrokeDraw var(--motion-line-duration, 520ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: var(--motion-line-delay, 80ms);
+}
+
+@keyframes motionStrokeDraw {
+  0% { stroke-dashoffset: 1; }
+  100% { stroke-dashoffset: 0; }
+}
+
+/* Bounded 12-Spark Radial Particle Burst (strictly event-driven, <= 580ms) */
+.motion-particle-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.motion-particle-spark {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--brand-orange, #FF6B00);
+  box-shadow: 0 0 8px rgba(255, 179, 71, 0.72);
+  animation: motionSparkOut 520ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: var(--spark-delay, 0ms);
+}
+
+@keyframes motionSparkOut {
+  0% {
+    opacity: 0.96;
+    transform: rotate(var(--spark-angle, 0deg)) translateX(4px) scale(0.9);
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--spark-angle, 0deg)) translateX(var(--spark-dist, 38px)) scale(0.18);
+  }
+}
+
+/* Non-Blocking Post-Auth Liquid Transition */
+.motion-liquid-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  animation: motionLiquidDissolve var(--motion-liquid-duration, 680ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.motion-liquid-wave {
+  width: 120vw;
+  height: 120vh;
+}
+
+@keyframes motionLiquidDissolve {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.65);
+    clip-path: circle(14% at 50% 48%);
+  }
+  45% {
+    opacity: 0.65;
+    transform: scale(1.04);
+    clip-path: circle(75% at 50% 48%);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+    clip-path: circle(120% at 50% 48%);
+  }
+}
+
+/* Genuine Auth Failure Impact Shake (restrained 3px x 260ms, strictly disabled under reduced motion) */
+.motion-impact-shake {
+  animation: motionImpactShake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes motionImpactShake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-3px); }
+  48% { transform: translateX(3px); }
+  74% { transform: translateX(-2px); }
+}
+
+/* Staged 600-900ms Login Sequence */
+.login-stagger-item {
+  animation: loginStaggerIn 420ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation-delay: calc(var(--login-step, 0) * 110ms);
+}
+
+@keyframes loginStaggerIn {
+  0% {
+    opacity: 0.01;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.doc-card.doc-card-ember-active {
+  border-color: var(--brand-orange, #FF6B00);
+  box-shadow: 0 12px 28px rgba(255, 107, 0, 0.14), 0 2px 8px rgba(17, 17, 16, 0.06);
+  transform: translateY(-2px);
+}
+
+.gen-num-bump {
+  animation: genNumBump 210ms var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+@keyframes genNumBump {
+  0% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+.mindmap-canvas .react-flow__node {
+  animation: motionPageFade 320ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.mindmap-canvas .react-flow__node > div {
+  animation: motionPopIn 320ms var(--ease-overshoot, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+.mindmap-canvas .react-flow__edge:not(.animated) .react-flow__edge-path {
+  stroke-dasharray: 960;
+  animation: mindmapEdgeDraw 540ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes mindmapEdgeDraw {
+  0% { stroke-dashoffset: 960; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-card.doc-card-ember-active { transform: none; }
+  .gen-num-bump,
+  .mindmap-canvas .react-flow__node,
+  .mindmap-canvas .react-flow__node > div,
+  .mindmap-canvas .react-flow__edge:not(.animated) .react-flow__edge-path {
+    animation: none !important;
+  }
+  .motion-btn,
+  .motion-card-pop,
+  .motion-page,
+  .motion-modal-pop,
+  .motion-text-mask-inner,
+  .motion-text-word,
+  .motion-typewriter-cursor,
+  .motion-light-sweep,
+  .motion-progress-fill,
+  .motion-animated-line path,
+  .motion-particle-spark,
+  .motion-liquid-transition,
+  .motion-impact-shake,
+  .login-stagger-item,
+  .workshop-logo-lockup.is-animated .logo-draw-stroke,
+  .workshop-logo-lockup.is-animated .logo-aperture-draw {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 
 
 

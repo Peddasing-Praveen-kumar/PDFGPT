@@ -1,22 +1,24 @@
-# 3D Rendering & WebGL Report — Workshop AI Ember Edition
+# 3D Rendering & WebGL Report — Workshop AI Ember Motion Engine
 
-## 1. Material Library & Studio Lighting (`SceneMaterials.jsx`)
-
-All WebGL scenes share `frontend/src/components/spatial/three/SceneMaterials.jsx` (`three` `^0.175.0`, `@react-three/fiber` `^9.1.2`, `@react-three/drei` `^10.0.8` running cleanly under React `19.0.0`):
-
-1. **Amber Glass (`AmberGlassMaterial`):** `#FF6B00` translucent `MeshPhysicalMaterial` (`roughness: 0.16`, `clearcoat: 0.95`, `transmission: 0.26`, `ior: 1.46`, subtle `#7A2800` emissive rim) avoiding costly real-time multi-pass render targets.
-2. **Ceramic Porcelain (`CeramicPorcelainMaterial`):** Matte warm-ivory `#FAF8F4` (`roughness: 0.38`, `metalness: 0.04`) for floating study sheets and flashcard decks.
-3. **Brushed Graphite (`BrushedGraphiteMaterial`):** Dark metallic `#3A3632` (`roughness: 0.28`, `metalness: 0.72`, `clearcoat: 0.42`) for equatorial rings and spines.
-4. **Lighting (`EmberStudioLighting`):** Key light (`#FFFFFF`), warm peach fill (`#FFE1CC`), `#FF6B00` orange rim point light, and ambient fill (`#FFF8F0`).
+**Branch:** `feat/ember-motion-engine`  
+**Runtimes:** `three@^0.175.0`, `@react-three/fiber@^9.1.2`, `@react-three/drei@^10.0.8` under React `^19.0.0`.
 
 ---
 
-## 2. Genuine Three.js / WebGL Scenes & Fallbacks
+## 1. Motion Engine Spatial Upgrades ([`MotionEngine.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/motion/MotionEngine.jsx))
 
-| Scene Module | Usage & Geometry | Live Chromium Proof (`verify_ember.mjs`, `verify_v80_spatial.mjs`, `verify_omega_v6.mjs`) |
+- **`SpatialScene` Wrapper:** Centralizes `!IS_TEST_ENV && allowHeroWebGL && detectWebGLSupport()` plus a React `SceneErrorBoundary` fallback so WebGL-disabled environments (`--disable-webgl`, `Essential` mode, OS reduced motion) fall back cleanly without runtime crashes.
+- **`EmberLoginScene.jsx` Bounded Particles:** Added `24–40` warm Amber (`#FFB347`) additive `<points>` micro-glints orbiting behind the translucent Amber-Glass Octahedron (`34` instanced radial copper-amber blades preserved in 1 `InstancedMesh` draw call). Rotation speed scales gently (`speedMul = 2.6`) during submission.
+- **`EmberIntelligenceOrb.jsx` Liquid GLSL Harmonics:** Upgraded `CORE_VERTEX_SHADER` with dual orthogonal harmonic ripples (`waveA` + `waveB` scaled by `uAmp + uAudio * 0.2`) paired with Fresnel glow across all 10 normalized orb states (`IDLE`, `LISTENING`, `TRANSCRIBING`, `UNDERSTANDING`, `RETRIEVING`, `GENERATING`, `SPEAKING`, `PAUSED`, `COMPLETED`, `ERROR`) and bounded (`<= 72`) instanced orbital satellites.
+- **`ThreeMindMapScene.jsx` Selected-Node Edge Trails:** Added `edgeGroupRef` highlighting connected edges in `#FF6B00` (`lineWidth: 2.6`, dashed trail flow in `useFrame`) strictly when `selectedNodeId` is selected and continuous motion is permitted.
+
+---
+
+## 2. Live Chromium WebGL & Fallback Verification
+
+| Surface | WebGL Verification (`verify_motion.mjs` / `verify_ember.mjs`) | No-WebGL Fallback (`--disable-webgl`) |
 | :--- | :--- | :--- |
-| **`EmberLoginScene.jsx`** (via `ThreeLoginScene`) | 34-blade spiral vortex (`InstancedMesh` single draw call), central Amber-Glass Octahedron, Brushed Graphite equatorial ring, porcelain study notebooks, pointer parallax & submit spin acceleration | `loginWebglOk: true`, `webglLoginCanvas: true`; `--disable-webgl` fallback renders `.login-3d-stage` CSS 3D cube (`webglFallbackOk: true`). |
-| **`KnowledgeSculpture.jsx`** (via `ThreeHeroScene`) | Translucent outer Amber-Glass ellipsoid shell, inner faceted `#FFB347` crystal core, dual orbital rings, orbiting porcelain & graphite study cards | `heroWebglOk: true`, `webglHeroCanvas: true`. |
-| **`EmberIntelligenceOrb.jsx`** (via `ThreeIntelligenceOrb`) | 10-state custom GLSL wave + Fresnel fragment shader sphere (`48×48`), additive `BackSide` atmospheric halo, 3 counter-rotating torus ribbons, instanced satellite orbiters | `overviewThreeOrbCanvas: true`, `voiceOrbWebglOk: true`, `voiceTutorThreeOrbCanvas: true`. |
-| **`ThreeMindMapScene.jsx`** | Interactive orbitable 3D concept graph (`#FF6B00` root/selected spheres, `#242321` concept spheres, `#FFB347`/`#C2410C` edges) | Toggleable 2D/3D explorer in `MindMapView.jsx`. |
-| **`FloatingDocumentScene.jsx`, `LearningDeckScene.jsx`, `SceneFallback.jsx`** | Standalone lazy WebGL document volume & layered card deck components + accessible SVG/HTML fallback container | Code-split cleanly so multiple canvases never strain laptop GPUs simultaneously. |
+| Login Sculptural Scene (`EmberLoginScene`) | `loginWebglOk: true` (`page@b9e4c1ccb787db7cec035d4f6ad2941e.webm`) | Renders CSS 3D `KnowledgeCube` + `.login-3d-stage` (`webglFallbackOk: true`) |
+| Landing 3D Hero (`ThreeHeroScene`) | `heroWebglOk: true`, `landingTypewriterOk: true` | Static framed spatial cards |
+| Voice Tutor & Overview Orb (`EmberIntelligenceOrb`) | `voiceOrbWebglOk: true`, `overviewThreeOrbCanvas: true`, `voiceTutorThreeOrbCanvas: true` | CSS SVG concentric state orb |
+| Interactive Mind Map (`MindMapView` + `ThreeMindMapScene`) | `mindmapEdgeDrawOk: true` (`react-flow` + toggleable 3D orbit) | 2D interactive SVG concept graph + outline |

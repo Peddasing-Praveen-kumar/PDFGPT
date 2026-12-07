@@ -3,8 +3,7 @@ import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserPlus } fro
 import WorkshopLogo from './bento/WorkshopLogo';
 import KnowledgeCube from './spatial/KnowledgeCube';
 import { FloatingDocumentStack, FloatingScoreTile, FloatingVerifiedPill } from './spatial/FloatingDocument';
-import { GraphiteButton } from './spatial/EmberButton';
-import { useMotionPreferences } from './spatial/MotionPreferences';
+import { MotionButton, MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
 import { detectWebGLSupport } from './spatial/three/webglCapability';
 import { loginDemoStudent, loginStudent, registerStudent } from '../api';
 
@@ -88,13 +87,15 @@ export default function LoginView({
       <div className="login-split-card depth-level-3">
         {/* Left Spatial Scene Panel */}
         <section className="login-visual-panel" aria-label="Workshop AI spatial workspace preview">
-          <div className="login-brand-row">
-            <WorkshopLogo size={36} inverted />
+          <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
+            <WorkshopLogo size={36} inverted sweep />
           </div>
 
-          <div className="login-hero-copy login-ember-framed-copy">
+          <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
             <span className="login-universe-tag">Workshop AI · Ember 3D Edition</span>
-            <h1>Knowledge starts here.</h1>
+            <h1>
+              <MotionText variant="mask" delayMs={120}>Knowledge starts here.</MotionText>
+            </h1>
             <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
             <p>Your notes. Your progress. Your learning space.</p>
           </div>
@@ -157,7 +158,7 @@ export default function LoginView({
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
             {mode === 'register' && (
-              <div className="login-field-group">
+              <div className="login-field-group login-stagger-item" style={{ '--login-step': 1 }}>
                 <label className="field-label" htmlFor="login-name">
                   Student name
                 </label>
@@ -174,7 +175,7 @@ export default function LoginView({
               </div>
             )}
 
-            <div className="login-field-group">
+            <div className="login-field-group login-stagger-item" style={{ '--login-step': 2 }}>
               <label className="field-label" htmlFor="login-email">
                 Email
               </label>
@@ -191,7 +192,7 @@ export default function LoginView({
               />
             </div>
 
-            <div className="login-field-group">
+            <div className="login-field-group login-stagger-item" style={{ '--login-step': 3 }}>
               <label className="field-label" htmlFor="login-password">
                 Password
               </label>
@@ -214,25 +215,37 @@ export default function LoginView({
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  <MotionIcon iconKey={showPassword ? 'hide' : 'show'}>
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </MotionIcon>
                 </button>
               </div>
             </div>
 
             {error && (
-              <div className="login-error-banner" role="alert" aria-live="polite" data-testid="login-error">
+              <div
+                key={error}
+                className="login-error-banner motion-impact-shake"
+                role="alert"
+                aria-live="polite"
+                data-testid="login-error"
+              >
                 <AlertCircle size={15} />
                 <span>{error}</span>
               </div>
             )}
 
-            <GraphiteButton
+            <MotionButton
               type="submit"
+              variant="graphite"
+              size="lg"
               loading={submitting}
               disabled={submitting}
               aria-busy={submitting}
-              className="login-submit-btn"
+              className="login-submit-btn login-stagger-item"
+              style={{ '--login-step': 4 }}
               icon={<Lock size={15} />}
+              iconKey={submitting ? 'submitting' : mode === 'register' ? 'register' : 'signin'}
               trailingIcon={!submitting ? <ArrowRight size={15} /> : null}
               data-testid="login-submit-btn"
             >
@@ -243,7 +256,7 @@ export default function LoginView({
                 : mode === 'register'
                   ? 'Create account'
                   : 'Sign in'}
-            </GraphiteButton>
+            </MotionButton>
           </form>
 
           {demoEnabled && demoAccounts.length > 0 && (

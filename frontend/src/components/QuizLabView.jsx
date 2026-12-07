@@ -18,6 +18,7 @@ import {
 import SourceCard from './SourceCard';
 import { QuizTrophyIllustration } from './bento/Illustrations';
 import ProgressRing from './spatial/ProgressRing';
+import { MotionNumber, ParticleBurst } from './motion/MotionEngine';
 import GenerationConfig, {
   loadStudioPrefs,
   saveStudioPrefs,
@@ -525,7 +526,8 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                 <div
                   key={q.question_id}
                   ref={(el) => { qCardRefs.current[q.question_id] = el; }}
-                  className="quiz-q-card"
+                  className="quiz-q-card motion-card-pop"
+                  style={{ '--motion-stagger-i': Math.min(idx, 6) }}
                 >
                   <div className="quiz-q-meta">
                     <span className="pill-subtle">Question {idx + 1}/{quiz.questions.length}</span>
@@ -551,7 +553,7 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                         return (
                           <label
                             key={opt}
-                            className={`quiz-option-item ${checked ? 'selected' : ''}`}
+                            className={`quiz-option-item motion-btn ${checked ? 'selected' : ''}`}
                           >
                             <input
                               type="checkbox"
@@ -568,7 +570,7 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                       {q.options.map((opt) => (
                         <label
                           key={opt}
-                          className={`quiz-option-item ${answers[q.question_id] === opt ? 'selected' : ''}`}
+                          className={`quiz-option-item motion-btn ${answers[q.question_id] === opt ? 'selected' : ''}`}
                         >
                           <input
                             type="radio"
@@ -608,14 +610,18 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
               );
             })}
 
-            <button type="submit" className="btn btn-primary" disabled={submitting || quiz.questions.length === 0}>
+            <button type="submit" className="btn btn-primary motion-btn" disabled={submitting || quiz.questions.length === 0}>
               {submitting ? 'Grading…' : 'Submit Quiz Answers'}
             </button>
           </form>
         )}
 
         {result && (
-          <div className="quiz-results-card">
+          <div className="quiz-results-card motion-card-pop" style={{ position: 'relative' }}>
+            <ParticleBurst
+              active={Boolean(result.correct_count > 0)}
+              triggerKey={`${result.quiz_id || ''}-${result.score_pct || 0}`}
+            />
             <div className="quiz-score-banner">
               <div className="quiz-score-ring-wrap">
                 <ProgressRing
@@ -628,7 +634,14 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                   className="quiz-result-ring"
                 />
                 <div className="quiz-score-copy">
-                  <h2>Quiz Result: {result.score_pct}%</h2>
+                  <h2>
+                    <MotionNumber
+                      prefix="Quiz Result: "
+                      value={result.score_pct}
+                      suffix="%"
+                      className="quiz-result-score-text"
+                    />
+                  </h2>
                   <p>
                     {result.correct_count} of {result.total_count} questions answered correctly.
                   </p>

@@ -10,6 +10,7 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
+import { MotionNavIndicator } from '../motion/MotionEngine';
 
 export default function StudioSubNav({
   activeView,
@@ -48,7 +49,7 @@ export default function StudioSubNav({
           <button
             key={tab.id}
             type="button"
-            className={`studio-subpill accent-${tab.accent} ${active ? 'active' : ''}`}
+            className={`studio-subpill accent-${tab.accent} ${active ? 'active is-motion-indicated' : ''}`}
             onClick={() => {
               if (isTutor || isNotes) {
                 onSelectStudioTab?.(tab.id);
@@ -58,8 +59,14 @@ export default function StudioSubNav({
             }}
             aria-current={active ? 'page' : undefined}
           >
-            <Icon size={14} />
-            <span>{tab.label}</span>
+            {active && (
+              <MotionNavIndicator
+                layoutId="studio-subnav-pill"
+                className="studio-subpill-indicator"
+              />
+            )}
+            <Icon size={14} className="nav-pill-content" />
+            <span className="nav-pill-content">{tab.label}</span>
           </button>
         );
       })}

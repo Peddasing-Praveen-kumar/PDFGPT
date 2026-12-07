@@ -114,7 +114,7 @@ export default function GenerationConfig({
             <div className="gen-exact-input-wrap">
               <button
                 type="button"
-                className="gen-step-btn"
+                className="gen-step-btn motion-btn"
                 aria-label={`Decrease ${quantity.label}`}
                 disabled={Number(quantity.value) <= quantity.min}
                 onClick={() => quantity.onChange(Math.max(quantity.min, (Number(quantity.value) || quantity.min) - 1))}
@@ -123,19 +123,20 @@ export default function GenerationConfig({
               </button>
               <input
                 id={quantity.id}
+                key={quantity.value}
                 type="number"
                 inputMode="numeric"
                 min={quantity.min}
                 max={quantity.max}
                 step={1}
-                className={`text-input gen-exact-num ${qtyValid?.error ? 'input-invalid' : ''}`}
+                className={`text-input gen-exact-num gen-num-bump ${qtyValid?.error ? 'input-invalid' : ''}`}
                 value={quantity.draftValue !== undefined ? quantity.draftValue : quantity.value}
                 onChange={(e) => quantity.onDraftChange ? quantity.onDraftChange(e.target.value) : quantity.onChange(Number(e.target.value))}
                 aria-invalid={Boolean(qtyValid?.error)}
               />
               <button
                 type="button"
-                className="gen-step-btn"
+                className="gen-step-btn motion-btn"
                 aria-label={`Increase ${quantity.label}`}
                 disabled={Number(quantity.value) >= quantity.max}
                 onClick={() => quantity.onChange(Math.min(quantity.max, (Number(quantity.value) || quantity.min) + 1))}

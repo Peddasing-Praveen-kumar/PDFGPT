@@ -17,6 +17,7 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import { MilestoneStarIllustration, RecoveryJourneyIllustration } from './bento/Illustrations';
+import { AnimatedLine, MotionNumber, MotionText, ParticleBurst } from './motion/MotionEngine';
 import GenerationConfig, { loadStudioPrefs, saveStudioPrefs } from './studio/GenerationConfig';
 
 const DURATION_OPTIONS = [
@@ -471,7 +472,9 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                     <p className="muted-sm">{activeSession.objective}</p>
                   </div>
                   <div className="progress-circle-label">
-                    <strong>{pct}%</strong>
+                    <strong>
+                      <MotionNumber value={pct} suffix="%" />
+                    </strong>
                     <span>{doneCount}/{totalCount} steps</span>
                   </div>
                 </div>
@@ -481,7 +484,11 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                 </div>
 
                 {totalCount > 0 && pct === 100 && (
-                  <div className="recovery-complete-banner" role="status">
+                  <div className="recovery-complete-banner motion-card-pop" role="status" style={{ position: 'relative' }}>
+                    <ParticleBurst
+                      active
+                      triggerKey={`rec-complete-${activeSession.session_id}-${doneCount}`}
+                    />
                     <MilestoneStarIllustration className="complete-star-svg" />
                     <div>
                       <strong>
@@ -512,12 +519,24 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                 </div>
 
                 <div className="roadmap-timeline">
+                  <AnimatedLine
+                    d="M 12 4 L 12 96"
+                    viewBox="0 0 24 100"
+                    stroke="var(--brand-orange, #FF6B00)"
+                    strokeWidth={2}
+                    durationMs={560}
+                    className="roadmap-spine-svg"
+                  />
                   {activeSession.steps.map((step, idx) => {
                     const isDone = completedIds.includes(step.step_id);
                     const isCurrent = !isDone && step.step_id === nextPendingStepId;
                     const stepStatus = isDone ? 'completed' : isCurrent ? 'current' : 'upcoming';
                     return (
-                      <div key={step.step_id} className={`rec-step-card step-${stepStatus} ${isDone ? 'done' : ''}`}>
+                      <div
+                        key={step.step_id}
+                        style={{ '--motion-stagger-i': Math.min(idx, 6) }}
+                        className={`rec-step-card motion-card-pop step-${stepStatus} ${isDone ? 'done' : ''}`}
+                      >
                         <div className="rec-step-head">
                           <span className={`roadmap-node-num state-${stepStatus}`}>
                             {isDone ? <CheckCircle2 size={15} /> : idx + 1}
@@ -541,7 +560,11 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                                 {isDone ? 'Completed' : isCurrent ? 'Current step' : 'Upcoming'}
                               </span>
                             </div>
-                            <h3>{step.title}</h3>
+                            <h3>
+                              <MotionText variant="mask" delayMs={Math.min(idx, 5) * 45}>
+                                {step.title}
+                              </MotionText>
+                            </h3>
                           </div>
                         </div>
 

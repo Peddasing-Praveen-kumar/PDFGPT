@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MotionModal } from './motion/MotionEngine';
 import {
   Activity,
   AudioLines,
@@ -184,7 +185,7 @@ export default function CommandPalette({
       }}
       data-testid="command-palette"
     >
-      <div className="cmd-palette-card" onKeyDown={handleKeyDown}>
+      <MotionModal className="cmd-palette-card" onKeyDown={handleKeyDown}>
         <div className="cmd-search-bar">
           <Search size={16} />
           <input
@@ -241,7 +242,7 @@ export default function CommandPalette({
           <span>Enter Open</span>
           <span>Esc Close</span>
         </div>
-      </div>
+      </MotionModal>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import {
 } from '../api';
 import SourceCard from './SourceCard';
 import { FlashcardDeckIllustration } from './bento/Illustrations';
-import { useMotionPreferences } from './spatial/MotionPreferences';
+import { MotionIcon, useMotionPreferences } from './motion/MotionEngine';
 import { useSpeechSynthesis } from '../utils/speechController';
 import GenerationConfig, {
   loadStudioPrefs,
@@ -547,7 +547,15 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                   }}
                   data-testid="flashcard-voice-btn"
                 >
-                  {fcTts.isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  {fcTts.isSpeaking ? (
+                    <MotionIcon iconKey="speaking">
+                      <VolumeX size={13} />
+                    </MotionIcon>
+                  ) : (
+                    <MotionIcon iconKey="idle">
+                      <Volume2 size={13} />
+                    </MotionIcon>
+                  )}
                   <span>{fcTts.isSpeaking ? 'Stop Readout' : flipped ? 'Read Answer' : 'Read Question'}</span>
                 </button>
               )}
@@ -572,7 +580,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
             <div className="srs-buttons">
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-sm motion-btn"
                 disabled={visibleCards.length <= 1 || isReviewing}
                 onClick={() => {
                   setFlipped(false);
@@ -583,21 +591,21 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               >
                 Prev
               </button>
-              <button type="button" className="btn btn-secondary" disabled={isReviewing} onClick={() => handleRate('again')}>
+              <button type="button" className="btn btn-secondary motion-btn" disabled={isReviewing} onClick={() => handleRate('again')}>
                 Again (1d)
               </button>
-              <button type="button" className="btn btn-secondary" disabled={isReviewing} onClick={() => handleRate('hard')}>
+              <button type="button" className="btn btn-secondary motion-btn" disabled={isReviewing} onClick={() => handleRate('hard')}>
                 Hard
               </button>
-              <button type="button" className="btn btn-primary" disabled={isReviewing} onClick={() => handleRate('good')}>
+              <button type="button" className="btn btn-primary motion-btn" disabled={isReviewing} onClick={() => handleRate('good')}>
                 Good
               </button>
-              <button type="button" className="btn btn-primary" disabled={isReviewing} onClick={() => handleRate('easy')}>
+              <button type="button" className="btn btn-primary motion-btn" disabled={isReviewing} onClick={() => handleRate('easy')}>
                 Easy
               </button>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-sm motion-btn"
                 disabled={visibleCards.length <= 1 || isReviewing}
                 onClick={() => {
                   setFlipped(false);

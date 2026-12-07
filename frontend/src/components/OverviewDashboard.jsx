@@ -20,9 +20,8 @@ import {
 import { fetchAnalytics } from '../api';
 import { useSpeechRecognition } from '../utils/speechController';
 import AIOrb from './bento/AIOrb';
-import SpatialCard from './spatial/SpatialCard';
+import { MotionCard, MotionNumber, MotionText } from './motion/MotionEngine';
 import ProgressRing from './spatial/ProgressRing';
-import AnimatedCounter from './spatial/AnimatedCounter';
 import WeeklyActivityChart from './spatial/WeeklyActivityChart';
 
 function formatDocDate(iso) {
@@ -214,11 +213,13 @@ export default function OverviewDashboard({
         <div className="haven-greeting-bar">
           <div>
             <h1 className="overview-greeting-title">
-              {userName
-                ? `Hello, ${userName}`
-                : activeDoc
-                  ? `Workspace: ${activeDoc.filename}`
-                  : 'Hello, learner'}
+              <MotionText variant="mask">
+                {userName
+                  ? `Hello, ${userName}`
+                  : activeDoc
+                    ? `Workspace: ${activeDoc.filename}`
+                    : 'Hello, learner'}
+              </MotionText>
             </h1>
             <p className="overview-greeting-sub">
               <span>Master every workshop.</span>{' '}
@@ -243,9 +244,11 @@ export default function OverviewDashboard({
 
         {/* Row 1: Spacious White Stat Cards with Small Pastel Circular Icons */}
         <section className="stats-2x2-grid haven-kpi-row" aria-label="Measured learning statistics">
-          <SpatialCard
+          <MotionCard
             as="button"
             type="button"
+            popIn
+            staggerIndex={0}
             className="haven-stat-card haven-stagger"
             style={{ '--stagger-i': 0 }}
             onClick={() => onNavigate('documents')}
@@ -259,15 +262,17 @@ export default function OverviewDashboard({
             </div>
             <div className="haven-stat-bottom">
               <strong className="stat-tile-value">
-                <AnimatedCounter value={docCount} padZero />
+                <MotionNumber value={docCount} padZero />
               </strong>
               <span className="haven-stat-meta mono-num">{passagesCount} passages</span>
             </div>
-          </SpatialCard>
+          </MotionCard>
 
-          <SpatialCard
+          <MotionCard
             as="button"
             type="button"
+            popIn
+            staggerIndex={1}
             className="haven-stat-card haven-stagger"
             style={{ '--stagger-i': 1 }}
             onClick={() => onNavigate('quiz')}
@@ -282,7 +287,7 @@ export default function OverviewDashboard({
             <div className="haven-stat-bottom">
               <strong className="stat-tile-value">
                 {hasQuizAttempts ? (
-                  <AnimatedCounter value={analytics.average_quiz_score_pct} suffix="%" />
+                  <MotionNumber value={analytics.average_quiz_score_pct} suffix="%" />
                 ) : (
                   quizAvg
                 )}
@@ -291,11 +296,13 @@ export default function OverviewDashboard({
                 {analytics?.quiz_attempts_count ? `${analytics.quiz_attempts_count} attempts` : 'Not tested yet'}
               </span>
             </div>
-          </SpatialCard>
+          </MotionCard>
 
-          <SpatialCard
+          <MotionCard
             as="button"
             type="button"
+            popIn
+            staggerIndex={2}
             className="haven-stat-card haven-stagger"
             style={{ '--stagger-i': 2 }}
             onClick={() => onNavigate('flashcards')}
@@ -309,15 +316,17 @@ export default function OverviewDashboard({
             </div>
             <div className="haven-stat-bottom">
               <strong className="stat-tile-value">
-                <AnimatedCounter value={flashcardsReviewed} denominator={flashcardsTotal} />
+                <MotionNumber value={flashcardsReviewed} denominator={flashcardsTotal} />
               </strong>
               <span className="haven-stat-meta mono-num">SM-2 reviewed</span>
             </div>
-          </SpatialCard>
+          </MotionCard>
 
-          <SpatialCard
+          <MotionCard
             as="button"
             type="button"
+            popIn
+            staggerIndex={3}
             className="haven-stat-card haven-stagger"
             style={{ '--stagger-i': 3 }}
             onClick={() => onNavigate('recovery')}
@@ -332,7 +341,7 @@ export default function OverviewDashboard({
             <div className="haven-stat-bottom">
               <strong className="stat-tile-value">
                 {analytics ? (
-                  <AnimatedCounter value={analytics.recovery_completion_pct} suffix="%" />
+                  <MotionNumber value={analytics.recovery_completion_pct} suffix="%" />
                 ) : (
                   recoveryPct
                 )}
@@ -341,7 +350,7 @@ export default function OverviewDashboard({
                 {analytics?.study_streak_days ? `${analytics.study_streak_days}d streak` : 'Plan progress'}
               </span>
             </div>
-          </SpatialCard>
+          </MotionCard>
         </section>
 
         {/* Row 2: Learning Activity Striped Bar Chart (62%) + Study Progress Donut (38%) */}

@@ -171,7 +171,7 @@ export default function SourcePanel({
                 type="button"
                 role="tab"
                 aria-selected={currentTab === 'cited'}
-                className={`source-tab-btn ${currentTab === 'cited' ? 'active' : ''}`}
+                className={`source-tab-btn motion-btn ${currentTab === 'cited' ? 'active' : ''}`}
                 onClick={() => setActiveTab('cited')}
                 data-testid="source-tab-cited"
               >
@@ -182,7 +182,7 @@ export default function SourcePanel({
               type="button"
               role="tab"
               aria-selected={currentTab === 'all'}
-              className={`source-tab-btn ${currentTab === 'all' ? 'active' : ''}`}
+              className={`source-tab-btn motion-btn ${currentTab === 'all' ? 'active' : ''}`}
               onClick={() => setActiveTab('all')}
               data-testid="source-tab-all"
             >

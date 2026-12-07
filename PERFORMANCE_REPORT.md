@@ -1,28 +1,37 @@
-# Performance & Bundle Report — Workshop AI Ember 3D Edition (`design/workshop-ai-ember-3d`)
+# Performance & Bundle Report — Workshop AI Ember Motion Engine
 
-## 1. Vite Production Bundle Split (`vite build`)
-
-Executed on `vite v6.4.6` after final edits (`3329` modules transformed in **`25.11s`**, exit `0`):
-- **Core Entry & Styles:**
-  - `dist/assets/index-j5rQAo25.js`: **`538.60 kB`** (`167.88 kB` gzip) — preserves lazy chunk architecture (`1,008.64 kB` pre-split baseline).
-  - `dist/assets/index-bzSkMP4y.css`: **`162.37 kB`** (`30.12 kB` gzip).
-  - Self-hosted Variable WOFF2 Fonts: `space-grotesk-latin-wght-normal` (`22.29 kB`), `geist-latin-wght-normal` (`29.40 kB`), `jetbrains-mono-latin-400-normal` (`21.17 kB`).
-- **Lazy Code-Split 3D & View Chunks (`React.lazy`):**
-  - `SpatialCanvasWrapper`: **`847.79 kB`** (`228.42 kB` gzip) — Three.js / React Three Fiber runtime loaded ONLY when non-Essential scenes render (`AI Chat` initial bundle stays WebGL-free).
-  - `SceneMaterials`: `1.28 kB` (`0.64 kB` gzip)
-  - `ThreeHeroScene` (`KnowledgeSculpture`): `2.50 kB` (`1.15 kB` gzip)
-  - `ThreeLoginScene` (`EmberLoginScene`): `2.97 kB` (`1.36 kB` gzip)
-  - `EmberIntelligenceOrb` / `ThreeIntelligenceOrb`: `6.66 kB` (`2.47 kB` gzip)
-  - `ThreeMindMapScene`: `45.18 kB` (`14.39 kB` gzip)
-  - `CartesianChart` (`recharts`): `397.41 kB` (`113.43 kB` gzip)
-  - `MindMapView`: `248.62 kB` (`85.18 kB` gzip) + `15.14 kB` CSS
-  - `EmberButton`: `4.33 kB` (`1.76 kB` gzip)
-  - `LearningStudioView`: `3.92 kB` (`1.65 kB` gzip)
+**Branch:** `feat/ember-motion-engine`  
+**Methodology:** Zero duplicate animation dependencies installed (uses pinned `framer-motion@^15.0.1`, native GPU `@keyframes` / CSS transitions, SVG `pathLength`, and lazy Three.js R3F).
 
 ---
 
-## 2. GPU & Laptop Efficiency Guardrails
+## 1. Post-Final-Edit Vite Build Metrics (`vite v6.4.6`)
 
-- **Instanced Geometry & Zero Heavy Postprocessing:** `EmberLoginScene` renders 34 sculpted copper-amber blades using a single `InstancedMesh` draw call; `EmberIntelligenceOrb` batches up to `72` (`36`/`56` in Balanced/Cinematic) orbital satellites in one `InstancedMesh` draw call and skips real-time multi-pass refraction targets.
-- **Automatic Frame Suspension (`SpatialCanvasWrapper.jsx`, `MotionPreferences.jsx`):** Uses `IntersectionObserver` + `document.visibilityState` to switch R3F `frameloop` to `'demand'` when offscreen or hidden, clamps `dpr` (`1` to `1.75`/`2`), and unmounts WebGL canvases cleanly in `Essential` mode, `--disable-webgl`, or `prefers-reduced-motion: reduce`.
-- **Compositor-Thread Intro:** Upgraded `CinematicIntro` to pure CSS `@keyframes` so WebGL shader compilation never stalls or drops intro transitions.
+Executed after final CSS & component edits (`task-5805`, `3330` modules transformed in **`15.42s`**, exit `0`):
+
+- **Entry Bundle & Global CSS:**
+  - `dist/assets/index-DtQyFWol.js`: **`556.00 kB`** (`174.24 kB` gzip) — lazy-loaded views keep Three.js & Recharts split cleanly (`MotionEngine` adds ~17.4 kB minified / ~6.3 kB gzip vs Ember `c081980` `538.60 kB` baseline).
+  - `dist/assets/index-opj8YOHN.css`: **`173.29 kB`** (`32.21 kB` gzip).
+  - Self-hosted Variable WOFF2 Fonts: `space-grotesk-latin-wght-normal` (`22.29 kB`), `geist-latin-wght-normal` (`29.40 kB`), `jetbrains-mono-latin-400-normal` (`21.17 kB`).
+- **Lazy-Loaded 3D & Studio View Chunks:**
+  - `SpatialCanvasWrapper`: `847.79 kB` (`228.42 kB` gzip) — omitted completely on initial load if `Essential` mode is active.
+  - `CartesianChart` (`recharts`): `397.41 kB` (`113.43 kB` gzip)
+  - `MindMapView`: `248.74 kB` (`85.22 kB` gzip) + `15.14 kB` CSS
+  - `ThreeMindMapScene`: `45.45 kB` (`14.48 kB` gzip)
+  - `ThreeIntelligenceOrb`: `6.77 kB` (`2.50 kB` gzip)
+  - `ThreeLoginScene`: `3.59 kB` (`1.62 kB` gzip)
+  - `ThreeHeroScene`: `2.50 kB` (`1.15 kB` gzip)
+  - `LoginView`: `9.01 kB` (`3.28 kB` gzip)
+  - `OverviewDashboard`: `19.87 kB` (`5.91 kB` gzip)
+  - `QuizLabView`: `15.23 kB` (`5.53 kB` gzip)
+  - `FlashcardsView`: `14.17 kB` (`5.00 kB` gzip)
+  - `RecoveryView`: `15.33 kB` (`5.21 kB` gzip)
+
+---
+
+## 2. Runtime Compositor & Accessibility Efficiency
+
+- **GPU-Only Properties:** All continuous CSS motion uses compositor `transform`, `opacity`, `clip-path`, and SVG `stroke-dashoffset`.
+- **Bounded Particle Limits:** Max `40` `<points>` glints in `EmberLoginScene`, max `72` satellites in `EmberIntelligenceOrb`, and `12` short-lived (`580ms`) DOM sparks inside `ParticleBurst` on genuine completions only.
+- **No ReactFlow Transform Clash:** `08_motion_mindmap_1366.png` verification caught `.react-flow__node` inline coordinate `translate(x, y)` collision during Critic Pass 3 and scoped keyframe transforms exclusively to `.react-flow__node > div`, keeping pan/zoom geometry exact at `60fps`.
+- **Chat Protection:** `AI Chat` initial flow remains WebGL-free with bounded composer height (`752px <= 768px` on `1366×768`).

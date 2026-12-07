@@ -11,7 +11,7 @@ import { fetchAnalytics, generateMindMap } from '../api';
 import SourceCard from './SourceCard';
 import { ConnectedNetworkIllustration } from './bento/Illustrations';
 import GenerationConfig from './studio/GenerationConfig';
-import { useMotionPreferences } from './spatial/MotionPreferences';
+import { useMotionPreferences } from './motion/MotionEngine';
 import { detectWebGLSupport } from './spatial/three/webglCapability';
 
 const ThreeMindMapScene = lazy(() => import('./spatial/three/ThreeMindMapScene'));
@@ -173,7 +173,7 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
-  const { allowHeroWebGL } = useMotionPreferences();
+  const { allowHeroWebGL, allowContinuousMotion } = useMotionPreferences();
   const can3DMindMap = allowHeroWebGL && detectWebGLSupport();
   const [topicMasteryMap, setTopicMasteryMap] = useState({});
 
@@ -424,7 +424,15 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
                 ) : (
                   <ReactFlow
                     nodes={visibleGraph.nodes}
-                    edges={visibleGraph.edges}
+                    edges={visibleGraph.edges.map((edge) => ({
+                      ...edge,
+                      animated:
+                        Boolean(
+                          allowContinuousMotion &&
+                            selectedNode?.id &&
+                            (edge.source === selectedNode.id || edge.target === selectedNode.id)
+                        ),
+                    }))}
                     fitView
                     onNodeClick={(_evt, node) => {
                       setSelectedNode(node.data.raw);

@@ -20,8 +20,22 @@ function LoginSculptureRig({ submitting = false }) {
   const coreRef = useRef(null);
   const haloRef = useRef(null);
   const vortexRef = useRef(null);
+  const glintsRef = useRef(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const { allowContinuousMotion } = useMotionPreferences();
+  const { allowContinuousMotion, effectiveMode } = useMotionPreferences();
+
+  const glintPositions = useMemo(() => {
+    const count = effectiveMode === 'balanced' ? 24 : 40;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      const t = (i / count) * Math.PI * 2;
+      const r = 1.15 + (i % 5) * 0.24;
+      arr[i * 3] = Math.cos(t) * r;
+      arr[i * 3 + 1] = Math.sin(t) * r * 0.86;
+      arr[i * 3 + 2] = -0.3 + ((i % 7) - 3) * 0.14;
+    }
+    return arr;
+  }, [effectiveMode]);
 
   const bladeSpecs = useMemo(() => {
     const count = 34;
@@ -72,6 +86,10 @@ function LoginSculptureRig({ submitting = false }) {
     if (coreRef.current && allowContinuousMotion) {
       coreRef.current.rotation.y += dt * 0.45 * speedMul;
       coreRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.7) * 0.18 + 0.28;
+    }
+    if (glintsRef.current && allowContinuousMotion) {
+      glintsRef.current.rotation.z += dt * 0.18 * speedMul;
+      glintsRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.42) * 0.16;
     }
   });
 
@@ -140,6 +158,26 @@ function LoginSculptureRig({ submitting = false }) {
           <meshStandardMaterial color="#FFB347" roughness={0.28} metalness={0.2} />
         </RoundedBox>
       </Float>
+
+      {/* Bounded Warm Amber Micro-Glints */}
+      {effectiveMode !== 'essential' && (
+        <points ref={glintsRef}>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[glintPositions, 3]}
+            />
+          </bufferGeometry>
+          <pointsMaterial
+            color="#FFB347"
+            size={0.055}
+            sizeAttenuation
+            transparent
+            opacity={submitting ? 0.92 : 0.68}
+            depthWrite={false}
+          />
+        </points>
+      )}
     </group>
   );
 }

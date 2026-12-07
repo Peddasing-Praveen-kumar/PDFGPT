@@ -25,6 +25,7 @@ import {
 } from '../api';
 import { EmptyLibraryIllustration } from './bento/Illustrations';
 import { FloatingDocumentStack } from './spatial/FloatingDocument';
+import { MotionModal } from './motion/MotionEngine';
 
 const PREVIEW_PAGE_SIZE = 20;
 
@@ -319,7 +320,7 @@ export default function DocumentsView({
                 </button>
               </div>
             ) : (
-              filtered.map((doc) => {
+              filtered.map((doc, docIdx) => {
                 const isActive = activeDoc?.doc_id === doc.doc_id;
                 const isInspected = inspectedDoc?.doc_id === doc.doc_id;
                 const isSelectedForMulti =
@@ -328,7 +329,8 @@ export default function DocumentsView({
                 return (
                   <div
                     key={doc.doc_id}
-                    className={`doc-card ${layoutMode === 'grid' ? 'doc-cover-card' : ''} ${isActive ? 'doc-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
+                    style={{ '--motion-stagger-i': Math.min(docIdx, 6) }}
+                    className={`doc-card motion-card-pop ${layoutMode === 'grid' ? 'doc-cover-card' : ''} ${isActive ? 'doc-active doc-card-ember-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
                   >
                     {layoutMode === 'grid' && (
                       <div className={`doc-cover-spine spine-${doc.source_type || 'pdf'}`} aria-hidden="true">
@@ -573,12 +575,12 @@ export default function DocumentsView({
               }
             }}
           >
-            <div className="modal-card">
+            <MotionModal className="modal-card">
               <div className="modal-header">
                 <h2 id="delete-modal-title">Delete Handout?</h2>
                 <button
                   type="button"
-                  className="icon-pill-btn"
+                  className="icon-pill-btn motion-btn"
                   onClick={() => setConfirmDeleteDoc(null)}
                   disabled={Boolean(busyDocId)}
                   aria-label="Close confirmation modal"
@@ -593,7 +595,7 @@ export default function DocumentsView({
               <div className="modal-actions">
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="btn btn-secondary motion-btn"
                   onClick={() => setConfirmDeleteDoc(null)}
                   disabled={Boolean(busyDocId)}
                 >
@@ -601,14 +603,14 @@ export default function DocumentsView({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger"
+                  className="btn btn-danger motion-btn"
                   onClick={handleConfirmDelete}
                   disabled={Boolean(busyDocId)}
                 >
                   {busyDocId === confirmDeleteDoc.doc_id ? 'Deleting…' : 'Confirm Delete'}
                 </button>
               </div>
-            </div>
+            </MotionModal>
           </div>
         )}
       </div>

@@ -1,5 +1,4 @@
 import React, { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig, motion } from 'framer-motion';
 import {
   fetchAnalytics,
   fetchAuthMe,
@@ -24,7 +23,7 @@ import FloatingNav from './components/bento/FloatingNav';
 import StudioSubNav from './components/bento/StudioSubNav';
 import CinematicIntro from './components/bento/CinematicIntro';
 import CommandPalette from './components/CommandPalette';
-import { MotionPreferencesProvider } from './components/spatial/MotionPreferences';
+import { LiquidTransition, MotionPage, MotionProvider } from './components/motion/MotionEngine';
 import { OrbStateProvider } from './components/spatial/OrbStateController';
 import AmbientBackground from './components/spatial/AmbientBackground';
 
@@ -129,6 +128,7 @@ function AppWorkspace() {
   });
   const [studioSubTab, setStudioSubTab] = useState('tutor');
   const [sourceCollapsed, setSourceCollapsed] = useState(false);
+  const [postAuthZoom, setPostAuthZoom] = useState(false);
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -359,6 +359,7 @@ function AppWorkspace() {
       setAuthUser(payload.user);
       setWorkspaceId(payload.user.default_workspace_id);
       activeWorkspaceKeyRef.current = payload.user.default_workspace_id;
+      setPostAuthZoom(true);
     } else {
       activeWorkspaceKeyRef.current = getWorkspaceId();
     }
@@ -758,8 +759,8 @@ function AppWorkspace() {
 
   if (activeView === 'login') {
     return (
-      <MotionConfig reducedMotion="user">
-        <div className="periwinkle-outer-canvas login-canvas-bg">
+      <div className="periwinkle-outer-canvas login-canvas-bg">
+        <MotionPage pageKey="login" variant="fade">
           <Suspense fallback={<ViewLoader />}>
             <LoginView
               authMeta={authMeta}
@@ -767,16 +768,20 @@ function AppWorkspace() {
               onContinueLocal={authMeta.auth_required ? undefined : handleContinueLocalWorkspace}
             />
           </Suspense>
-        </div>
-      </MotionConfig>
+        </MotionPage>
+      </div>
     );
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="periwinkle-outer-canvas">
-        <AmbientBackground />
-        <div className={`creative-app-shell ${activeView === 'chat' ? 'shell-chat-focus' : ''}`}>
+    <div className="periwinkle-outer-canvas">
+      <LiquidTransition
+        active={postAuthZoom}
+        mode="zoom-through"
+        onComplete={() => setPostAuthZoom(false)}
+      />
+      <AmbientBackground />
+      <div className={`creative-app-shell ${activeView === 'chat' ? 'shell-chat-focus' : ''}`}>
           <FloatingNav
             activeView={activeView}
             studioSubTab={studioSubTab}
@@ -868,14 +873,12 @@ function AppWorkspace() {
                 />
               </main>
             ) : (
-              <motion.main
-                key={activeView}
-                className="lazy-view-wrap"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.16 }}
-              >
-                <ViewErrorBoundary
+              <main className="lazy-view-wrap">
+                <MotionPage
+                  pageKey={activeView}
+                  variant={activeView === 'overview' && postAuthZoom ? 'zoom-through' : 'slide'}
+                >
+                  <ViewErrorBoundary
                   resetKey={activeView}
                   onReturnToChat={() => setActiveView('chat')}
                 >
@@ -985,7 +988,8 @@ function AppWorkspace() {
                     )}
                   </Suspense>
                 </ViewErrorBoundary>
-              </motion.main>
+              </MotionPage>
+            </main>
             )}
           </div>
         </div>
@@ -1013,17 +1017,16 @@ function AppWorkspace() {
           onOpenPasteModal={() => setPasteModalOpen(true)}
         />
       </div>
-    </MotionConfig>
   );
 }
 
 export default function App() {
   return (
-    <MotionPreferencesProvider>
+    <MotionProvider>
       <OrbStateProvider>
         <CinematicIntro />
         <AppWorkspace />
       </OrbStateProvider>
-    </MotionPreferencesProvider>
+    </MotionProvider>
   );
 }
