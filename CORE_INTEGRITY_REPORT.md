@@ -1,8 +1,8 @@
-# Protected Core Integrity Report — Workshop AI Ember Motion Engine
+# Protected Core Integrity Report — Workshop AI Reconstruction
 
-**Baseline Commit:** `c081980` (`design/workshop-ai-ember-3d`)  
-**Current Branch:** `feat/ember-motion-engine`  
-**Verification Method:** SHA-256 comparison of all `21` core backend, config, deployment, and API client files against `ember_baseline_manifest.json` -> **`0 / 21` mismatches (`100%` bit-for-bit identical)**.
+**Baseline Commit:** `952ac65` (prior checkpoint `c081980`)  
+**Active Branch:** `design/workshop-ai-premium-reconstruction`  
+**Verification Method:** SHA-256 verification of all `21` protected backend, dependency, deployment, and API client files against `ember_baseline_manifest.json` -> **`21 / 21` unchanged (`0` mismatches)**.
 
 ---
 
@@ -34,12 +34,13 @@
 
 ---
 
-## 2. Database & Account Preservation (`backend/data/workshop_ai.db`)
+## 2. Backend, Unit Test Lock & Database Preservation
 
-- **Preserved Student Accounts:** `aarav@student.edu`, `meera@student.edu`, `24501a05h5@pvpsit.ac.in`, `24510a05h9@pvpsit.ac.in`.
-- **Backend Pytest Parity:** `53 passed` (`1 warning` from upstream `fastapi.telemetry._api`) in `59.55s` (`exit 0`).
-- **Frontend Unit Test Parity:** `12 passed (12)` files / `42 passed (42)` tests in `11.98s` (`exit 0`), with zero modified test files.
-- **Safe Git Rollback:**
+- **Preserved Student Accounts (`backend/data/workshop_ai.db`):** `aarav@student.edu`, `meera@student.edu`, `24501a05h5@pvpsit.ac.in`, `24510a05h9@pvpsit.ac.in`. Zero temporary test accounts or synthetic `Verification Handout.txt` / `Motion Verification Lab.txt` documents remain in `ws_demo_aarav`.
+- **Backend Pytest Regression Suite:** `53 passed, 1 warning in 65.99s` (`exit 0`, executed with workspace `.venv` outside sandbox after DLL sandbox block; single warning is upstream `fastapi.telemetry._api` `DeprecationWarning`).
+- **Original Unit Tests Unmodified:** Zero files in `frontend/src/__tests__/*` were altered or weakened.
+- **Safe Rollback:**
   ```powershell
-  git checkout c081980
+  git checkout 952ac65
   ```
+  *(Or `git checkout c081980` for pre-motion Ember 3D Edition.)*

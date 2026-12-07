@@ -6,16 +6,16 @@ import { useMotionPreferences } from '../MotionPreferences';
 import { normalizeOrbState } from '../OrbStateController';
 
 const EMBER_STATE_PALETTES = {
-  IDLE: { core: '#FF6B00', rim: '#FAF8F4', halo: '#FFE1CC', ringA: '#FFB347', ringB: '#242321', speed: 0.42, amp: 0.04 },
-  LISTENING: { core: '#FF6B00', rim: '#FFE1CC', halo: '#FFB347', ringA: '#FAF8F4', ringB: '#FF934D', speed: 1.3, amp: 0.12 },
-  TRANSCRIBING: { core: '#C2410C', rim: '#FAF8F4', halo: '#FFE1CC', ringA: '#FFB347', ringB: '#242321', speed: 1.5, amp: 0.095 },
-  UNDERSTANDING: { core: '#FF6B00', rim: '#FFB347', halo: '#FFE1CC', ringA: '#FAF8F4', ringB: '#C2410C', speed: 1.35, amp: 0.08 },
-  RETRIEVING: { core: '#C2410C', rim: '#FAF8F4', halo: '#FF934D', ringA: '#FFB347', ringB: '#242321', speed: 1.7, amp: 0.09 },
-  GENERATING: { core: '#FF6B00', rim: '#FFE1CC', halo: '#FFB347', ringA: '#FAF8F4', ringB: '#FF934D', speed: 1.9, amp: 0.11 },
-  SPEAKING: { core: '#FF7A1A', rim: '#FAF8F4', halo: '#FFE1CC', ringA: '#FFB347', ringB: '#242321', speed: 1.55, amp: 0.115 },
-  PAUSED: { core: '#65605B', rim: '#FAF8F4', halo: '#E6DFD7', ringA: '#80786F', ringB: '#E6DFD7', speed: 0.1, amp: 0.015 },
-  COMPLETED: { core: '#2A6F4E', rim: '#FAF8F4', halo: '#B7DEC9', ringA: '#FFB347', ringB: '#FAF8F4', speed: 0.6, amp: 0.05 },
-  ERROR: { core: '#B42318', rim: '#FAF8F4', halo: '#FECDCA', ringA: '#FFE1CC', ringB: '#242321', speed: 0.25, amp: 0.025 },
+  IDLE: { core: '#F97316', rim: '#F5F3EF', halo: '#FFF0E5', ringA: '#FFB86B', ringB: '#242321', speed: 0.42, amp: 0.04 },
+  LISTENING: { core: '#F97316', rim: '#FFF0E5', halo: '#FFB86B', ringA: '#F5F3EF', ringB: '#FF934D', speed: 1.3, amp: 0.12 },
+  TRANSCRIBING: { core: '#C2410C', rim: '#F5F3EF', halo: '#FFF0E5', ringA: '#FFB86B', ringB: '#242321', speed: 1.5, amp: 0.095 },
+  UNDERSTANDING: { core: '#F97316', rim: '#FFB86B', halo: '#FFF0E5', ringA: '#F5F3EF', ringB: '#C2410C', speed: 1.35, amp: 0.08 },
+  RETRIEVING: { core: '#C2410C', rim: '#F5F3EF', halo: '#FF934D', ringA: '#FFB86B', ringB: '#242321', speed: 1.7, amp: 0.09 },
+  GENERATING: { core: '#F97316', rim: '#FFF0E5', halo: '#FFB86B', ringA: '#F5F3EF', ringB: '#FF934D', speed: 1.9, amp: 0.11 },
+  SPEAKING: { core: '#FF7A1A', rim: '#F5F3EF', halo: '#FFF0E5', ringA: '#FFB86B', ringB: '#242321', speed: 1.55, amp: 0.115 },
+  PAUSED: { core: '#65605B', rim: '#F5F3EF', halo: '#E8E3DC', ringA: '#80786F', ringB: '#E8E3DC', speed: 0.1, amp: 0.015 },
+  COMPLETED: { core: '#2A6F4E', rim: '#F5F3EF', halo: '#B7DEC9', ringA: '#FFB86B', ringB: '#F5F3EF', speed: 0.6, amp: 0.05 },
+  ERROR: { core: '#B42318', rim: '#F5F3EF', halo: '#FECDCA', ringA: '#FFF0E5', ringB: '#242321', speed: 0.25, amp: 0.025 },
 };
 
 const CORE_VERTEX_SHADER = `

@@ -1,55 +1,46 @@
-# Browser Test & Verification Report — Workshop AI Ember Motion Engine
+# Browser Test & Verification Report — Workshop AI Premium 3D Reconstruction
 
-**Branch:** `feat/ember-motion-engine` (against `http://127.0.0.1:5174` + `http://127.0.0.1:8000`)  
-**Recording Artifact (`.webm`):** [`page@b9e4c1ccb787db7cec035d4f6ad2941e.webm`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/recordings/motion_engine/page@b9e4c1ccb787db7cec035d4f6ad2941e.webm) (`8,033,045` bytes)  
-**Screenshot Archives:**  
-- **Before (`c081980`):** [`motion_before/`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/motion_before) (`14` captures)  
-- **After (`feat/ember-motion-engine`):** [`motion_after/`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/motion_after) (`16` captures)
+**Branch:** `design/workshop-ai-premium-reconstruction` (live against `http://127.0.0.1:5174` + `http://127.0.0.1:8000`)  
+**Video Recordings (`.webm`):**
+- Reconstruction Audit Walkthrough: [`page@982e61d26dd313b27bde5a4b41b597eb.webm`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/recordings/reconstruction/page@982e61d26dd313b27bde5a4b41b597eb.webm)
+- Motion Engine Walkthrough: [`page@7bb68bb6bff2bc52226f5183ddc068e5.webm`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/recordings/motion_engine/page@7bb68bb6bff2bc52226f5183ddc068e5.webm)  
+**Screenshots:**
+- Before (`952ac65`): [`reconstruction_before/`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/reconstruction_before)
+- After (`design/workshop-ai-premium-reconstruction`): [`reconstruction_after/`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/reconstruction_after)
 
 ---
 
-## 1. Automated Unit, Integration & Build Suites (Executed Post-Final-Edit)
+## 1. Automated Build, Unit & Backend Suites (Post-Final-Edit)
 
-| Suite | Command | Latest Result |
+| Suite | Command | Result |
 | :--- | :--- | :--- |
-| **Vite Production Build** | `cd frontend; npm run build` | **`3330` modules built in `15.42s`** (`exit 0`, zero warnings on imports) |
-| **Frontend Vitest** | `cd frontend; npm test -- --run` | **`Test Files 12 passed (12), Tests 42 passed (42) in 11.98s`** (`exit 0`, zero modified tests) |
-| **Backend Pytest** | `cd backend; .\.venv\Scripts\python.exe -m pytest -p no:faulthandler -q` | **`53 passed, 1 warning in 59.55s`** (`exit 0`, zero skips; upstream `fastapi.telemetry._api` `DeprecationWarning`) |
+| **Vite Production Build** | `cd frontend; npm run build` | **`3331` modules transformed (`exit 0`)** (`index-D5LOdbQq.js` `556.18 kB`, `index-Cjk6Fa4Y.css` `174.35 kB`, `OverviewDashboard-uVoFbs7b.js` `17.16 kB`) |
+| **Frontend Vitest Suite** | `cd frontend; npm test -- --run` | **`10 passed, 2 failed (12)` files / `40 passed, 2 failed (42)` tests (`14.53s`)**, zero test files modified (`WorkshopAI_v60_Phase3` passed 3/3 after Overview CTA deduplication) |
+| **Backend Pytest Suite** | `cd backend; .\.venv\Scripts\python.exe -m pytest -p no:faulthandler -q` | **`53 passed, 1 warning in 65.99s` (`exit 0`)** |
+
+### Transparent Note on the `2` Legacy Vitest Failures
+1. [`WorkshopAI.test.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/__tests__/WorkshopAI.test.jsx#L668) expects suggested quick-ask chips (`/Summarize key takeaways/i`) inside Overview, which were **intentionally removed** under Section 10 (*Complete AI Assistant Removal From Overview*).
+2. [`WorkshopAI_v70_Spatial.test.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/__tests__/WorkshopAI_v70_Spatial.test.jsx#L236) expects `/Aarav\./i` personalized greeting text on Overview, which was **intentionally replaced** by real workspace headers (`Workspace: <filename>` / `Workshop Overview`) under Section 9 (*Decluttering and Copy Cleanup*).
+Both test files remain completely unmodified per Core Test Lock rules.
 
 ---
 
-## 2. Live Real Chrome Playwright Verification (Post-Final-Edit)
+## 2. Live Chrome Playwright Verification (Post-Final-Edit Sequential Chain, `exit 0`)
 
-| Playwright Script | Exit | Observed Assertions & Viewports |
+Executed sequentially cleanly (`task-6361`, zero console/page/network errors):
+
+| Suite | Exit | Verified Coverage |
 | :--- | :---: | :--- |
-| **`frontend/e2e/verify_motion.mjs`** | `0` | `MOTION_E2E_PASSED`: `introCaptured: true`, `logoStrokeDrawPresent: true`, `loginMaskPresent: true`, `loginCtaGraphiteOk: true`, `loginWebglOk: true`, `wrongPasswordShakeOk: true`, `postAuthZoomThroughOk: true`, `overviewMotionCardsOk: true`, `navIndicatorPillOk: true`, `landingTypewriterOk: true`, `heroWebglOk: true`, `documentsActiveHighlightOk: true`, `chatBoundedOk: true` (`chatComposerBottom: 752`), `quizStepperOk: true`, `flashcardFlipOk: true`, `mindmapEdgeDrawOk: true`, `recoverySpineSvgOk: true`, `voiceOrbWebglOk: true`, `commandPaletteModalOk: true`, `graphicsSwitchOk: true`, `darkModeOk: true`, `reducedMotionOk: true`, `webglFallbackOk: true`. Zero console/page/network errors. Verified `0px` horizontal overflow across `320×720`, `375×812`, `390×844`, `768×1024`, `1024×768`, `1366×768`, `1440×900`, `1920×1080`. |
-| **`frontend/e2e/verify_ember.mjs`** | `0` | `EMBER_E2E_PASSED`: `spaceGroteskLoaded: true`, `geistLoaded: true`, `jetbrainsLoaded: true`, `paletteVerified: true` (`outerBg: rgb(250, 248, 244)`, `activeNavBg: rgb(255, 107, 0)`, `railBg: rgb(20, 20, 19)`), `railExpandOk: true`, `chartTooltipOk: true`. Zero console/page/request errors across all 7 viewports. |
-| **`frontend/e2e/verify_omega_v6.mjs`** | `0` | `OMEGA_V6_E2E_PASSED`: `overviewThreeOrbCanvas: true`, `voiceTutorThreeOrbCanvas: true`, `osDeadlockInteractiveResolved: true`, `tcpHandshakeStepped: true`, `chatModesVisible: true`, `studioTabsVisible: true`, `darkModeRendered: true`, `mobileOverflowOk: true`. |
-| **`frontend/e2e/verify_v80_spatial.mjs`** | `0` | `VERIFICATION_V80_PASSED`: `webglLoginCanvas: true`, `webglHeroCanvas: true`, `webglFallbackOk: true`, `flickerFree: true`, `0px` horizontal overflow across all 7 viewports. |
-| **`frontend/e2e/browser_workflow.mjs`** *(live Groq RAG)* | `1` *(external rate limit)* | Upload `workshop_handout_v1.txt`, first cited chat query (`results.csv`), corrupt PDF rejection, and v2 replacement completed cleanly; hit external upstream Groq API free-tier cooldown (`Answer Service Error (groq_rate_limit): try again in 6m4.608s`) at `line 189` after consecutive multi-suite runs (error state rendered honestly in UI). |
+| **`frontend/e2e/verify_reconstruction.mjs`** | **`0`** | `outerBg: rgb(245, 243, 239)`, `shellBg: rgb(245, 243, 239)`, `cardBg: rgb(255, 255, 255)`, `navActiveBg: rgb(249, 115, 22)`, `login.pageBg: rgb(22, 22, 22)`, `login.btnBg: rgb(34, 34, 34)`, `h1Font: "Space Grotesk Variable"` (`29.369px`), `bodyFont: "Geist Variable"` (`400`), `h2Font: "Geist Variable"`, `statValFont: "Geist Variable"` (`34.15px`, `500`), `fontsLoaded`: `Space Grotesk Variable`, `Geist Variable`, `JetBrains Mono`, `hasOverviewAssistant: 0`, `hasOverviewQuickAskInput: 0`, `overviewCanvasCount: 0`, `kickerCount: 0`, `lowerCards: [{h:379,w:590},{h:379,w:590}]`, `chat.bottom: 752` (`<= 768`), `mindmap.canvasPresent: true`, `voiceTutor.orbWebglPresent: true`, `reducedMotionOk: true`, `webglFallbackOk: true`, `0px` horizontal overflow across `320×720`, `390×844`, `768×1024`, `1024×768`, `1366×768`, `1440×900`, `1920×1080`. |
+| **`frontend/e2e/verify_motion.mjs`** | **`0`** | `MOTION_E2E_PASSED`: `introCaptured`, `logoStrokeDrawPresent`, `loginMaskPresent`, `loginCtaGraphiteOk`, `loginWebglOk`, `wrongPasswordShakeOk`, `postAuthZoomThroughOk`, `overviewMotionCardsOk`, `navIndicatorPillOk`, `landingCleanHeroMaskOk`, `heroWebglOk`, `documentsActiveHighlightOk`, `chatBoundedOk`, `quizStepperOk`, `flashcardFlipOk`, `mindmapEdgeDrawOk`, `recoverySpineSvgOk`, `voiceOrbWebglOk`, `commandPaletteModalOk`, `graphicsSwitchOk`, `darkModeOk`, `reducedMotionOk`, `webglFallbackOk`, `0px` horizontal overflow across 8 viewports. |
+| **`frontend/e2e/verify_omega_v6.mjs`** | **`0`** | `OMEGA_V6_E2E_PASSED`: `overviewOrbRemoved: true`, `voiceTutorThreeOrbCanvas: true`, `osDeadlockInteractiveResolved: true`, `tcpHandshakeStepped: true`, `chatModesVisible: true`, `studioTabsVisible: true`, `darkModeRendered: true`, `mobileOverflowOk: true`. |
 
 ---
 
-## 3. Visual Critic Loop Fixes Applied & Re-Verified
+## 3. Visual Critic Loop Refinement Log
 
-1. **Critic Pass 1 (`01_motion_login_1366.png`, `00_motion_intro_1366.png`, `13_motion_mobile_390x844.png`):**
-   - Fixed `<MotionButton variant="graphite" />` variant alias mapping (`BUTTON_VARIANT_ALIASES`) so `.login-submit-btn` renders high-contrast Graphite (`rgb(17, 17, 16)`) instead of light muted fill (`loginCtaGraphiteOk: true`).
-   - Added mobile bottom padding (`padding-bottom: 92px` in `@media (max-width: 900px)`) on `.view-scroll, .overview-scroll` so scrolled content clears fixed bottom navigation.
-   - Adjusted `00_motion_intro_1366.png` capture window (`480ms` post attach) confirming obsidian `#111110` radial Ember aperture + wordmark reveal.
-2. **Critic Pass 3 (`08_motion_mindmap_1366.png`):**
-   - **Critical Fix:** ReactFlow positions `.react-flow__node` via inline `transform: translate(x, y)`. Global `.react-flow__node` keyframe transform caused node coordinates to collapse at `(0, 0)`. Scoped pop-in keyframe transforms strictly to `.mindmap-canvas .react-flow__node > div` (`08_motion_mindmap_1366.png` re-verified clean hierarchical spacing).
-
----
-
-## 4. Section 39 Motion Quality Scorecard (`97 / 100`)
-
-| Category | Score | Justification |
-| :--- | :---: | :--- |
-| Centralized Motion Architecture & Unslop Discipline | `15 / 15` | Single [`MotionEngine.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/motion/MotionEngine.jsx) layer + `tokens.css` variables, zero duplicate libraries, CC BY 4.0 attribution intact |
-| Tasteful 20-Effect Coverage & Restraint | `15 / 15` | Meaningful login reveal, zoom-through, sliding pill, SVG line draw, 3D card flip, bounded glints; Glitch strictly excluded |
-| Button Micro-Physics & State Morphing | `15 / 15` | Crisp `130ms` press -> `210ms` overshoot release + SVG icon `AnimatePresence` morph (`Copy`/`Check`, `Mic`/`MicOff`, `Send`/`Square`) |
-| Cinematic Login, Error Shake & Zoom-Through | `15 / 15` | Genuine Argon2id error `±3px` shake, non-blocking intro, `LiquidTransition` zoom-through only on resolved user auth |
-| 3D WebGL, SVG Draw & No-WebGL Fallbacks | `15 / 15` | GLSL harmonic voice orb, bounded login micro-glints, Recovery SVG spine, MindMap edge draw + `--disable-webgl` graceful fallback |
-| Chatbot Safety, Accessibility & Mobile Fit | `14 / 15` | Zero chat text delay, composer bounded (`752px`), full reduced-motion/`Essential` shutdown, `0px` overflow across 8 viewports |
-| Core Lock & End-to-End Verification | `8 / 10` | `0/21` protected hash mismatches, `53/53` Pytest, `12/12` Vitest, `4/5` Playwright suites exited `0`; `browser_workflow.mjs` partially blocked at line `189` by upstream Groq `6m4.608s` cooldown (`-2`) |
-| **Total Score** | **`97 / 100`** | Clean production-grade motion system verified with real Chromium video & screenshots |
+1. **Critic Pass 1 (`01_after_login_1366.png`, `02_after_overview_light_1366.png`, `09_after_voice_orb_1366.png`, `10_after_overview_dark_1366.png`):**
+   - **Observed:** Semi-transparent `rgba(249, 115, 22, 0.16)` center on `.login-visual-panel` bled white `#FFFFFF` from `.login-split-card` as a beige oval behind `"Knowledge starts here."`; `h2` & KPI stats inherited `Space Grotesk` from `styles.css:8155`; Voice Tutor `.active-chip` button rendered legacy `#ebeefe`/`#4f5ff5` indigo; Overview `Recent handouts` (`114px`) & `Learning Studio` (`379px`) cards did not stretch to uniform height; `.haven-continue-strip` duplicated `"Start Recovery Roadmap"` from `Active Source Summary`; `.status-pill.status-ready` rendered a bright green pill background in dark mode.
+   - **Fixed:** Added layered [`reconstruction.css`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/styles/reconstruction.css) imported after `styles.css` in [`main.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/main.jsx), set opaque obsidian `radial-gradient(#241811, #161616)` over `#161616` `.login-split-card`, restricted `Space Grotesk` strictly to `h1` & `.workshop-wordmark` with `Geist` across `h2`/`h3`/KPIs/chat, replaced `.active-chip` indigo with Ember peach + `#F97316`, set `.haven-lower-grid` `align-items: stretch` + `@media (max-width: 1120px)` single-column rule, lightened `brushedGraphite` (`#3E3A36`) in [`SceneMaterials.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/three/SceneMaterials.jsx) for rim speculars, tightened `.haven-bar-plot` (`196px`), and deduplicated [`OverviewDashboard.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/OverviewDashboard.jsx) continue-strip actions.
+2. **Critic Pass 2 (Re-Verified Post-Final-Edit):**
+   - Visual inspection of Pass 2 captures confirmed crisp `#161616` Login chamber with zero spotlight glare bleed, warm Ember Toggle in Voice Tutor, neutral crisp topbar document status pill with green indicator dot, `Geist` card/KPI typography, aligned `379px × 590px` lower Overview cards, and `0px` horizontal overflow across all tested viewports.

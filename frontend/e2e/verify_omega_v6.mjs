@@ -33,7 +33,7 @@ async function run() {
   const consoleErrors = [];
   const summary = {
     baseUrl: BASE_URL,
-    overviewThreeOrbCanvas: false,
+    overviewOrbRemoved: false,
     voiceTutorThreeOrbCanvas: false,
     osDeadlockInteractiveResolved: false,
     tcpHandshakeStepped: false,
@@ -66,17 +66,16 @@ async function run() {
       }
     }
 
-    // 1. Overview Dashboard + Three.js GLSL Orb + Telemetry
-    await page.getByRole('button', { name: /^Overview$/i }).waitFor({ timeout: 10000 });
-    await page.getByRole('button', { name: /^Overview$/i }).click();
-    await page.locator('.three-orb-canvas canvas').first().waitFor({ timeout: 6000 }).catch(() => {});
-    await page.waitForTimeout(500);
-    summary.overviewThreeOrbCanvas = (await page.locator('.three-orb-canvas canvas').count()) >= 1;
+    // 1. Overview Dashboard (Zero AI Orb/Assistant clutter) + Telemetry
+    await page.locator('.overview-greeting-title').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(450);
+    summary.overviewOrbRemoved = (await page.locator('.three-orb-canvas canvas').count()) === 0;
     await assertNoOverflow(page, 'omega_overview_light');
     await page.screenshot({ path: path.join(SHOTS_DIR, '01_omega_overview_light.png') });
 
     // 2. Voice Tutor Room (Full-screen 3D Orb + Waveform + Voice Settings Drawer)
-    await page.getByTestId('overview-open-voice-tutor').click();
+    await page.getByRole('button', { name: /Learning Studio/i }).click();
+    await page.getByRole('menuitem', { name: /Live Voice Tutor/i }).click();
     await page.getByTestId('voice-tutor-room').waitFor({ timeout: 8000 });
     await page.locator('.three-orb-canvas canvas').first().waitFor({ timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(500);

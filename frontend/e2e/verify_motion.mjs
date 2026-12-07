@@ -68,7 +68,7 @@ async function run() {
     postAuthZoomThroughOk: false,
     overviewMotionCardsOk: false,
     navIndicatorPillOk: false,
-    landingTypewriterOk: false,
+    landingCleanHeroMaskOk: false,
     heroWebglOk: false,
     documentsActiveHighlightOk: false,
     chatBoundedOk: false,
@@ -130,7 +130,10 @@ async function run() {
       summary.loginMaskPresent = (await page.locator('.login-hero-copy .motion-text-mask').count()) >= 1;
       summary.loginCtaGraphiteOk = await page
         .getByTestId('login-submit-btn')
-        .evaluate((el) => getComputedStyle(el).backgroundColor === 'rgb(17, 17, 16)');
+        .evaluate((el) => {
+          const bg = getComputedStyle(el).backgroundColor;
+          return bg === 'rgb(34, 34, 34)' || bg === 'rgb(17, 17, 16)';
+        });
       await assertNoOverflow(page, 'login_1366');
       await page.screenshot({ path: path.join(SHOTS_DIR, '01_motion_login_1366.png') });
 
@@ -165,11 +168,11 @@ async function run() {
     await assertNoOverflow(page, 'overview_1366');
     await page.screenshot({ path: path.join(SHOTS_DIR, '02_motion_overview_1366.png') });
 
-    // 4. Landing Tour: 3D Hero Sculpture + Static Decorative Typewriter
+    // 4. Landing Tour: 3D Hero Sculpture + Clean Headline Mask
     await page.getByTitle('View Workshop AI landing tour').click();
     await page.locator('.three-hero-canvas canvas').first().waitFor({ timeout: 5000 }).catch(() => {});
     summary.heroWebglOk = (await page.locator('.three-hero-canvas canvas').count()) >= 1;
-    summary.landingTypewriterOk = (await page.locator('.landing-sample-ticker .motion-typewriter').count()) >= 1;
+    summary.landingCleanHeroMaskOk = (await page.locator('.landing-hero-title .motion-text-mask').count()) >= 1;
     await page.waitForTimeout(820);
     await assertNoOverflow(page, 'landing_1366');
     await page.screenshot({ path: path.join(SHOTS_DIR, '03_motion_landing_1366.png') });
@@ -384,7 +387,7 @@ async function run() {
       'wrongPasswordShakeOk',
       'overviewMotionCardsOk',
       'navIndicatorPillOk',
-      'landingTypewriterOk',
+      'landingCleanHeroMaskOk',
       'heroWebglOk',
       'documentsActiveHighlightOk',
       'chatBoundedOk',

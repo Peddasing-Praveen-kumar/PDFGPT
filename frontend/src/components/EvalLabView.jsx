@@ -20,7 +20,7 @@ export default function EvalLabView({ theme = 'light' }) {
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
   const tickColor = isDark ? '#C4BDB4' : '#65605B';
-  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E6DFD7';
+  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E8E3DC';
 
   useEffect(() => {
     let active = true;
@@ -55,11 +55,9 @@ export default function EvalLabView({ theme = 'light' }) {
       <div className="page-container">
         <div className="page-bento-header eval-technical-header">
           <div>
-            <span className="page-kicker eval-kicker">Retrieval Benchmark &amp; Grounding Audit</span>
             <h1>RAG Evaluation Lab</h1>
             <p className="muted-sm">
-              Reproducible retrieval ranking benchmark across {dataset.length} labeled cases comparing
-              Baseline FAISS, Hybrid (FAISS + BM25 RRF), and Hybrid + Lightweight Reranker.
+              Retrieval benchmark across {dataset.length} labeled cases comparing FAISS, Hybrid RRF, and Reranker
             </p>
           </div>
           <div className="page-head-actions">
@@ -193,14 +191,14 @@ export default function EvalLabView({ theme = 'light' }) {
                       <Bar
                         dataKey="recall_at_1"
                         name="Recall@1"
-                        fill={isDark ? '#FF934D' : '#FF6B00'}
+                        fill={isDark ? '#FF934D' : '#F97316'}
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                       <Bar
                         dataKey="recall_at_3"
                         name="Recall@3"
-                        fill="#FFB347"
+                        fill="#FFB86B"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
@@ -229,7 +227,7 @@ export default function EvalLabView({ theme = 'light' }) {
                       <Bar
                         dataKey="p50_latency_ms"
                         name="Median (p50)"
-                        fill="#FF6B00"
+                        fill="#F97316"
                         radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />

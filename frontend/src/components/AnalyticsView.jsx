@@ -19,7 +19,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
   const tickColor = isDark ? '#C4BDB4' : '#65605B';
-  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E6DFD7';
+  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E8E3DC';
 
   useEffect(() => {
     let active = true;
@@ -39,11 +39,11 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
   const fcData =
     data && data.flashcards_total > 0
       ? [
-          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#FF6B00' },
+          { name: 'Reviewed', value: data.flashcards_reviewed, fill: '#F97316' },
           {
             name: 'Remaining',
             value: Math.max(0, data.flashcards_total - data.flashcards_reviewed),
-            fill: isDark ? '#382416' : '#E6DFD7',
+            fill: isDark ? '#382416' : '#E8E3DC',
           },
         ]
       : [];
@@ -53,11 +53,9 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">Insights &amp; Measured Telemetry</span>
             <h1>Learning Analytics</h1>
             <p className="muted-sm">
-              Transparent metrics computed directly from your recorded recovery steps, quiz scores,
-              and flashcard reviews. Quiz scores reflect tested accuracy rather than guaranteed mastery.
+              Metrics computed from recorded recovery steps, quiz scores, and flashcard reviews
             </p>
           </div>
         </div>
@@ -104,14 +102,14 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                           <Bar
                             dataKey="quiz_avg_pct"
                             name="Quiz Accuracy (%)"
-                            fill="#FF6B00"
+                            fill="#F97316"
                             radius={[8, 8, 0, 0]}
                             isAnimationActive
                           >
                             {data.topic_performance.map((entry, idx) => (
                               <Cell
                                 key={entry.topic}
-                                fill={idx === 0 ? '#FF6B00' : '#FFB347'}
+                                fill={idx === 0 ? '#F97316' : '#FFB86B'}
                               />
                             ))}
                           </Bar>

@@ -341,17 +341,6 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">
-              {subTab === 'tutor'
-                ? 'Guided Personal Tutor'
-                : subTab === 'exam'
-                  ? 'Interactive Exam Coach & Viva'
-                  : subTab === 'podcast'
-                    ? 'Single-Voice Audio Briefing'
-                    : subTab === 'whiteboard'
-                      ? 'Interactive Study Whiteboard'
-                      : 'Editorial Study Sheets'}
-            </span>
             <h1>
               {subTab === 'exam'
                 ? 'Exam Coach & Viva Evaluator'
@@ -362,7 +351,7 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                     : 'AI Tutor & Smart Study Notes'}
             </h1>
             <p className="muted-sm">
-              Adaptive step-by-step tutoring with clearly labeled supplementary notes, plus exportable editorial summaries.
+              Step-by-step tutoring, rubric evaluation, and printable revision sheets
             </p>
             <div className="preview-toggle header-tab-toggle">
               <button

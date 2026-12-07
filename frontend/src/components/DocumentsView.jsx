@@ -180,13 +180,12 @@ export default function DocumentsView({
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">Documents &amp; Library</span>
             <div className="haven-title-with-count">
               <h1>Document Library</h1>
               <span className="pill-subtle mono-num">{documents.length}</span>
             </div>
             <p className="muted-sm">
-              Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and combine multiple handouts in chat.
+              Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and select handouts for chat
             </p>
           </div>
           <div className="page-head-actions">

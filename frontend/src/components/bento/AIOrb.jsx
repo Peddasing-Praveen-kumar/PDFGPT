@@ -69,9 +69,9 @@ export default function AIOrb({
       <svg viewBox="0 0 180 180" className="orb-ribbons-svg" fill="none">
         <defs>
           <radialGradient id="orbInnerGrad" cx="42%" cy="38%" r="60%">
-            <stop offset="0%" stopColor="#FAF8F4" stopOpacity="0.98" />
+            <stop offset="0%" stopColor="#F5F3EF" stopOpacity="0.98" />
             <stop offset="56%" stopColor="#FF934D" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#FF6B00" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="#F97316" stopOpacity="0.96" />
           </radialGradient>
         </defs>
         <circle cx="90" cy="90" r="46" fill="url(#orbInnerGrad)" />
@@ -81,7 +81,7 @@ export default function AIOrb({
           rx="62"
           ry="34"
           transform="rotate(-24 90 90)"
-          stroke="#FFB347"
+          stroke="#FFB86B"
           strokeOpacity="0.9"
           strokeWidth="3.6"
           className="orb-ring ring-a"
@@ -92,7 +92,7 @@ export default function AIOrb({
           rx="58"
           ry="36"
           transform="rotate(34 90 90)"
-          stroke="#FAF8F4"
+          stroke="#F5F3EF"
           strokeOpacity="0.82"
           strokeWidth="3.0"
           className="orb-ring ring-b"

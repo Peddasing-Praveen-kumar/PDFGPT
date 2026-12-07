@@ -16,7 +16,7 @@ import { detectWebGLSupport } from './spatial/three/webglCapability';
 
 const ThreeMindMapScene = lazy(() => import('./spatial/three/ThreeMindMapScene'));
 
-const LIGHT_BRANCH_PALETTE = ['#FFF4EB', '#FAF8F4', '#FFE1CC', '#FFF7E8', '#F3EEE8'];
+const LIGHT_BRANCH_PALETTE = ['#FFF4EB', '#F5F3EF', '#FFF0E5', '#FFF7E8', '#F5F3EF'];
 
 function collectDescendants(rootId, rawEdges) {
   const hidden = new Set();
@@ -98,19 +98,19 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
             : isRoot
               ? isDark
                 ? '#FF934D'
-                : '#FF6B00'
+                : '#F97316'
               : isDark
                 ? accentBg
-                : '#E6DFD7',
+                : '#E8E3DC',
           background: isRoot
             ? isDark
               ? '#C2410C'
-              : '#111110'
+              : '#161616'
             : isDark
               ? '#1B1917'
               : accentBg,
           color: isRoot
-            ? '#FAF8F4'
+            ? '#F5F3EF'
             : isDark
               ? '#F6F3EE'
               : '#242321',
@@ -282,10 +282,9 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">Visual Knowledge Graph</span>
             <h1>Interactive Concept Mind Map</h1>
             <p className="muted-sm">
-              Inspect documented relationships (solid borders) separately from AI-inferred links (dashed amber). Select any node to read source citations.
+              Inspect documented relationships (solid borders) separately from AI-inferred links (dashed amber)
             </p>
           </div>
           <ConnectedNetworkIllustration className="page-banner-art" />
@@ -439,11 +438,11 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
                       setActiveCitation(node.data.raw?.citations?.[0] || null);
                     }}
                   >
-                    <Background color={isDark ? '#2A2622' : '#E6DFD7'} gap={18} size={1.2} />
+                    <Background color={isDark ? '#2A2622' : '#E8E3DC'} gap={18} size={1.2} />
                     <MiniMap
-                      nodeColor={isDark ? '#FF934D' : '#FF6B00'}
+                      nodeColor={isDark ? '#FF934D' : '#F97316'}
                       maskColor={isDark ? 'rgba(15, 14, 13, 0.72)' : 'rgba(243, 238, 232, 0.6)'}
-                      style={{ backgroundColor: isDark ? '#151412' : '#FAF8F4' }}
+                      style={{ backgroundColor: isDark ? '#151412' : '#F5F3EF' }}
                     />
                     <Controls />
                   </ReactFlow>

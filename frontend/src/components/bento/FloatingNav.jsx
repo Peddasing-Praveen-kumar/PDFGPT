@@ -37,6 +37,7 @@ import {
 import WorkshopLogo from './WorkshopLogo';
 import {
   GRAPHICS_MODES,
+  MotionIcon,
   MotionModal,
   MotionNavIndicator,
   OMEGA_QUALITY_TIERS,
@@ -578,7 +579,9 @@ export default function FloatingNav({
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             <span className="haven-rail-icon-box">
-              {theme === 'dark' ? <Sun size={17} strokeWidth={1.65} /> : <Moon size={17} strokeWidth={1.65} />}
+              <MotionIcon iconKey={theme === 'dark' ? 'sun' : 'moon'}>
+                {theme === 'dark' ? <Sun size={17} strokeWidth={1.65} /> : <Moon size={17} strokeWidth={1.65} />}
+              </MotionIcon>
             </span>
             {railExpanded && (
               <span className="haven-rail-label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>

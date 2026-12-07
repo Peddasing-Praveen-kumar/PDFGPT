@@ -203,11 +203,9 @@ export default function ConceptLabView({ activeDoc, documents = [], modelId }) {
       <div className="page-container">
         <div className="page-bento-header surface-white-soft">
           <div>
-            <span className="page-kicker">Deterministic Interactive Simulations</span>
             <h1>Interactive Concept Labs</h1>
             <p className="muted-sm">
-              Experiment deterministically with Networking CIDR math, Regression &amp; missing-value cleaning (<code>dropna</code>),
-              and Algorithm traversal steppers — independent of LLM availability.
+              Deterministic CIDR subnetting, Regression <code>dropna</code> cleanup, and Graph BFS/DFS traversal steppers
             </p>
           </div>
           <div className="page-head-actions">
@@ -360,7 +358,7 @@ export default function ConceptLabView({ activeDoc, documents = [], modelId }) {
                       cx={cx}
                       cy={cy}
                       r={i === regression.usable.length - 1 ? 6 : 4.2}
-                      fill={pt.hp === 0 ? '#b42318' : i === regression.usable.length - 1 ? '#ffb347' : '#ff6b00'}
+                      fill={pt.hp === 0 ? '#b42318' : i === regression.usable.length - 1 ? '#ffb86b' : '#f97316'}
                     />
                   );
                 })}

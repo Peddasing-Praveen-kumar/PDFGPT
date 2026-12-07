@@ -92,24 +92,25 @@ export default function LoginView({
           </div>
 
           <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
-            <span className="login-universe-tag">Workshop AI · Ember 3D Edition</span>
             <h1>
-              <MotionText variant="mask" delayMs={120}>Knowledge starts here.</MotionText>
+              <MotionText variant="mask" delayMs={380}>Knowledge starts here.</MotionText>
             </h1>
             <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
-            <p>Your notes. Your progress. Your learning space.</p>
           </div>
 
           {useThreeLogin ? (
-            <div className="login-three-wrap">
+            <div className="login-three-wrap login-3d-entrance">
               <Suspense fallback={loginSpatialFallback}>
                 <ThreeLoginScene fallback={loginSpatialFallback} submitting={submitting} />
               </Suspense>
-              <div className="login-spatial-pill-row" aria-label="Workspace highlights">
-                <span className="login-micro-badge">PDF &amp; TXT</span>
-                <span className="login-micro-badge">Cited Q&amp;A</span>
-                <span className="login-micro-badge">SM-2 Review</span>
-                <span className="login-micro-badge">Argon2id Private</span>
+              <div className="login-quiet-caption mono-num" aria-label="Workspace highlights">
+                <span>PDF &amp; TXT</span>
+                <span>·</span>
+                <span>Cited Q&amp;A</span>
+                <span>·</span>
+                <span>SM-2 Review</span>
+                <span>·</span>
+                <span>Argon2id Private</span>
               </div>
             </div>
           ) : (
@@ -244,6 +245,7 @@ export default function LoginView({
               aria-busy={submitting}
               className="login-submit-btn login-stagger-item"
               style={{ '--login-step': 4 }}
+              mountSweepDelayMs={860}
               icon={<Lock size={15} />}
               iconKey={submitting ? 'submitting' : mode === 'register' ? 'register' : 'signin'}
               trailingIcon={!submitting ? <ArrowRight size={15} /> : null}

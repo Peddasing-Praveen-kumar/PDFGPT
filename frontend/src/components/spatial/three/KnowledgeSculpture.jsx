@@ -23,8 +23,8 @@ function KnowledgeSculptureRig() {
 
   const slabs = useMemo(
     () => [
-      { pos: [-1.48, 0.38, -0.34], rot: [0.14, 0.38, -0.14], color: '#FAF8F4', size: [1.02, 1.32, 0.072] },
-      { pos: [1.46, -0.18, -0.3], rot: [-0.14, -0.44, 0.14], color: '#FFE1CC', size: [0.98, 1.24, 0.072] },
+      { pos: [-1.48, 0.38, -0.34], rot: [0.14, 0.38, -0.14], color: '#F5F3EF', size: [1.02, 1.32, 0.072] },
+      { pos: [1.46, -0.18, -0.3], rot: [-0.14, -0.44, 0.14], color: '#FFF0E5', size: [0.98, 1.24, 0.072] },
       { pos: [0.76, -0.84, -0.52], rot: [0.24, -0.2, 0.1], color: '#3A3632', size: [1.14, 0.78, 0.072] },
     ],
     []
@@ -50,7 +50,7 @@ function KnowledgeSculptureRig() {
   return (
     <group ref={rootRef}>
       <EmberStudioLighting intensityScale={1.08} />
-      <pointLight position={[0.2, 1.4, 2.6]} intensity={1.45} color="#FF6B00" distance={9} />
+      <pointLight position={[0.2, 1.4, 2.6]} intensity={1.45} color="#F97316" distance={9} />
 
       {/* Outer Translucent Sculpted Amber-Glass Shell + Warm Inner Lattice Core */}
       <Float speed={allowContinuousMotion ? 1.55 : 0} rotationIntensity={0.22} floatIntensity={0.28}>
@@ -62,8 +62,8 @@ function KnowledgeSculptureRig() {
           <mesh rotation={[0.4, 0.6, 0.2]}>
             <icosahedronGeometry args={[0.42, 0]} />
             <meshStandardMaterial
-              color="#FFB347"
-              emissive="#FF6B00"
+              color="#FFB86B"
+              emissive="#F97316"
               emissiveIntensity={0.5}
               roughness={0.2}
               metalness={0.35}
@@ -93,7 +93,7 @@ function KnowledgeSculptureRig() {
           rotationIntensity={0.12}
         >
           <RoundedBox args={c.size} radius={0.07} smoothness={3} position={c.pos} rotation={c.rot}>
-            {c.color === '#FAF8F4' ? (
+            {c.color === '#F5F3EF' ? (
               <CeramicPorcelainMaterial />
             ) : c.color === '#242321' ? (
               <BrushedGraphiteMaterial />

@@ -47,12 +47,13 @@ export function MotionProvider({ children }) {
   );
 }
 
-export function LightSweep({ trigger = 'hover', className = '' }) {
+export function LightSweep({ trigger = 'hover', delayMs = 120, className = '' }) {
   const { allowContinuousMotion } = useMotionPreferences();
   if (IS_TEST_ENV || !allowContinuousMotion) return null;
   return (
     <span
       className={`motion-light-sweep motion-light-sweep--${trigger} ${className}`}
+      style={{ '--motion-sweep-delay': `${delayMs}ms` }}
       aria-hidden="true"
     />
   );
@@ -103,6 +104,7 @@ export function MotionButton({
   icon = null,
   trailingIcon = null,
   sweep = true,
+  mountSweepDelayMs = null,
   className = '',
   children,
   ...rest
@@ -127,6 +129,9 @@ export function MotionButton({
       {...rest}
     >
       {children}
+      {mountSweepDelayMs !== null && (
+        <LightSweep trigger="mount" delayMs={mountSweepDelayMs} />
+      )}
     </EmberButtonBase>
   );
 }
@@ -344,7 +349,7 @@ export function MotionProgress({ value = 0, label = '', className = '' }) {
 export function AnimatedLine({
   d = 'M 12 0 L 12 100',
   viewBox = '0 0 24 100',
-  stroke = 'var(--brand-orange, #FF6B00)',
+  stroke = 'var(--brand-orange, #F97316)',
   strokeWidth = 2.5,
   delayMs = 80,
   durationMs = 520,
@@ -458,9 +463,9 @@ export function LiquidTransition({
       >
         <defs>
           <radialGradient id="emberLiquidGlow" cx="50%" cy="46%" r="58%">
-            <stop offset="0%" stopColor="#FFB347" stopOpacity="0.95" />
-            <stop offset="45%" stopColor="#FF6B00" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#FAF8F4" stopOpacity="0" />
+            <stop offset="0%" stopColor="#FFB86B" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#F97316" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#F5F3EF" stopOpacity="0" />
           </radialGradient>
         </defs>
         <circle cx="720" cy="450" r="540" fill="url(#emberLiquidGlow)" />

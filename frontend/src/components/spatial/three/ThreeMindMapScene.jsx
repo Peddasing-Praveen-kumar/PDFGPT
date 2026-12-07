@@ -63,7 +63,7 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
               <Line
                 key={e.id || `${e.source}-${e.target}`}
                 points={[pA, pB]}
-                color={isConnectedToSelected ? '#FF6B00' : inferred ? '#FFB347' : '#C2410C'}
+                color={isConnectedToSelected ? '#F97316' : inferred ? '#FFB86B' : '#C2410C'}
                 lineWidth={isConnectedToSelected ? 2.6 : inferred ? 1.2 : 1.8}
                 dashed={inferred || isConnectedToSelected}
                 dashScale={isConnectedToSelected ? 3.5 : 4}
@@ -79,15 +79,15 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
           const isInferred = Boolean(n.supplementary || n.evidence_kind === 'inferred');
           const mastery = n.masteryStatus;
           const color = isSelected
-            ? '#FF6B00'
+            ? '#F97316'
             : mastery === 'weak'
               ? '#B42318'
               : mastery === 'mastered'
                 ? '#2A6F4E'
                 : isInferred
-                  ? '#FFB347'
+                  ? '#FFB86B'
                   : isRoot
-                    ? '#FF6B00'
+                    ? '#F97316'
                     : '#242321';
 
           return (

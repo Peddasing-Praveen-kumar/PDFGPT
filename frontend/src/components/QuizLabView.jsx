@@ -330,10 +330,9 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">Interactive Assessment Studio</span>
             <h1>Smart Quiz Lab</h1>
             <p className="muted-sm">
-              Generate 1 to 50 grounded questions across MCQ, Multi-Select, True/False, Fill-Blank, Short Answer, Scenario &amp; Code with server-side Exam key protection.
+              Generate 1 to 50 grounded questions across MCQ, Multi-Select, True/False, Fill-Blank, Short Answer, Scenario, and Code
             </p>
           </div>
           <QuizTrophyIllustration className="page-banner-art" />

@@ -46,7 +46,7 @@ export default function WorkshopLogo({
             cy="0"
             r="11.2"
             className="logo-aperture-draw"
-            stroke="#FF6B00"
+            stroke="#F97316"
             strokeWidth="1.8"
             strokeDasharray="19 8"
           />
@@ -58,7 +58,7 @@ export default function WorkshopLogo({
               x2="0"
               y2={idx % 2 === 0 ? '-17.5' : '-16.6'}
               transform={`rotate(${deg})`}
-              stroke={idx % 2 === 0 ? '#FF6B00' : 'currentColor'}
+              stroke={idx % 2 === 0 ? '#F97316' : 'currentColor'}
               strokeOpacity={idx % 2 === 0 ? '0.95' : '0.45'}
               strokeWidth={idx % 2 === 0 ? '1.9' : '1.3'}
               strokeLinecap="round"
@@ -66,9 +66,9 @@ export default function WorkshopLogo({
           ))}
           <polygon
             points="0,-5.4 5.4,0 0,5.4 -5.4,0"
-            fill="#FF6B00"
+            fill="#F97316"
           />
-          <circle cx="0" cy="0" r="1.9" fill={inverted ? '#111110' : '#FAF8F4'} />
+          <circle cx="0" cy="0" r="1.9" fill={inverted ? '#161616' : '#F5F3EF'} />
         </g>
       </svg>
       {showWordmark && (

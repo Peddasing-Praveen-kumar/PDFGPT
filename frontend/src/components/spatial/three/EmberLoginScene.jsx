@@ -96,7 +96,7 @@ function LoginSculptureRig({ submitting = false }) {
   return (
     <group ref={stageRef}>
       <EmberStudioLighting intensityScale={1.05} />
-      <pointLight position={[0, -0.3, 1.8]} intensity={1.9} color="#FF6B00" distance={7} />
+      <pointLight position={[0, -0.3, 1.8]} intensity={1.9} color="#F97316" distance={7} />
 
       {/* Architectural Radial Amber-Copper Blade Vortex */}
       <instancedMesh ref={vortexRef} args={[null, null, bladeSpecs.length]}>
@@ -142,7 +142,7 @@ function LoginSculptureRig({ submitting = false }) {
           position={[-1.4, -0.18, 0.06]}
           rotation={[0.14, 0.28, -0.24]}
         >
-          <meshStandardMaterial color="#FFE1CC" roughness={0.38} metalness={0.05} />
+          <meshStandardMaterial color="#FFF0E5" roughness={0.38} metalness={0.05} />
         </RoundedBox>
       </Float>
 
@@ -155,7 +155,7 @@ function LoginSculptureRig({ submitting = false }) {
           position={[1.22, 0.36, 0.28]}
           rotation={[-0.1, -0.4, 0.12]}
         >
-          <meshStandardMaterial color="#FFB347" roughness={0.28} metalness={0.2} />
+          <meshStandardMaterial color="#FFB86B" roughness={0.28} metalness={0.2} />
         </RoundedBox>
       </Float>
 
@@ -169,7 +169,7 @@ function LoginSculptureRig({ submitting = false }) {
             />
           </bufferGeometry>
           <pointsMaterial
-            color="#FFB347"
+            color="#FFB86B"
             size={0.055}
             sizeAttenuation
             transparent

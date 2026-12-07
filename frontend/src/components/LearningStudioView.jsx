@@ -116,12 +116,11 @@ export default function LearningStudioView({
       <div className="page-container">
         <header className="haven-page-header">
           <div>
-            <span className="page-kicker">Learning Studio</span>
             <h1>Learning Studio</h1>
             <p className="muted-sm">
               {activeDoc
-                ? `Active source: ${activeDoc.filename} (${activeDoc.passage_count} indexed passages). Choose a focused practice mode.`
-                : 'Choose a practice workflow backed by your uploaded handouts and spaced recall history.'}
+                ? `Active source: ${activeDoc.filename} (${activeDoc.passage_count} passages indexed)`
+                : 'Practice workflows grounded in your uploaded handouts and spaced recall history'}
             </p>
           </div>
           {analyticsData && (

@@ -72,10 +72,9 @@ export default function DiagnosticsView({ modelId, onSelectModel }) {
       <div className="page-container">
         <div className="page-bento-header surface-white-soft">
           <div>
-            <span className="page-kicker">Provider &amp; Reliability Telemetry</span>
             <h1>API Intelligence Console</h1>
             <p className="muted-sm">
-              Sanitized connection status, verified Groq account model catalog, rate-limit headers, and circuit-breaker state. Credentials and uploaded documents are never exposed.
+              Connection status, verified Groq model catalog, rate-limit headers, and circuit-breaker state
             </p>
           </div>
           <div className="page-head-actions">

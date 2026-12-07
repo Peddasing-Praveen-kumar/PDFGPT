@@ -195,10 +195,9 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">Interactive Catch-Up Roadmap</span>
             <h1>Missed Workshop Recovery</h1>
             <p className="muted-sm">
-              Turn missed session notes into a milestone roadmap scaled cleanly to your time budget.
+              Turn missed session notes into a milestone roadmap scaled to your study schedule
             </p>
           </div>
           <RecoveryJourneyIllustration className="page-banner-art" />
@@ -522,7 +521,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                   <AnimatedLine
                     d="M 12 4 L 12 96"
                     viewBox="0 0 24 100"
-                    stroke="var(--brand-orange, #FF6B00)"
+                    stroke="var(--brand-orange, #F97316)"
                     strokeWidth={2}
                     durationMs={560}
                     className="roadmap-spine-svg"

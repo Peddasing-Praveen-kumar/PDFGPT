@@ -1,0 +1,148 @@
+/* Workshop AI — Ember Spatial Reconstruction Layer
+ * Enforces exact Section 7 palette, Section 8 selective display/Geist typography,
+ * calm obsidian login framing, aligned Overview cards, and zero legacy purple/green accents.
+ */
+
+/* Section 8: Strict Selective Display Typography */
+h1,
+.workshop-wordmark,
+.landing-hero-title,
+.login-hero-copy h1,
+.haven-page-header h1,
+.overview-greeting-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+h2,
+h3,
+.md-heading,
+.flashcard-content,
+.login-auth-header h2,
+.spatial-ring-center strong,
+.score-tile-face strong,
+.cube-face-label {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+}
+
+.stat-tile-value,
+.kpi-value {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.diag-value,
+.gen-exact-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Topbar Handout Status Pill: Crisp Architectural Border + Emerald Verified Icon Only */
+.status-pill.status-ready {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.status-pill.status-ready .status-icon {
+  color: var(--verified);
+}
+
+html[data-theme='dark'] .status-pill.status-ready {
+  background: var(--surface-subtle);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+/* Remove Legacy Indigo/Periwinkle Toggle Fill (Voice Studio Toggle etc.) */
+.active-chip {
+  background: var(--brand-peach) !important;
+  border-color: var(--brand-orange) !important;
+  color: var(--brand-orange-ink) !important;
+}
+
+html[data-theme='dark'] .active-chip {
+  background: rgba(249, 115, 22, 0.18) !important;
+  border-color: var(--brand-orange) !important;
+  color: var(--brand-amber) !important;
+}
+
+/* Calm Opaque Obsidian Login Chamber — Zero White Bleed Spotlight */
+.login-split-card {
+  background: var(--deep-black, #161616);
+}
+
+.login-visual-panel {
+  background: radial-gradient(circle at 50% 62%, #241811 0%, #161616 58%);
+  color: #f5f3ef;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.three-hero-canvas {
+  height: 248px;
+  background: radial-gradient(circle at 52% 48%, rgba(255, 240, 229, 0.72), rgba(245, 243, 239, 0.45));
+}
+
+/* Graphite Dark #222222 Primary Submit & Action Button */
+.btn-graphite,
+.ember-graphite {
+  background: #222222;
+  color: #ffffff;
+  border-color: #222222;
+}
+
+.btn-graphite:hover:not(:disabled),
+.ember-graphite:hover:not(:disabled) {
+  background: #333333;
+  box-shadow: 0 10px 24px rgba(34, 34, 34, 0.24);
+}
+
+/* Overview Proportions & Equal-Height Lower Cards */
+.haven-bar-plot {
+  height: 196px;
+}
+
+.haven-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.haven-lower-grid .haven-list-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+@media (max-width: 1120px) {
+  .haven-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ember-spotlight-card h2,
+.ember-spotlight-card h3 {
+  color: #ffffff;
+}
+
+/* Chat Composer Polish */
+.composer-box {
+  transition: border-color 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard);
+}
+
+.composer-box:focus-within {
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
+}
+
+.composer-input {
+  color: var(--text);
+  padding: 6px 8px;
+  font-size: 0.96rem;
+  line-height: 1.5;
+}

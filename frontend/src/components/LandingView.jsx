@@ -78,25 +78,9 @@ export default function LandingView({
         <section className="landing-hero-bento">
           <div className="landing-hero-surface">
             <div className="landing-hero-copy">
-              <span className="bento-eyebrow-pill">
-                <BookOpen size={13} />
-                <span>Your knowledge. A new dimension.</span>
-              </span>
-
               <h1 className="landing-hero-title">
                 <MotionText variant="mask">Learn from the workshops you missed.</MotionText>
               </h1>
-              <div className="landing-sample-ticker">
-                <MotionText
-                  variant="typewriter"
-                  phrases={[
-                    'Sample: Parse workshop PDFs & code labs',
-                    'Sample: Cite exact page & chunk evidence',
-                    'Sample: Generate quizzes & spaced flashcards',
-                  ]}
-                />
-              </div>
-
               <p className="landing-hero-lead">
                 Turn lab manuals, PDF handouts, and workshop notes into verifiable answers,
                 structured catch-up plans, quizzes, and interactive concept practice.

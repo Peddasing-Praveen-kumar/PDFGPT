@@ -25,7 +25,7 @@ export default function MathCurveChart({ diagramSpec = {} }) {
             type="monotone"
             dataKey="y"
             name={diagramSpec.series_a || 'Series A'}
-            stroke="#FF6B00"
+            stroke="#F97316"
             strokeWidth={2.4}
             dot={{ r: 3 }}
           />

@@ -303,10 +303,9 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
       <div className="page-container">
         <div className="haven-page-header">
           <div>
-            <span className="page-kicker">Spaced Active Recall (SM-2)</span>
             <h1>Flashcards &amp; Spaced Repetition</h1>
             <p className="muted-sm">
-              Generate 1 to 100 deduplicated cards from your notes, study with a layered 3D card deck, and track SM-2 intervals without resetting prior progress.
+              Generate 1 to 100 recall cards from your notes and schedule SM-2 review intervals
             </p>
           </div>
           <FlashcardDeckIllustration className="page-banner-art" />

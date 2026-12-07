@@ -96,10 +96,10 @@ export default function SpatialLab3DScene({
 
       if (lab === 'subnet') {
         const nodes = [
-          { label: 'Client Host', x: -2.1, y: 0.2, z: -0.6, color: '#FFE1CC' },
-          { label: `Gateway ${subnetData?.network || 'Subnet'}`, x: 0, y: 0.7, z: 0.4, color: '#FF6B00' },
-          { label: 'Switch Core', x: 2.0, y: 0.1, z: -0.5, color: '#FFB347' },
-          { label: `Broadcast`, x: 0.1, y: -0.9, z: 1.4, color: '#FAF8F4' },
+          { label: 'Client Host', x: -2.1, y: 0.2, z: -0.6, color: '#FFF0E5' },
+          { label: `Gateway ${subnetData?.network || 'Subnet'}`, x: 0, y: 0.7, z: 0.4, color: '#F97316' },
+          { label: 'Switch Core', x: 2.0, y: 0.1, z: -0.5, color: '#FFB86B' },
+          { label: `Broadcast`, x: 0.1, y: -0.9, z: 1.4, color: '#F5F3EF' },
         ];
         const links = [
           [0, 1],
@@ -150,7 +150,7 @@ export default function SpatialLab3DScene({
           const ny = ((pt.mpg - 22) / 12) * 1.4;
           const nz = ((idx % 3) - 1) * 0.55;
           const pr = project(nx, ny, nz, w, h, yaw, pitch);
-          ctx.fillStyle = '#FF6B00';
+          ctx.fillStyle = '#F97316';
           ctx.beginPath();
           ctx.arc(pr.sx, pr.sy, 5.5 * pr.scale, 0, Math.PI * 2);
           ctx.fill();
@@ -187,14 +187,14 @@ export default function SpatialLab3DScene({
         Object.entries(coords).forEach(([k, xyz]) => {
           const p = project(...xyz, w, h, yaw, pitch);
           const visited = traversalOrder.includes(k);
-          ctx.fillStyle = visited ? '#FF6B00' : '#FFFFFF';
+          ctx.fillStyle = visited ? '#F97316' : '#FFFFFF';
           ctx.strokeStyle = '#242321';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, 14 * p.scale, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = visited ? '#111110' : '#242321';
+          ctx.fillStyle = visited ? '#161616' : '#242321';
           ctx.font = '700 12px Space Grotesk Variable, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';

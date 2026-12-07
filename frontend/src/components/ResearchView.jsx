@@ -91,10 +91,9 @@ export default function ResearchView({ activeDoc }) {
       <div className="page-container">
         <div className="page-bento-header surface-white-soft">
           <div>
-            <span className="page-kicker">External Public APIs &amp; Technical Glossary</span>
             <h1>Research &amp; Glossary Explorer</h1>
             <p className="muted-sm">
-              Look up peer-reviewed DOIs, preprints, and reference books via SSRF-hardened official APIs, or define workshop terms against your uploaded notes first.
+              Search peer-reviewed DOIs, preprints, and textbooks via official scholarly APIs
             </p>
           </div>
         </div>

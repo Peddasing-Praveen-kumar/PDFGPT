@@ -445,13 +445,11 @@ export default function LessonPlayer({
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header accent-banner-indigo">
+        <div className="haven-page-header">
           <div>
-            <span className="page-kicker kicker-light">OMEGA Synchronized Classroom</span>
-            <h1>Audio-Visual Lesson Studio</h1>
-            <p className="muted-banner">
-              Step-by-step diagrams paired with speech narration, OS deadlock simulators, TCP packet
-              timelines, normalization walkthroughs, and grounded checkpoints.
+            <h1>Visual Lesson Studio</h1>
+            <p className="muted-sm">
+              Synchronized diagrams with OS deadlock simulators, TCP packet timelines, and database checkpoints
             </p>
           </div>
         </div>

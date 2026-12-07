@@ -1,37 +1,34 @@
-# Performance & Bundle Report — Workshop AI Ember Motion Engine
+# Performance & Bundle Report — Workshop AI Premium 3D Reconstruction
 
-**Branch:** `feat/ember-motion-engine`  
-**Methodology:** Zero duplicate animation dependencies installed (uses pinned `framer-motion@^15.0.1`, native GPU `@keyframes` / CSS transitions, SVG `pathLength`, and lazy Three.js R3F).
-
----
-
-## 1. Post-Final-Edit Vite Build Metrics (`vite v6.4.6`)
-
-Executed after final CSS & component edits (`task-5805`, `3330` modules transformed in **`15.42s`**, exit `0`):
-
-- **Entry Bundle & Global CSS:**
-  - `dist/assets/index-DtQyFWol.js`: **`556.00 kB`** (`174.24 kB` gzip) — lazy-loaded views keep Three.js & Recharts split cleanly (`MotionEngine` adds ~17.4 kB minified / ~6.3 kB gzip vs Ember `c081980` `538.60 kB` baseline).
-  - `dist/assets/index-opj8YOHN.css`: **`173.29 kB`** (`32.21 kB` gzip).
-  - Self-hosted Variable WOFF2 Fonts: `space-grotesk-latin-wght-normal` (`22.29 kB`), `geist-latin-wght-normal` (`29.40 kB`), `jetbrains-mono-latin-400-normal` (`21.17 kB`).
-- **Lazy-Loaded 3D & Studio View Chunks:**
-  - `SpatialCanvasWrapper`: `847.79 kB` (`228.42 kB` gzip) — omitted completely on initial load if `Essential` mode is active.
-  - `CartesianChart` (`recharts`): `397.41 kB` (`113.43 kB` gzip)
-  - `MindMapView`: `248.74 kB` (`85.22 kB` gzip) + `15.14 kB` CSS
-  - `ThreeMindMapScene`: `45.45 kB` (`14.48 kB` gzip)
-  - `ThreeIntelligenceOrb`: `6.77 kB` (`2.50 kB` gzip)
-  - `ThreeLoginScene`: `3.59 kB` (`1.62 kB` gzip)
-  - `ThreeHeroScene`: `2.50 kB` (`1.15 kB` gzip)
-  - `LoginView`: `9.01 kB` (`3.28 kB` gzip)
-  - `OverviewDashboard`: `19.87 kB` (`5.91 kB` gzip)
-  - `QuizLabView`: `15.23 kB` (`5.53 kB` gzip)
-  - `FlashcardsView`: `14.17 kB` (`5.00 kB` gzip)
-  - `RecoveryView`: `15.33 kB` (`5.21 kB` gzip)
+**Branch:** `design/workshop-ai-premium-reconstruction`  
+**Build Tooling:** `vite v6.4.6` production bundle (`npm run build`)
 
 ---
 
-## 2. Runtime Compositor & Accessibility Efficiency
+## 1. Post-Final-Edit Bundle Metrics
 
-- **GPU-Only Properties:** All continuous CSS motion uses compositor `transform`, `opacity`, `clip-path`, and SVG `stroke-dashoffset`.
-- **Bounded Particle Limits:** Max `40` `<points>` glints in `EmberLoginScene`, max `72` satellites in `EmberIntelligenceOrb`, and `12` short-lived (`580ms`) DOM sparks inside `ParticleBurst` on genuine completions only.
-- **No ReactFlow Transform Clash:** `08_motion_mindmap_1366.png` verification caught `.react-flow__node` inline coordinate `translate(x, y)` collision during Critic Pass 3 and scoped keyframe transforms exclusively to `.react-flow__node > div`, keeping pan/zoom geometry exact at `60fps`.
-- **Chat Protection:** `AI Chat` initial flow remains WebGL-free with bounded composer height (`752px <= 768px` on `1366×768`).
+Executed after final component and CSS edits (`3331 modules transformed` in **`9.94s`**, exit `0`):
+
+| Asset / Chunk | Minified Size | Gzip Size | Notes |
+| :--- | :---: | :---: | :--- |
+| `dist/assets/index-D5LOdbQq.js` | `556.18 kB` | `174.28 kB` | Shared React + Motion shell |
+| `dist/assets/index-Cjk6Fa4Y.css` | `174.35 kB` | `32.11 kB` | Includes `tokens.css`, `styles.css`, and `reconstruction.css` |
+| `dist/assets/OverviewDashboard-uVoFbs7b.js` | **`17.16 kB`** | **`4.81 kB`** | **Reduced from `19.87 kB` (`5.91 kB` gzip)** after Overview AI Assistant removal |
+| `dist/assets/LoginView-DXwb2nrr.js` | `8.86 kB` | `3.25 kB` | Calm login split panel |
+| `dist/assets/ThreeLoginScene-ByCjHPyc.js` | `3.59 kB` | `1.62 kB` | Lazy-loaded 3D login sculpture (`40` max glints, `1` instanced turbine draw call) |
+| `dist/assets/ThreeHeroScene-dF2SIVo3.js` | `2.50 kB` | `1.16 kB` | Lazy-loaded landing 3D hero sculpture |
+| `dist/assets/ThreeIntelligenceOrb-hlGm_Kyi.js` | `6.77 kB` | `2.50 kB` | Lazy-loaded exclusively inside Voice Tutor room (zero mount cost on Overview) |
+| `dist/assets/SpatialCanvasWrapper-ByFujqK4.js` | `847.79 kB` | `228.42 kB` | Lazy WebGL runtime; skipped in `Essential` mode & `prefers-reduced-motion` |
+| `dist/assets/CartesianChart-CdzEntKp.js` | `397.41 kB` | `113.43 kB` | Lazy Recharts module |
+| `dist/assets/MindMapView-3sNhAl2k.js` | `248.62 kB` | `85.18 kB` | Lazy ReactFlow module (`+15.14 kB` CSS) |
+
+Self-hosted WOFF2 subsets loaded cleanly:
+- `geist-latin-wght-normal` (`29.40 kB`), `space-grotesk-latin-wght-normal` (`22.29 kB`), `jetbrains-mono-latin-400-normal` (`21.17 kB`).
+
+---
+
+## 2. Runtime Performance & WebGL Restraint
+
+- **Zero Overview WebGL Overhead:** Removing the AI Assistant & `AIOrb` from Overview cut the Overview initial render down to `0` `<canvas>` contexts (`overviewCanvasCount: 0`), freeing GPU memory for dedicated studio rooms (`Voice Tutor`, `Landing`, `Concept Labs`).
+- **Compositor-Only Transitions:** Continuous CSS motion uses GPU-composited `transform`, `opacity`, `clip-path`, and SVG `stroke-dashoffset`.
+- **Chatbot Performance Protection:** `AI Chat` keeps WebGL unmounted, disables staggered chat text delays, and bounds the composer (`bottom: 752px <= 768px` viewport height on `1366×768`).

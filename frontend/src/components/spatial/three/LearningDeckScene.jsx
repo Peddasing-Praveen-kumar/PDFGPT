@@ -32,7 +32,7 @@ function LearningDeckRig() {
           <BrushedGraphiteMaterial />
         </RoundedBox>
         <RoundedBox args={[1.38, 0.92, 0.06]} radius={0.07} smoothness={3} position={[0.04, 0.06, 0]} rotation={[0.1, 0.08, -0.03]}>
-          <meshStandardMaterial color="#FFE1CC" roughness={0.36} metalness={0.06} />
+          <meshStandardMaterial color="#FFF0E5" roughness={0.36} metalness={0.06} />
         </RoundedBox>
         <RoundedBox args={[1.38, 0.92, 0.065]} radius={0.07} smoothness={3} position={[0.08, 0.12, 0.16]} rotation={[0.06, -0.05, 0.02]}>
           <CeramicPorcelainMaterial />

@@ -5,21 +5,15 @@ import {
   AudioLines,
   BookOpen,
   BrainCircuit,
-  CheckCircle2,
   ClipboardPaste,
   FileText,
   GitBranch,
   GraduationCap,
   Layers,
-  MessageSquareText,
-  Send,
-  Sparkles,
   Target,
   Upload,
 } from 'lucide-react';
 import { fetchAnalytics } from '../api';
-import { useSpeechRecognition } from '../utils/speechController';
-import AIOrb from './bento/AIOrb';
 import { MotionCard, MotionNumber, MotionText } from './motion/MotionEngine';
 import ProgressRing from './spatial/ProgressRing';
 import WeeklyActivityChart from './spatial/WeeklyActivityChart';
@@ -31,62 +25,21 @@ function formatDocDate(iso) {
   return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function buildOverviewStarters(activeDoc) {
-  if (!activeDoc) return [];
-  const passages = Array.isArray(activeDoc.passages) ? activeDoc.passages : [];
-  if (passages.length === 0) {
-    return [
-      `Summarize key takeaways from ${activeDoc.filename}`,
-      'What deliverables or exercises are required?',
-      'Explain core concepts step by step',
-    ];
-  }
-  const prompts = [`Summarize key takeaways from ${activeDoc.filename}`];
-  const firstSec = passages.find((p) => p.section_title && p.section_title.length >= 5)?.section_title;
-  if (firstSec) {
-    prompts.push(`What is covered in ${firstSec.replace(/^#+\s*/, '')}?`);
-  }
-  const textSample = passages.slice(0, 30).map((p) => p.text || '').join('\n').toLowerCase();
-  if (/submit|results\.csv|summary\.pdf|deliverable/i.test(textSample)) {
-    prompts.push('What deliverables or exercises are required?');
-  } else if (/dropna|linearregression|plt\.|ospf|vlan|subnet|socket/i.test(textSample)) {
-    prompts.push('What core code snippets or commands appear in these notes?');
-  } else {
-    prompts.push('Explain the main concepts and steps covered here');
-  }
-  return prompts.slice(0, 3);
-}
-
-const DOC_TINTS = ['sage', 'lavender', 'sand'];
+const DOC_TINTS = ['amber', 'peach', 'stone'];
 
 export default function OverviewDashboard({
   activeDoc,
   documents,
-  modelId = 'openai/gpt-oss-20b',
   analyticsData,
   analyticsLoading = false,
-  isAsking = false,
-  isUploading = false,
-  userName = '',
   onNavigate,
   onSelectStudioTab,
-  onQuickAsk,
   onTriggerUpload,
   onOpenPasteModal,
 }) {
   const [localAnalytics, setLocalAnalytics] = useState(null);
   const [localLoading, setLocalLoading] = useState(analyticsData === undefined);
-  const [quickQuestion, setQuickQuestion] = useState('');
   const reqSeqRef = React.useRef(0);
-
-  const mic = useSpeechRecognition({
-    language: 'en',
-    onFinalTranscript: (transcript) => {
-      if (transcript) {
-        setQuickQuestion((prev) => (prev.trim() ? `${prev.trimEnd()} ${transcript}` : transcript));
-      }
-    },
-  });
 
   useEffect(() => {
     if (analyticsData !== undefined) return undefined;
@@ -132,7 +85,6 @@ export default function OverviewDashboard({
   const latestRecPct =
     latestTotalCount > 0 ? Math.round((latestDoneCount / latestTotalCount) * 100) : 0;
 
-  // Honest progress visualization using Ember orange + amber + graphite ramp
   let donutTitle = 'Study progress';
   let donutTotalLabel = 'No activity yet';
   let donutPct = 0;
@@ -143,16 +95,16 @@ export default function OverviewDashboard({
     donutTotalLabel = `${latestDoneCount}/${latestTotalCount} steps`;
     donutPct = latestRecPct;
     donutSegments = [
-      { label: 'Completed steps', count: latestDoneCount, color: '#FF6B00' },
-      { label: 'Remaining steps', count: Math.max(0, latestTotalCount - latestDoneCount), color: '#E6DFD7' },
+      { label: 'Completed steps', count: latestDoneCount, color: '#F97316' },
+      { label: 'Remaining steps', count: Math.max(0, latestTotalCount - latestDoneCount), color: '#E8E3DC' },
     ];
   } else if (flashcardsTotal > 0) {
     donutTitle = 'Flashcard Deck Progress';
     donutTotalLabel = `${flashcardsReviewed}/${flashcardsTotal} cards`;
     donutPct = Math.round((flashcardsReviewed / flashcardsTotal) * 100);
     donutSegments = [
-      { label: 'Reviewed cards', count: flashcardsReviewed, color: '#FF6B00' },
-      { label: 'Due / unreviewed', count: Math.max(0, flashcardsTotal - flashcardsReviewed), color: '#FFB347' },
+      { label: 'Reviewed cards', count: flashcardsReviewed, color: '#F97316' },
+      { label: 'Due / unreviewed', count: Math.max(0, flashcardsTotal - flashcardsReviewed), color: '#FFB86B' },
     ];
   } else if (documents.length > 1) {
     const pdfCount = documents.filter((d) => d.source_type === 'pdf').length;
@@ -162,72 +114,31 @@ export default function OverviewDashboard({
     donutTotalLabel = `${documents.length} sources`;
     donutPct = 100;
     donutSegments = [
-      { label: 'PDF handouts', count: pdfCount, color: '#FF6B00' },
-      { label: 'TXT notes', count: txtCount, color: '#FFB347' },
+      { label: 'PDF handouts', count: pdfCount, color: '#F97316' },
+      { label: 'TXT notes', count: txtCount, color: '#FFB86B' },
       { label: 'Pasted text', count: pastedCount, color: '#C2410C' },
     ].filter((s) => s.count > 0);
   }
 
   const totalDonutUnits = donutSegments.reduce((acc, s) => acc + s.count, 0);
 
-  const handleQuickSubmit = (e) => {
-    e.preventDefault();
-    const q = quickQuestion.trim();
-    if (!q || !activeDoc) return;
-    setQuickQuestion('');
-    if (onQuickAsk) {
-      onQuickAsk(q);
-    } else {
-      onNavigate('chat');
-    }
-  };
-
-  const handleOrbVoice = () => {
-    if (!activeDoc) {
-      onTriggerUpload();
-      return;
-    }
-    mic.toggle();
-  };
-
-  const orbState = !activeDoc
-    ? 'disabled'
-    : mic.listening
-      ? 'listening'
-      : isAsking || mic.status === 'processing'
-        ? 'processing'
-        : mic.error
-          ? 'error'
-          : 'idle';
-
   const weakTopic =
     (analytics?.topic_performance || []).find((tp) => Number(tp.quiz_avg_pct) < 75) || null;
   const adaptiveAction = analytics?.adaptive_actions?.[0] || null;
-  const recentDocs = documents.slice(0, 3);
-  const starterPrompts = buildOverviewStarters(activeDoc);
+  const recentDocs = documents.slice(0, 4);
 
   return (
     <div className="view-scroll">
-      <div className="haven-overview-page">
-        {/* Clean Editorial Greeting Header */}
-        <div className="haven-greeting-bar">
+      <div className="haven-overview-page overview-reconstructed">
+        {/* Compact Workspace Title Row */}
+        <header className="haven-greeting-bar">
           <div>
             <h1 className="overview-greeting-title">
               <MotionText variant="mask">
-                {userName
-                  ? `Hello, ${userName}`
-                  : activeDoc
-                    ? `Workspace: ${activeDoc.filename}`
-                    : 'Hello, learner'}
+                {activeDoc ? `Workspace: ${activeDoc.filename}` : 'Workshop Overview'}
               </MotionText>
             </h1>
-            <p className="overview-greeting-sub">
-              <span>Master every workshop.</span>{' '}
-              {userName ? `Signed in as ${userName}. ` : ''}
-              {activeDoc
-                ? `Explore ${activeDoc.filename} citations, recovery progress, and active recall.`
-                : 'Explore your knowledge, uploaded handouts, and learning activity.'}
-            </p>
+            <p className="overview-greeting-sub">Master every workshop.</p>
           </div>
 
           <div className="greeting-actions-bar">
@@ -237,12 +148,12 @@ export default function OverviewDashboard({
                 {activeDoc.uploaded_at ? ` · ${formatDocDate(activeDoc.uploaded_at)}` : ''}
               </span>
             ) : (
-              <span className="pill-subtle">Upload PDF or TXT notes to start</span>
+              <span className="pill-subtle">No handout indexed</span>
             )}
           </div>
-        </div>
+        </header>
 
-        {/* Row 1: Spacious White Stat Cards with Small Pastel Circular Icons */}
+        {/* Row 1: Four Focused Metric Cards */}
         <section className="stats-2x2-grid haven-kpi-row" aria-label="Measured learning statistics">
           <MotionCard
             as="button"
@@ -254,8 +165,8 @@ export default function OverviewDashboard({
             onClick={() => onNavigate('documents')}
           >
             <div className="haven-stat-top">
-              <span className="haven-icon-circle tone-sage">
-                <FileText size={15} strokeWidth={1.65} />
+              <span className="haven-icon-circle tone-peach">
+                <FileText size={16} strokeWidth={1.5} />
               </span>
               <span className="stat-tile-label">Uploaded handouts</span>
               <ArrowUpRight size={14} className="tile-arrow-subtle" />
@@ -278,8 +189,8 @@ export default function OverviewDashboard({
             onClick={() => onNavigate('quiz')}
           >
             <div className="haven-stat-top">
-              <span className="haven-icon-circle tone-lavender">
-                <Target size={15} strokeWidth={1.65} />
+              <span className="haven-icon-circle tone-amber">
+                <Target size={16} strokeWidth={1.5} />
               </span>
               <span className="stat-tile-label">Quiz average</span>
               <ArrowUpRight size={14} className="tile-arrow-subtle" />
@@ -293,7 +204,7 @@ export default function OverviewDashboard({
                 )}
               </strong>
               <span className="haven-stat-meta mono-num">
-                {analytics?.quiz_attempts_count ? `${analytics.quiz_attempts_count} attempts` : 'Not tested yet'}
+                {analytics?.quiz_attempts_count ? `${analytics.quiz_attempts_count} attempts` : 'Not tested'}
               </span>
             </div>
           </MotionCard>
@@ -308,8 +219,8 @@ export default function OverviewDashboard({
             onClick={() => onNavigate('flashcards')}
           >
             <div className="haven-stat-top">
-              <span className="haven-icon-circle tone-sand">
-                <Layers size={15} strokeWidth={1.65} />
+              <span className="haven-icon-circle tone-stone">
+                <Layers size={16} strokeWidth={1.5} />
               </span>
               <span className="stat-tile-label">Flashcards</span>
               <ArrowUpRight size={14} className="tile-arrow-subtle" />
@@ -332,8 +243,8 @@ export default function OverviewDashboard({
             onClick={() => onNavigate('recovery')}
           >
             <div className="haven-stat-top">
-              <span className="haven-icon-circle tone-blue">
-                <GraduationCap size={15} strokeWidth={1.65} />
+              <span className="haven-icon-circle tone-peach">
+                <GraduationCap size={16} strokeWidth={1.5} />
               </span>
               <span className="stat-tile-label">Recovery ({recoverySessionsCount})</span>
               <ArrowUpRight size={14} className="tile-arrow-subtle" />
@@ -353,8 +264,100 @@ export default function OverviewDashboard({
           </MotionCard>
         </section>
 
-        {/* Row 2: Learning Activity Striped Bar Chart (62%) + Study Progress Donut (38%) */}
-        <div className="haven-charts-grid bento-col-center">
+        {/* Row 2: Dedicated Continue Learning / Recommended Next Action Banner */}
+        <section
+          className={`haven-card haven-continue-strip ${(weakTopic || adaptiveAction || latestRecovery) ? 'ember-spotlight-card' : 'haven-continue-empty'}`}
+          aria-label="Continue learning and recommended action"
+        >
+          <div className="haven-continue-copy">
+            <span className="haven-tag-quiet">
+              {weakTopic || adaptiveAction
+                ? 'Recommended next'
+                : latestRecovery
+                  ? 'Continue learning'
+                  : activeDoc
+                    ? 'Ready to practice'
+                    : 'Get started'}
+            </span>
+            <h2>
+              {weakTopic
+                ? `Revise ${weakTopic.topic}`
+                : adaptiveAction
+                  ? adaptiveAction.title || adaptiveAction.action
+                  : latestRecovery
+                    ? latestRecovery.topic
+                    : activeDoc
+                      ? `Continue with ${activeDoc.filename}`
+                      : 'Upload workshop notes to begin'}
+            </h2>
+            <p className="muted-sm">
+              {weakTopic
+                ? `${weakTopic.quiz_avg_pct}% accuracy across ${weakTopic.attempts} quiz attempt${weakTopic.attempts === 1 ? '' : 's'}`
+                : adaptiveAction
+                  ? adaptiveAction.reason
+                  : latestRecovery
+                    ? `${latestRecPct}% completed (${latestDoneCount}/${latestTotalCount} steps)`
+                    : activeDoc
+                      ? `${activeDoc.passage_count} passages indexed for chat, recovery roadmaps, quizzes, and flashcards`
+                      : 'Add a PDF handout, TXT file, or pasted lecture notes to populate your workspace'}
+            </p>
+          </div>
+
+          <div className="mini-action-row">
+            {weakTopic || adaptiveAction || latestRecovery ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  if (adaptiveAction?.target_view) {
+                    onNavigate(adaptiveAction.target_view);
+                  } else if (weakTopic) {
+                    onNavigate('quiz');
+                  } else {
+                    onNavigate('recovery');
+                  }
+                }}
+              >
+                <span>{latestRecovery ? 'Continue Plan' : 'Open Action'}</span>
+                <ArrowUpRight size={14} />
+              </button>
+            ) : activeDoc ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onNavigate('chat')}
+                >
+                  <span>Open AI Chat</span>
+                  <ArrowUpRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onNavigate('documents')}
+                >
+                  <span>Inspect Handout</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onTriggerUpload}>
+                  <Upload size={14} />
+                  <span>Upload PDF/TXT</span>
+                </button>
+                {onOpenPasteModal && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenPasteModal}>
+                    <ClipboardPaste size={14} />
+                    <span>Paste Notes</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Row 3: Learning Activity Bar Chart (~62%) + Progress / Source Readiness (~38%) */}
+        <div className="haven-charts-grid">
           <WeeklyActivityChart documents={documents} analytics={analytics} />
 
           <section className="haven-card haven-donut-card" aria-label="Study progress">
@@ -362,7 +365,7 @@ export default function OverviewDashboard({
               <div>
                 <h2>{totalDonutUnits > 0 ? donutTitle : 'Active Source Summary'}</h2>
                 <p className="haven-card-sub">
-                  {totalDonutUnits > 0 ? donutTotalLabel : 'Learning overview'}
+                  {totalDonutUnits > 0 ? donutTotalLabel : 'Workspace readiness'}
                 </p>
               </div>
               {totalDonutUnits > 0 && (
@@ -418,269 +421,135 @@ export default function OverviewDashboard({
               </div>
             ) : (
               <div className="bento-empty-mini">
-                <p>Upload handouts, complete a recovery plan, or review flashcards to populate progress.</p>
+                <p>No progress recorded yet. Activity appears after uploads, recovery milestones, or quizzes.</p>
               </div>
             )}
           </section>
         </div>
 
-        {/* Row 3: Recent Handouts + Learning Studio & Compact AI Assistant Launcher */}
-        <div className="haven-lower-grid bento-col-right">
-          <div className="haven-lower-left">
-            <section className="haven-card haven-list-card" aria-label="Recent handouts">
-              <div className="haven-card-head">
-                <h2>Recent handouts</h2>
-                <button
-                  type="button"
-                  className="text-link-btn"
-                  onClick={() => onNavigate('documents')}
-                >
-                  <span>See all</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
+        {/* Row 4: Clean Two-Column Finish — Recent Handouts + Learning Studio Shortcuts (Zero Assistant Panel) */}
+        <div className="haven-lower-grid">
+          <section className="haven-card haven-list-card" aria-label="Recent handouts">
+            <div className="haven-card-head">
+              <h2>Recent handouts</h2>
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => onNavigate('documents')}
+              >
+                <span>See all</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
 
-              {recentDocs.length > 0 ? (
-                <div className="haven-rows-list">
-                  {recentDocs.map((doc, idx) => {
-                    const isCurrent = activeDoc?.doc_id === doc.doc_id;
-                    const tone = DOC_TINTS[idx % DOC_TINTS.length];
-                    return (
-                      <button
-                        key={doc.doc_id}
-                        type="button"
-                        className={`haven-list-row ${isCurrent ? 'active' : ''}`}
-                        onClick={() => onNavigate('documents')}
-                      >
-                        <span className={`haven-square-icon tone-${tone}`}>
-                          <FileText size={16} strokeWidth={1.6} />
-                        </span>
-                        <span className="haven-row-copy">
-                          <strong>{doc.filename}</strong>
-                          <small className="mono-num">
-                            {doc.source_type?.toUpperCase()} · {doc.passage_count} passages
-                          </small>
-                        </span>
-                        {isCurrent && <span className="haven-active-chip">Active</span>}
-                        <ArrowRight size={15} className="haven-row-arrow" />
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="bento-empty-mini">
-                  <p>No handouts uploaded yet.</p>
-                  <div className="mini-action-row">
-                    <button type="button" className="btn btn-primary btn-sm" onClick={onTriggerUpload}>
-                      <Upload size={13} />
-                      <span>Upload PDF/TXT</span>
-                    </button>
-                    {onOpenPasteModal && (
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenPasteModal}>
-                        <ClipboardPaste size={13} />
-                        <span>Paste Notes</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Dark Graphite Spotlight Next Step / Continue Learning Card */}
-            {(weakTopic || adaptiveAction || latestRecovery) && (
-              <section className="haven-card haven-continue-strip ember-spotlight-card" aria-label="Recommended revision">
-                <div className="haven-continue-copy">
-                  <span className="haven-tag-quiet">
-                    {weakTopic || adaptiveAction ? 'Recommended next' : 'Continue learning'}
-                  </span>
-                  <h3>
-                    {weakTopic
-                      ? `Revise ${weakTopic.topic}`
-                      : adaptiveAction
-                        ? adaptiveAction.title || adaptiveAction.action
-                        : latestRecovery.topic}
-                  </h3>
-                  <p className="muted-sm">
-                    {weakTopic
-                      ? `${weakTopic.quiz_avg_pct}% accuracy across ${weakTopic.attempts} quiz attempt${weakTopic.attempts === 1 ? '' : 's'}.`
-                      : adaptiveAction
-                        ? adaptiveAction.reason
-                        : `${latestRecPct}% completed (${latestDoneCount}/${latestTotalCount} steps)`}
-                  </p>
-                </div>
-                <div className="mini-action-row">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => {
-                      if (weakTopic && activeDoc && onQuickAsk) {
-                        onQuickAsk(`Help me revise ${weakTopic.topic} from my notes`);
-                      } else if (adaptiveAction?.target_view) {
-                        onNavigate(adaptiveAction.target_view);
-                      } else {
-                        onNavigate('recovery');
-                      }
-                    }}
-                  >
-                    <span>{weakTopic && activeDoc ? 'Ask AI Tutor' : 'Open Plan'}</span>
-                    <ArrowUpRight size={14} />
-                  </button>
-                </div>
-              </section>
-            )}
-          </div>
-
-          <div className="haven-lower-right">
-            <section className="haven-card haven-list-card" aria-label="Learning Studio tools">
-              <div className="haven-card-head">
-                <h2>Learning studio</h2>
-                <button
-                  type="button"
-                  className="text-link-btn"
-                  onClick={() => onNavigate('studio_hub')}
-                >
-                  <span>All tools</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-
+            {recentDocs.length > 0 ? (
               <div className="haven-rows-list">
-                <button type="button" className="haven-list-row" onClick={() => onNavigate('quiz')}>
-                  <span className="haven-icon-circle tone-sage">
-                    <BrainCircuit size={15} strokeWidth={1.65} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Quiz Lab</strong>
-                    <small>Deterministic &amp; AI-graded practice</small>
-                  </span>
-                  <ArrowUpRight size={15} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row" onClick={() => onNavigate('flashcards')}>
-                  <span className="haven-icon-circle tone-lavender">
-                    <Layers size={15} strokeWidth={1.65} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Flashcards</strong>
-                    <small>SM-2 active recall cards</small>
-                  </span>
-                  <ArrowUpRight size={15} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row" onClick={() => onNavigate('mindmap')}>
-                  <span className="haven-icon-circle tone-sand">
-                    <GitBranch size={15} strokeWidth={1.65} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Mind Maps</strong>
-                    <small>Connected handout graph</small>
-                  </span>
-                  <ArrowUpRight size={15} className="haven-row-arrow" />
-                </button>
-
-                <button
-                  type="button"
-                  className="haven-list-row"
-                  onClick={() => (onSelectStudioTab ? onSelectStudioTab('tutor') : onNavigate('studio'))}
-                >
-                  <span className="haven-icon-circle tone-blue">
-                    <BookOpen size={15} strokeWidth={1.65} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>AI Tutor</strong>
-                    <small>Exam prep &amp; study notes</small>
-                  </span>
-                  <ArrowUpRight size={15} className="haven-row-arrow" />
-                </button>
+                {recentDocs.map((doc, idx) => {
+                  const isCurrent = activeDoc?.doc_id === doc.doc_id;
+                  const tone = DOC_TINTS[idx % DOC_TINTS.length];
+                  return (
+                    <button
+                      key={doc.doc_id}
+                      type="button"
+                      className={`haven-list-row ${isCurrent ? 'active' : ''}`}
+                      onClick={() => onNavigate('documents')}
+                    >
+                      <span className={`haven-square-icon tone-${tone}`}>
+                        <FileText size={16} strokeWidth={1.5} />
+                      </span>
+                      <span className="haven-row-copy">
+                        <strong>{doc.filename}</strong>
+                        <small className="mono-num">
+                          {doc.source_type?.toUpperCase()} · {doc.passage_count} passages
+                        </small>
+                      </span>
+                      {isCurrent && <span className="haven-active-chip">Active</span>}
+                      <ArrowRight size={15} className="haven-row-arrow" />
+                    </button>
+                  );
+                })}
               </div>
-            </section>
-
-            {/* Compact AI Assistant Quick Launcher (Replaces bloated full-column orb) */}
-            <section className="haven-card haven-assistant-compact" aria-label="AI Assistant quick launcher">
-              <div className="haven-assistant-compact-head">
-                <div className="haven-assistant-orb-mini">
-                  <AIOrb
-                    state={orbState}
-                    size="sm"
-                    caption={mic.listening ? 'Listening…' : isAsking ? 'Retrieving…' : ''}
-                    canListen={Boolean(activeDoc) && !isAsking && !isUploading}
-                    listening={mic.listening}
-                    onUploadClick={onTriggerUpload}
-                    onVoiceClick={handleOrbVoice}
-                    onOpenChatClick={() => onNavigate('chat')}
-                    onOpenVoiceTutorClick={() => onNavigate('voice_tutor')}
-                  />
-                </div>
-                <div className="haven-assistant-compact-copy">
-                  <div className="haven-assistant-title-row">
-                    <MessageSquareText size={15} />
-                    <h2>AI Assistant</h2>
-                    <span className="pill-subtle mono-num">{modelId.split('/').pop()}</span>
-                  </div>
-                  <p className="muted-sm">
-                    {activeDoc ? `Ask about ${activeDoc.filename} or launch Voice Tutor.` : 'Load notes first to ask cited questions.'}
-                  </p>
-                  <div className="mini-action-row">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => onNavigate('voice_tutor')}
-                      data-testid="overview-open-voice-tutor"
-                    >
-                      <AudioLines size={13} /> Voice Tutor
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => onNavigate('lessons')}
-                      data-testid="overview-open-visual-lessons"
-                    >
-                      <Sparkles size={13} /> Visual Lessons
-                    </button>
-                  </div>
-                </div>
+            ) : (
+              <div className="bento-empty-mini">
+                <p>No handouts in your library.</p>
               </div>
+            )}
+          </section>
 
-              {mic.error && <div className="orb-voice-msg">{mic.error}</div>}
+          <section className="haven-card haven-list-card" aria-label="Learning Studio tools">
+            <div className="haven-card-head">
+              <h2>Learning Studio</h2>
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => onNavigate('studio_hub')}
+              >
+                <span>All tools</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
 
-              <form className="orb-quick-form" onSubmit={handleQuickSubmit}>
-                <input
-                  type="text"
-                  className="orb-quick-input"
-                  value={quickQuestion}
-                  onChange={(e) => setQuickQuestion(e.target.value)}
-                  placeholder={activeDoc ? `Ask about ${activeDoc.filename}` : 'Load notes first'}
-                  disabled={!activeDoc || isAsking || isUploading}
-                  aria-label="Quick question to AI Assistant"
-                />
-                <button
-                  type="submit"
-                  className="orb-send-circle"
-                  disabled={!activeDoc || !quickQuestion.trim() || isAsking || isUploading}
-                  aria-label="Send quick question"
-                  title="Ask AI Chat"
-                >
-                  <Send size={14} />
-                </button>
-              </form>
+            <div className="haven-rows-list">
+              <button type="button" className="haven-list-row" onClick={() => onNavigate('quiz')}>
+                <span className="haven-icon-circle tone-peach">
+                  <BrainCircuit size={16} strokeWidth={1.5} />
+                </span>
+                <span className="haven-row-copy">
+                  <strong>Quiz Lab</strong>
+                  <small>Practice and Exam mode tests</small>
+                </span>
+                <ArrowUpRight size={15} className="haven-row-arrow" />
+              </button>
 
-              {starterPrompts.length > 0 && (
-                <div className="orb-suggestions-row">
-                  {starterPrompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      className="orb-suggestion-pill"
-                      disabled={!activeDoc || isAsking || isUploading}
-                      onClick={() => (onQuickAsk ? onQuickAsk(prompt) : onNavigate('chat'))}
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
+              <button type="button" className="haven-list-row" onClick={() => onNavigate('flashcards')}>
+                <span className="haven-icon-circle tone-amber">
+                  <Layers size={16} strokeWidth={1.5} />
+                </span>
+                <span className="haven-row-copy">
+                  <strong>Flashcards</strong>
+                  <small>SM-2 active recall cards</small>
+                </span>
+                <ArrowUpRight size={15} className="haven-row-arrow" />
+              </button>
+
+              <button type="button" className="haven-list-row" onClick={() => onNavigate('mindmap')}>
+                <span className="haven-icon-circle tone-stone">
+                  <GitBranch size={16} strokeWidth={1.5} />
+                </span>
+                <span className="haven-row-copy">
+                  <strong>Mind Maps</strong>
+                  <small>Concept hierarchy graph</small>
+                </span>
+                <ArrowUpRight size={15} className="haven-row-arrow" />
+              </button>
+
+              <button
+                type="button"
+                className="haven-list-row"
+                onClick={() => (onSelectStudioTab ? onSelectStudioTab('tutor') : onNavigate('studio'))}
+              >
+                <span className="haven-icon-circle tone-peach">
+                  <BookOpen size={16} strokeWidth={1.5} />
+                </span>
+                <span className="haven-row-copy">
+                  <strong>AI Tutor</strong>
+                  <small>Exam prep and study notes</small>
+                </span>
+                <ArrowUpRight size={15} className="haven-row-arrow" />
+              </button>
+
+              <button type="button" className="haven-list-row" onClick={() => onNavigate('voice_tutor')}>
+                <span className="haven-icon-circle tone-amber">
+                  <AudioLines size={16} strokeWidth={1.5} />
+                </span>
+                <span className="haven-row-copy">
+                  <strong>Voice Tutor</strong>
+                  <small>Dedicated voice session room</small>
+                </span>
+                <ArrowUpRight size={15} className="haven-row-arrow" />
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </div>
