@@ -1,52 +1,41 @@
-# Verification & Test Report — Workshop AI 7.0 (`design/workshop-ai-v7-spatial`)
+# Verification & Test Report — WorkshopNotes AI OMEGA V6.0 (`feat/workshop-ai-omega-v6`)
 
-## 1. Automated Backend Regression + Security Suite (`pytest`)
+## 1. Automated Backend Suite (`pytest`)
 
-Executed after final edits & DB cleanup (`OMP_NUM_THREADS=1`, `KMP_DUPLICATE_LIB_OK=TRUE`, `-s -p no:faulthandler -q`):
-- **Result:** **`43 passed, 1 warning in 58.37s`** (exit `0`; single warning is upstream `fastapi.telemetry._api` `DeprecationWarning` regarding `opentelemetry._logs`).
-- **Suites Passed (`12` test modules):**
-  - Core & prior feature suites (`39` tests): `test_api.py`, `test_parser.py`, `test_vector_store.py`, `test_real_embeddings.py`, `test_llm_citations.py`, `test_workshop_ai_v3.py`, `test_workshop_ai_v52.py`, `test_phase1_provider_reliability.py`, `test_phase2_rag_accuracy.py`, `test_phase4_whisper_voice.py`, `test_phase5_studio_upgrades.py`, `test_phase6_public_research.py`.
-  - **New v7.0 Auth & Isolation Suite (`backend/tests/test_phase7_auth_security.py`, `4` multi-scenario tests):**
-    1. Argon2id `$argon2id$` hashing verification, timing-equalized rejection of wrong/arbitrary passwords (`401`), production lock on `/api/auth/demo` (`403 demo_disabled`).
-    2. Production `AUTH_REQUIRED=true` fail-closed blocking (`401`) across private routes while Render `/api/health` stays `200 OK` with zero document leakage.
-    3. Strict cross-student isolation (`403` across `/api/documents`, `/api/conversations`, `/api/quiz/attempts`, `/api/flashcards`, `/api/recovery`, `/api/analytics`) & protection of pre-existing unowned `ws_zldo5vp9` (`403` without explicit `/api/auth/claim-workspace`).
-    4. `X-CSRF-Token` validation (`403 csrf_failed`), logout session revocation (`401`), expired session cleanup (`401 session_expired`), and brute-force rate limiting (`429 auth_rate_limited`).
+Executed after final backend edits (`cd backend; .\.venv\Scripts\python.exe -m pytest -p no:faulthandler -q`):
+- **Result:** **`53 passed, 1 warning in 56.09s`** (exit `0`; single warning is upstream `fastapi.telemetry._api` deprecation notice regarding `opentelemetry._logs`).
+- **Suites Covered (`13` test files, zero failures / zero skips):**
+  - Core & prior feature suites (`49` tests): `test_api.py`, `test_parser.py`, `test_vector_store.py`, `test_real_embeddings.py`, `test_llm_citations.py`, `test_workshop_ai_v3.py`, `test_workshop_ai_v52.py`, `test_phase1_provider_reliability.py`, `test_phase2_rag_accuracy.py`, `test_phase4_whisper_voice.py`, `test_phase5_studio_upgrades.py`, `test_phase6_public_research.py`, `test_phase7_auth_security.py`, `test_phase8_custom_generation.py`.
+  - **New OMEGA V6.0 Backend Suite (`backend/tests/test_omega_v6.py`, `4` multi-scenario tests):**
+    1. `test_omega_structured_lesson_os_deadlock_and_malformed_fallback` (`POST /api/lessons/generate` verified `os_deadlock` steps & grounded `tcp_handshake` fallback on malformed JSON).
+    2. `test_omega_visual_generate_and_allowlist_sanitization` (`POST /api/visual/generate` strict allowlist rejection of unsupported visual types & raw `<script>` payloads).
+    3. `test_omega_chat_answer_modes_and_optional_visual` (`POST /api/chat` forwarding `answer_mode="five_mark"` system directive and attaching `visual_spec`).
+    4. `test_omega_exam_coach_podcast_and_tutor_analytics` (`POST /api/exam-coach`, `POST /api/podcast/generate`, `POST /api/tutor/session-event`, and `GET /api/analytics` returning `voice_tutor_sessions_count`, `study_streak_days`, and `mastery_formula`).
 
 ---
 
 ## 2. Automated Frontend Suite & Production Build (`vitest` & `vite build`)
 
-Executed after the final `styles.css` edit (`npm test -- --run` and `npm run build`):
-- **Vitest Result:** **`Test Files 10 passed (10), Tests 33 passed (33) in 14.70s`** (exit `0`).
-  - Existing regression files (`29` tests): `App.test.jsx` (`2`), `WorkshopAI.test.jsx` (`6`), `WorkshopAI_v52.test.jsx` (`6`), `WorkshopAI_v60_Phase1.test.jsx` (`2`), `WorkshopAI_v60_Phase2.test.jsx` (`4`), `WorkshopAI_v60_Phase3.test.jsx` (`3`), `WorkshopAI_v60_Phase4.test.jsx` (`2`), `WorkshopAI_v60_Phase5.test.jsx` (`3`), `WorkshopAI_v60_Phase6.test.jsx` (`1`).
-  - **New v7.0 Spatial & Auth Suite (`frontend/src/__tests__/WorkshopAI_v70_Spatial.test.jsx`, `4` tests):** `LoginView` 3D cube + Show/Hide password + `401` notice + production demo hiding; 2-sided 3D Flashcards rapid clicks + `Space` flip + `Essential` flat fallback; Concept Lab WebGL-unavailable SVG fallback; end-to-end `App` Login -> Aarav Dashboard (`Revise Deadlock`) -> Graphics Quality `immersive` switch -> Sign Out.
-- **Vite Build Result:** Built `2747` modules in **`15.23s`** with zero CSS syntax warnings.
+Executed solo outside parent-dir sandbox scan (`cd frontend; npm test -- --run` and `npm run build`) after final frontend & CSS edits:
+- **Vitest Result:** **`Test Files 12 passed (12), Tests 42 passed (42) in 12.60s`** (exit `0`).
+  - Baseline suites (`37` tests across `11` files): `App.test.jsx` (`2`), `WorkshopAI.test.jsx` (`6`), `WorkshopAI_v52.test.jsx` (`6`), `WorkshopAI_v60_Phase1`..`Phase6` (`15`), `WorkshopAI_v70_Spatial.test.jsx` (`4`), `WorkshopAI_v80_Spatial.test.jsx` (`4`).
+  - **New OMEGA V6.0 Suite (`frontend/src/__tests__/OmegaV6.test.jsx`, `5` tests):**
+    1. `OrbStateController` 10-state normalization + `AnimatedCounter` frame-0 synchronous rendering (`03`, `54%`).
+    2. Interactive `VisualExplanationRenderer` verification (`os_deadlock` `"Release R1"` cycle breaker, `tcp_handshake` step progression, `db_normalization` `UNF->3NF` tabs).
+    3. Synchronized `LessonPlayer` build, Next/Prev step progression, captions, and checkpoint reveal.
+    4. `VoiceTutorView` half-duplex interrupt-to-speak (`speechSynthesis.cancel` before `SpeechRecognition.start`), Voice Settings drawer, query submission, and `POST /api/tutor/session-event` cleanup on `"End Session"`.
+    5. `ChatPanel` 10-mode selector + inline `Visualize`, plus `TutorNotesView` Exam Coach, Audio Briefing (`Narrated using single browser speech voice`), and Whiteboard tabs.
+- **Vite Production Build:** **`3324 modules transformed`**, built cleanly in **`29.52s`** (exit `0`).
 
 ---
 
-## 3. Live Real-Chrome Playwright E2E Verification (`verify_v70_spatial.mjs`)
+## 3. Live Real Chrome Playwright Verification Suites
 
-Executed against live Vite (`http://127.0.0.1:5173`) and live FastAPI (`http://127.0.0.1:8000`) (`Duration: 34s`, exit `0`):
-- **Auth & Isolation Live Flow:** Registered `v7e2e_*` student in browser UI -> verified `newStudentGreeting: "Good morning, E2E Student."` and `newStudentDocCount: 0` (existing `ws_zldo5vp9`/`ws_rg434yr5` isolated), verified `topbarSingleRowDesktop: true`, switched `data-graphics="immersive"`, signed out -> wrong password rejected cleanly (`"Invalid email or password."`, generating the single expected `401` console log), signed back in cleanly.
-- **Live Groq & Regression Checks:**
-  - Uploaded `samples/workshop_handout_v1.txt` inside new authenticated workspace -> live `/api/chat` returned `results.csv` + verified citation (`v1LiveChatAnswerHasResultsCsv: true`).
-  - `ws_zldo5vp9` (`WEEk-8(Linear-D4).pdf`): `"How are missing horsepower values removed?"` -> verified `df.dropna` + `horsepower` + citation (`week8DropnaVerified: true`).
-- **3D Visual & Computed Style Verification:**
-  - `cubeFaceCount: 6`, `fontsLoaded: { outfit: true, plusJakartaSans: true, jetBrainsMono: true }`.
-  - Flashcards 3D front (`07`), mid-flip ~190ms (`08`), and back (`09`): `perspective: "1200px"`, `frontBackface: "hidden"`, `backBackface: "hidden"`, `backOpacity: "1"`, `backBg: "rgb(245, 236, 253)"`, zero text mirroring, `flashcardStillFlippedAfterEvenClicks: true`.
-  - Concept Lab WebGL fallback verified (`conceptLabFallbackVisible: true`); reduced-motion media emulation verified (`reducedMotionAttr: "true"`).
-- **7-Viewport Responsive Overflow Check (`0px` overflow across all viewports for both Login & Overview):**
-  - `320×720`: Login `0px`, Overview `0px`
-  - `390×844`: Login `0px`, Overview `0px`
-  - `768×1024`: Login `0px`, Overview `0px`
-  - `1024×768`: Login `0px`, Overview `0px`
-  - `1366×768`: Login `0px`, Overview `0px`
-  - `1440×900`: Login `0px`, Overview `0px`
-  - `1920×1080`: Login `0px`, Overview `0px`
-- Zero uncaught `pageErrors`, zero unexpected HTTP errors (`failedHttp: []`).
-
----
-
-## 4. Protected Core Hash & DB Check
-
-- `verify_core_hashes_and_clean_db.py`: confirmed **`16/18`** baseline core/config files bit-identical (`CORE_PROTECTION_REPORT.md`), purged only `v7e2e_*` synthetic rows, and preserved user documents (`WEEk-8(Linear-D4).pdf`, `CN Lab Manual (1) (2).pdf`) and active student records cleanly.
+Executed against live FastAPI (`http://127.0.0.1:8000`) and live Vite dev server (`http://127.0.0.1:5174`) after final edits:
+1. **`frontend/e2e/verify_omega_v6.mjs` (`OMEGA_V6_E2E_PASSED`, exit `0`, `0` console/page errors):**
+   - `overviewThreeOrbCanvas: true`, `voiceTutorThreeOrbCanvas: true` (Three.js GLSL Fresnel Orb mounted and rendered via WebGL canvas on both Overview and Voice Tutor Room).
+   - `osDeadlockInteractiveResolved: true` (clicking `Release R1` interactively broke circular wait), `tcpHandshakeStepped: true`, `chatModesVisible: true`, `studioTabsVisible: true`, `darkModeRendered: true`, `mobileOverflowOk: true` (`390×844` zero horizontal overflow).
+2. **`frontend/e2e/verify_v80_spatial.mjs` (`VERIFICATION_V80_PASSED`, exit `0`, `0` console/page errors):**
+   - Verified `0px` horizontal overflow across all 7 required viewports (`320×720`, `375×812`, `390×844`, `768×1024`, `1280×800`, `1366×768`, `1920×1080`), single-row desktop topbar, `webglLoginCanvas: true`, `webglHeroCanvas: true`, `webglFallbackOk: true` (headless `--disable-webgl` graceful fallback), `flickerFree: true` (`["01","0%","—","0/0"]`), and pixel-balanced columns (`centerBottom: 1186, rightBottom: 1186`).
+3. **`frontend/e2e/browser_workflow.mjs` (`status: "PASSED"`, exit `0`, `consoleErrors: 0`, `pageErrors: 0`):**
+   - Live Groq RAG verification: `workshop_handout_v1.txt` (`results.csv` + verbatim passage), failed empty PDF isolation, `workshop_handout_v2.txt` update (`summary.pdf`), ungrounded deadline abstention, SSE `Stream` mode (`Room 312`), multi-doc comparison, `1366×768` (`0px` overflow), and `390×844` (`0px` overflow, `composerBottom: 844`).

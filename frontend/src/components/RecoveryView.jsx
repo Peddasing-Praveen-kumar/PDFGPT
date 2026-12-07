@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Award,
+  CalendarDays,
   CheckCircle2,
   CheckSquare,
   Clock,
@@ -52,7 +53,25 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
   const [objective, setObjective] = useState(
     'Catch up on missed workshop concepts and complete all required deliverables.'
   );
+  const [examDate, setExamDate] = useState(() => {
+    try {
+      return window.localStorage.getItem('workshop_omega_exam_date') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [dailyHoursGoal, setDailyHoursGoal] = useState(1.5);
   const [sessions, setSessions] = useState([]);
+
+  const examCountdown = React.useMemo(() => {
+    if (!examDate) return null;
+    const target = new Date(`${examDate}T23:59:59`);
+    if (Number.isNaN(target.getTime())) return null;
+    const diffDays = Math.max(0, Math.ceil((target.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+    const totalStudyHours = Number((diffDays * dailyHoursGoal).toFixed(1));
+    const sessionsPerWeek = Math.min(7, Math.max(1, diffDays));
+    return { diffDays, totalStudyHours, sessionsPerWeek };
+  }, [dailyHoursGoal, examDate]);
   const [activeSession, setActiveSession] = useState(null);
   const [activeCitation, setActiveCitation] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -346,6 +365,56 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
           )}
 
           {error && <div className="inline-alert-error">{error}</div>}
+
+          <div className="omega-exam-planner-row" data-testid="recovery-exam-planner">
+            <div className="form-grid-2">
+              <div>
+                <label className="field-label" htmlFor="rec-exam-date">
+                  <CalendarDays size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+                  Target Exam / Deadline Date
+                </label>
+                <input
+                  id="rec-exam-date"
+                  type="date"
+                  className="text-input"
+                  value={examDate}
+                  onChange={(e) => {
+                    setExamDate(e.target.value);
+                    try {
+                      window.localStorage.setItem('workshop_omega_exam_date', e.target.value);
+                    } catch {
+                      // Ignore storage failures
+                    }
+                  }}
+                />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="rec-daily-hours">Daily Study Target (hours)</label>
+                <select
+                  id="rec-daily-hours"
+                  className="text-input"
+                  value={dailyHoursGoal}
+                  onChange={(e) => setDailyHoursGoal(Number(e.target.value))}
+                >
+                  <option value={0.5}>0.5 hr / day (Light)</option>
+                  <option value={1}>1.0 hr / day (Steady)</option>
+                  <option value={1.5}>1.5 hrs / day (Balanced)</option>
+                  <option value={2}>2.0 hrs / day (Exam Sprint)</option>
+                  <option value={3}>3.0 hrs / day (Intensive)</option>
+                </select>
+              </div>
+            </div>
+            {examCountdown && (
+              <div className="exam-countdown-banner">
+                <strong>
+                  {examCountdown.diffDays === 0 ? 'Exam Day Today!' : `${examCountdown.diffDays} days remaining`}
+                </strong>
+                <span>
+                  Suggested pace: {Math.round(dailyHoursGoal * 60)} min/day ({examCountdown.totalStudyHours} total planned study hours before deadline).
+                </span>
+              </div>
+            )}
+          </div>
 
           <div className="form-footer-row">
             <button

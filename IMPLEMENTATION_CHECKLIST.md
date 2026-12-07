@@ -1,0 +1,25 @@
+# OMEGA V6.0 Implementation Checklist (`feat/workshop-ai-omega-v6`)
+
+- [x] **Branch & Core Protection:** Branched safely from `65dca51`; all 15 protected RAG/Auth/Storage/Config/Deploy files byte-for-byte unchanged.
+- [x] **3D GLSL Intelligence Core & 10-State Engine (`OrbStateController.jsx`, `ThreeIntelligenceOrb.jsx`, `AIOrb.jsx`):**
+  - [x] Custom Fresnel + vertex wave `ShaderMaterial` + additive `BackSide` glow halo + 3 counter-rotating pearlescent rings + `InstancedMesh` satellites + pointer parallax.
+  - [x] Normalized states: `IDLE`, `LISTENING`, `TRANSCRIBING`, `UNDERSTANDING`, `RETRIEVING`, `GENERATING`, `SPEAKING`, `PAUSED`, `COMPLETED`, `ERROR`.
+  - [x] GPU Quality Tiers (`auto`, `low`, `medium`, `high`, `ultra`) synced cleanly with `Essential`, `Balanced`, `Immersive` & `prefers-reduced-motion: reduce`.
+- [x] **Voice Tutor & Acoustic Visualizer (`VoiceTutorView.jsx`, `speechController.js`, `AudioVisualizer.jsx`):**
+  - [x] Full-screen split Voice Tutor Room (`10`-state Orb, live captions, interactive lesson split pane, voice settings drawer).
+  - [x] Mandatory half-duplex TTS interrupt-to-speak guard (`tts.stop()` before mic/Whisper start).
+  - [x] Genuine Web Audio `AnalyserNode` mic meter + frequency bars with strict `AudioContext.close()` & track teardown on End Session / unmount; honest state-driven animation for `SpeechSynthesis`.
+  - [x] Session logging via `POST /api/tutor/session-event`.
+- [x] **Allowlist Visual Explanation Registry (`VisualExplanationRenderer.jsx`, `omega_studio.py`):**
+  - [x] `os_deadlock` interactive `P1/P2/R1/R2` cycle breaker (`Release R1`, `Release R2`, `Reset Deadlock`).
+  - [x] `tcp_handshake` `SYN / SYN-ACK / ACK` packet stepper & animation toggle.
+  - [x] `db_normalization` (`UNF -> 1NF -> 2NF -> 3NF`), `data_structures` (`Stack/Queue/Array/Sort/BST/Hash`), `network_layers` (OSI stack), `flowchart`, `concept_map`, `sequence`, `timeline`, `comparison_table`, `math_graph` (Recharts) + SVG download.
+- [x] **Synchronized Audio-Visual Lesson Studio (`LessonPlayer.jsx`, `POST /api/lessons/generate`):**
+  - [x] Narrated step playback synced to `useSpeechSynthesis` completion with fallback timer, Play/Pause/Prev/Next/Replay, speed control, Captions toggle, Comprehension Check & Practice Task.
+- [x] **10-Mode Chat, Exam Coach, Audio Briefing, Whiteboard & Countdown (`ChatPanel.jsx`, `TutorNotesView.jsx`, `RecoveryView.jsx`, `MindMapView.jsx`, `FlashcardsView.jsx`, `AnalyticsView.jsx`):**
+  - [x] Chat 10 answer modes + inline **Visualize** + Markdown export + Prev/Next sentence TTS + User edit/resubmit.
+  - [x] Exam Coach (`important_questions`, `five_mark`, `ten_mark`, `viva`, rubric evaluator with `"AI-assisted rubric evaluation"` badge).
+  - [x] Podcast Study Briefing clearly labeled `"Narrated using single browser speech voice"`.
+  - [x] Interactive Canvas Whiteboard (Pen/Highlighter/Eraser, swatches, PNG download, Step-by-Step solver).
+  - [x] Exam Countdown Date & Daily Target planner in Recovery + Voice readout & touch swipe on Flashcards + Analytics-colored Mind Maps.
+- [x] **Unslop Attribution & Zero-Secret Cleanliness:** Damir Sokolovsky (`@heydamir`, CC BY 4.0) attributed in `THIRD_PARTY_NOTICES.md` & `README.md`; `.env` & `*.db` excluded from Git and distributable ZIP.

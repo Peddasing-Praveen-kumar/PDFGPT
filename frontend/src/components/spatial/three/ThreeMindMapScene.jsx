@@ -66,13 +66,18 @@ function MindMapConstellation({ nodes = [], edges = [], selectedNodeId, onSelect
           const isSelected = selectedNodeId === n.id;
           const isRoot = idx === 0 || n.category === 'root';
           const isInferred = Boolean(n.supplementary || n.evidence_kind === 'inferred');
+          const mastery = n.masteryStatus;
           const color = isSelected
             ? '#f3c65d'
-            : isInferred
-              ? '#ffd2ba'
-              : isRoot
-                ? '#5374f4'
-                : '#a5b8ff';
+            : mastery === 'weak'
+              ? '#f97360'
+              : mastery === 'mastered'
+                ? '#34d399'
+                : isInferred
+                  ? '#ffd2ba'
+                  : isRoot
+                    ? '#5374f4'
+                    : '#a5b8ff';
 
           return (
             <group key={n.id} position={pos}>

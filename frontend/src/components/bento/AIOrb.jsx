@@ -1,13 +1,15 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
+import { AudioLines, FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
 import { useMotionPreferences } from '../spatial/MotionPreferences';
 import { detectWebGLSupport } from '../spatial/three/webglCapability';
+import { ORB_STATE_LABELS, normalizeOrbState } from '../spatial/OrbStateController';
+import AudioVisualizer from './AudioVisualizer';
 
 const ThreeIntelligenceOrb = lazy(() => import('../spatial/three/ThreeIntelligenceOrb'));
 
 /**
  * Dimensional Intelligence Orb with translucent glass rings, specular highlight,
- * and strict state gating. Pauses when offscreen, tab hidden, Essential mode, or reduced motion.
+ * GLSL Shader Core in WebGL, live audio meter, and strict state/motion gating.
  */
 export default function AIOrb({
   state = 'idle',
@@ -17,9 +19,15 @@ export default function AIOrb({
   canListen = true,
   listening = false,
   disabled = false,
+  audioLevel = 0,
+  frequencyBins = null,
+  signalSource = 'state',
+  retrievedCount = 0,
+  showWaveform = false,
   onVoiceClick,
   onUploadClick,
   onOpenChatClick,
+  onOpenVoiceTutorClick,
 }) {
   const containerRef = useRef(null);
   const [inView, setInView] = useState(true);
@@ -46,10 +54,12 @@ export default function AIOrb({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  const { allowContinuousMotion, allowWebGLScenes, effectiveMode } = useMotionPreferences();
-  const isPaused = !inView || !tabVisible || state === 'disabled' || !allowContinuousMotion;
-  const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick);
-  const useThreeOrb = size === 'lg' && allowWebGLScenes && detectWebGLSupport();
+  const { allowContinuousMotion, allowHeroWebGL, effectiveMode } = useMotionPreferences();
+  const omegaState = normalizeOrbState(state);
+  const rawStateKey = String(state || 'idle').toLowerCase();
+  const isPaused = !inView || !tabVisible || state === 'disabled' || omegaState === 'PAUSED' || !allowContinuousMotion;
+  const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick || onOpenVoiceTutorClick);
+  const useThreeOrb = (size === 'lg' || size === 'xl') && allowHeroWebGL && detectWebGLSupport();
 
   const svgOrbCore = (
     <div className="orb-core-wrap">
@@ -103,18 +113,30 @@ export default function AIOrb({
   return (
     <div
       ref={containerRef}
-      className={`ai-orb-card ai-orb-${size} orb-state-${state} orb-graphics-${effectiveMode} ${isPaused ? 'orb-paused' : ''}`}
-      data-orb-state={state}
+      className={`ai-orb-card ai-orb-${size} orb-state-${rawStateKey} orb-omega-${omegaState.toLowerCase()} orb-graphics-${effectiveMode} ${isPaused ? 'orb-paused' : ''}`}
+      data-orb-state={rawStateKey}
+      data-omega-orb-state={omegaState}
     >
       {modelLabel && (
         <div className="ai-orb-top-meta">
           <span className="orb-model-pill" title={`Configured Groq model: ${modelLabel}`}>
             {modelLabel}
           </span>
+          {retrievedCount > 0 && (
+            <span className="orb-retrieved-pill" title="Retrieved verified passages">
+              {retrievedCount} sources
+            </span>
+          )}
         </div>
       )}
 
       <div className="ai-orb-stage" aria-hidden="true">
+        {(listening || omegaState === 'LISTENING' || omegaState === 'SPEAKING') && (
+          <div className="orb-ripples">
+            <span className="orb-ripple r1" />
+            <span className="orb-ripple r2" />
+          </div>
+        )}
         <div className="orb-ambient-dots">
           <span className="orb-dot d1" />
           <span className="orb-dot d2" />
@@ -124,16 +146,31 @@ export default function AIOrb({
 
         {useThreeOrb ? (
           <Suspense fallback={svgOrbCore}>
-            <ThreeIntelligenceOrb state={state} fallback={svgOrbCore} />
+            <ThreeIntelligenceOrb
+              state={omegaState}
+              audioLevel={audioLevel}
+              minHeight={size === 'xl' ? 236 : 148}
+              fallback={svgOrbCore}
+            />
           </Suspense>
         ) : (
           svgOrbCore
         )}
       </div>
 
-      {caption && (
+      {(showWaveform || omegaState !== 'IDLE') && (
+        <AudioVisualizer
+          orbState={omegaState}
+          audioLevel={audioLevel}
+          frequencyBins={frequencyBins}
+          signalSource={signalSource}
+          compact={size !== 'xl'}
+        />
+      )}
+
+      {(caption || omegaState !== 'IDLE') && (
         <div className="ai-orb-caption" role="status" aria-live="polite">
-          <span>{caption}</span>
+          <span>{caption || ORB_STATE_LABELS[omegaState]}</span>
         </div>
       )}
 
@@ -174,6 +211,18 @@ export default function AIOrb({
               title="Open AI Chat"
             >
               <MessageSquareText size={18} />
+            </button>
+          )}
+
+          {onOpenVoiceTutorClick && (
+            <button
+              type="button"
+              className="orb-circle-btn orb-circle-light"
+              onClick={onOpenVoiceTutorClick}
+              aria-label="Open Live Voice Tutor"
+              title="Live Voice Tutor"
+            >
+              <AudioLines size={18} />
             </button>
           )}
         </div>

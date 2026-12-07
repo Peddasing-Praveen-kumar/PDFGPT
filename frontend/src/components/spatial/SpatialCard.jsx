@@ -9,7 +9,7 @@ import { useMotionPreferences } from './MotionPreferences';
 export default function SpatialCard({
   as = 'div',
   className = '',
-  maxTilt = 4.5,
+  maxTilt = 5.5,
   disabled = false,
   children,
   onPointerMove,

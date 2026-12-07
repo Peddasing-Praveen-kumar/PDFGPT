@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Filter, Layers, Lightbulb, Loader2, RotateCw, Shuffle } from 'lucide-react';
+import { Filter, Layers, Lightbulb, Loader2, RotateCw, Shuffle, Volume2, VolumeX } from 'lucide-react';
 import {
   cancelGenerationJob,
   fetchFlashcards,
@@ -10,6 +10,7 @@ import {
 import SourceCard from './SourceCard';
 import { FlashcardDeckIllustration } from './bento/Illustrations';
 import { useMotionPreferences } from './spatial/MotionPreferences';
+import { useSpeechSynthesis } from '../utils/speechController';
 import GenerationConfig, {
   loadStudioPrefs,
   saveStudioPrefs,
@@ -58,6 +59,8 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
   const [isReviewing, setIsReviewing] = useState(false);
   const [error, setError] = useState(null);
   const [jobProgress, setJobProgress] = useState(null);
+  const touchStartXRef = useRef(null);
+  const fcTts = useSpeechSynthesis({ language });
   const activeJobIdRef = useRef(null);
 
   useEffect(() => {
@@ -442,7 +445,27 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               </div>
             </div>
 
-            <div className="flashcard-3d-stage" data-testid="flashcard-3d-stage">
+            <div
+              className="flashcard-3d-stage"
+              data-testid="flashcard-3d-stage"
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const startX = touchStartXRef.current;
+                const endX = e.changedTouches?.[0]?.clientX ?? null;
+                touchStartXRef.current = null;
+                if (startX === null || endX === null || visibleCards.length <= 1) return;
+                const dx = endX - startX;
+                if (Math.abs(dx) >= 48) {
+                  setFlipped(false);
+                  setShowHint(false);
+                  setIdx((prev) =>
+                    dx < 0 ? (prev + 1) % visibleCards.length : (prev - 1 + visibleCards.length) % visibleCards.length
+                  );
+                }
+              }}
+            >
               {visibleCards.length > 2 && <div className="fc-stack-layer fc-stack-2" aria-hidden="true" />}
               {visibleCards.length > 1 && <div className="fc-stack-layer fc-stack-1" aria-hidden="true" />}
               <button
@@ -482,8 +505,8 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               </button>
             </div>
 
-            {current.hint && !flipped && (
-              <div className="flashcard-hint-bar">
+            <div className="flashcard-hint-bar">
+              {current.hint && !flipped && (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -492,8 +515,28 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                   <Lightbulb size={13} />
                   <span>{showHint ? 'Hide Hint' : 'Show Hint'}</span>
                 </button>
-              </div>
-            )}
+              )}
+              {fcTts.supported && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    if (fcTts.isSpeaking) {
+                      fcTts.stop();
+                    } else {
+                      const sideText = flipped
+                        ? `${current.back}${current.explanation ? `. ${current.explanation}` : ''}`
+                        : current.front;
+                      fcTts.speakMessage(`fc-${current.card_id}`, sideText);
+                    }
+                  }}
+                  data-testid="flashcard-voice-btn"
+                >
+                  {fcTts.isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  <span>{fcTts.isSpeaking ? 'Stop Readout' : flipped ? 'Read Answer' : 'Read Question'}</span>
+                </button>
+              )}
+            </div>
 
             {current.citations?.length > 0 && (
               <div className="citation-chips-row">

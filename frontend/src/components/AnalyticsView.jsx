@@ -199,6 +199,25 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                     <strong>Topics Below 70% Accuracy:</strong> {data.weak_topics.join(', ')}
                   </div>
                 )}
+
+                <div className="omega-analytics-transparency">
+                  {data.mastery_formula && (
+                    <p className="muted-sm">
+                      <strong>Mastery Formula:</strong> {data.mastery_formula}
+                    </p>
+                  )}
+                  {data.completion_forecast_estimate && (
+                    <p className="muted-sm">
+                      <strong>Completion Forecast:</strong> {data.completion_forecast_estimate}
+                    </p>
+                  )}
+                  <div className="omega-secondary-telemetry" style={{ marginTop: 8 }}>
+                    <span className="telemetry-chip"><strong>{data.completed_sessions_count ?? 0}</strong> completed sessions</span>
+                    <span className="telemetry-chip"><strong>{data.mastered_topics_count ?? 0}</strong> mastered topics</span>
+                    <span className="telemetry-chip"><strong>{data.study_streak_days ?? 0}d</strong> study streak</span>
+                    <span className="telemetry-chip"><strong>{data.voice_tutor_sessions_count ?? 0}</strong> voice sessions</span>
+                  </div>
+                </div>
               </div>
             </div>
           </>

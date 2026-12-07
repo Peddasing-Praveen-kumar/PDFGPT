@@ -207,6 +207,8 @@ export async function sendChatQuestion({
   retrievalMode = 'hybrid_rerank',
   language = 'en',
   responseLength = 'balanced',
+  answerMode = 'default',
+  includeVisual = false,
   conversationId,
   signal,
 }) {
@@ -227,6 +229,12 @@ export async function sendChatQuestion({
   }
   if (responseLength && responseLength !== 'balanced') {
     payload.response_length = responseLength;
+  }
+  if (answerMode && answerMode !== 'default') {
+    payload.answer_mode = answerMode;
+  }
+  if (includeVisual) {
+    payload.include_visual = true;
   }
   if (conversationId) {
     payload.conversation_id = conversationId;
@@ -252,6 +260,8 @@ export async function streamChatQuestion({
   retrievalMode = 'hybrid_rerank',
   language = 'en',
   responseLength = 'balanced',
+  answerMode = 'default',
+  includeVisual = false,
   conversationId,
   signal,
   onDelta,
@@ -274,6 +284,8 @@ export async function streamChatQuestion({
         retrieval_mode: retrievalMode,
         language,
         response_length: responseLength || 'balanced',
+        answer_mode: answerMode || 'default',
+        include_visual: Boolean(includeVisual),
         conversation_id: conversationId || null,
       }),
       signal,
@@ -658,4 +670,46 @@ export async function runProgressiveGenerationJob({
     throw err;
   }
   return latest;
+}
+
+// ---------- OMEGA V6.0 APIs ----------
+
+export async function generateStructuredLesson(payload) {
+  return apiJson('/api/lessons/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function generateVisualExplanation(payload) {
+  return apiJson('/api/visual/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function runExamCoach(payload) {
+  return apiJson('/api/exam-coach', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function generatePodcastScript(payload) {
+  return apiJson('/api/podcast/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function recordTutorSessionEvent(payload) {
+  return apiJson('/api/tutor/session-event', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 }

@@ -24,6 +24,8 @@ import FloatingNav from './components/bento/FloatingNav';
 import StudioSubNav from './components/bento/StudioSubNav';
 import CommandPalette from './components/CommandPalette';
 import { MotionPreferencesProvider } from './components/spatial/MotionPreferences';
+import { OrbStateProvider } from './components/spatial/OrbStateController';
+import AmbientBackground from './components/spatial/AmbientBackground';
 
 const LoginView = lazy(() => import('./components/LoginView'));
 
@@ -40,8 +42,10 @@ const ResearchView = lazy(() => import('./components/ResearchView'));
 const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
 const EvalLabView = lazy(() => import('./components/EvalLabView'));
 const DiagnosticsView = lazy(() => import('./components/DiagnosticsView'));
+const VoiceTutorView = lazy(() => import('./components/VoiceTutorView'));
+const LessonPlayer = lazy(() => import('./components/studio/LessonPlayer'));
 
-const STUDIO_VIEWS = new Set(['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs']);
+const STUDIO_VIEWS = new Set(['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs', 'lessons']);
 
 function makeId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -147,6 +151,7 @@ function AppWorkspace() {
   const [retrievalMode, setRetrievalMode] = useState('hybrid_rerank');
   const [language, setLanguage] = useState('en');
   const [responseLength, setResponseLength] = useState('balanced');
+  const [answerMode, setAnswerMode] = useState('default');
   const [analyticsCache, setAnalyticsCache] = useState({
     data: null,
     workspaceKey: '',
@@ -594,6 +599,8 @@ function AppWorkspace() {
         retrievalMode,
         language,
         responseLength,
+        answer_mode: answerMode,
+        include_visual: answerMode === 'visual',
         conversationId,
         signal: controller?.signal,
       };
@@ -627,6 +634,8 @@ function AppWorkspace() {
           suggestedFollowups: resp.suggested_followups || [],
           latencyMs: resp.latency_ms || null,
           injectionFlagged: Boolean(resp.injection_flagged),
+          visualSpec: resp.visual_spec || null,
+          answerMode: resp.answer_mode || answerMode,
           model: resp.model,
         },
       ]);
@@ -764,6 +773,7 @@ function AppWorkspace() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="periwinkle-outer-canvas">
+        <AmbientBackground />
         <div className={`creative-app-shell ${activeView === 'chat' ? 'shell-chat-focus' : ''}`}>
           <FloatingNav
             activeView={activeView}
@@ -823,6 +833,9 @@ function AppWorkspace() {
                   onChangeLanguage={setLanguage}
                   responseLength={responseLength}
                   onChangeResponseLength={setResponseLength}
+                  answerMode={answerMode}
+                  onChangeAnswerMode={setAnswerMode}
+                  onOpenVoiceTutor={() => setActiveView('voice_tutor')}
                   conversations={conversations}
                   onLoadConversation={handleLoadConversation}
                   onNewConversation={handleNewConversation}
@@ -915,7 +928,13 @@ function AppWorkspace() {
                       <FlashcardsView activeDoc={activeDoc} documents={documents} modelId={modelId} />
                     )}
                     {activeView === 'mindmap' && (
-                      <MindMapView activeDoc={activeDoc} documents={documents} theme={theme} modelId={modelId} />
+                      <MindMapView
+                        activeDoc={activeDoc}
+                        documents={documents}
+                        theme={theme}
+                        modelId={modelId}
+                        onNavigate={setActiveView}
+                      />
                     )}
                     {activeView === 'studio' && (
                       <TutorNotesView
@@ -923,6 +942,21 @@ function AppWorkspace() {
                         documents={documents}
                         defaultTab={studioSubTab}
                         modelId={modelId}
+                      />
+                    )}
+                    {activeView === 'voice_tutor' && (
+                      <VoiceTutorView
+                        activeDoc={activeDoc}
+                        documents={documents}
+                        health={{ default_groq_model: modelId }}
+                        onNavigate={setActiveView}
+                      />
+                    )}
+                    {activeView === 'lessons' && (
+                      <LessonPlayer
+                        activeDoc={activeDoc}
+                        documents={documents}
+                        language={language}
                       />
                     )}
                     {activeView === 'labs' && features.concept_labs !== false && (
@@ -975,7 +1009,9 @@ function AppWorkspace() {
 export default function App() {
   return (
     <MotionPreferencesProvider>
-      <AppWorkspace />
+      <OrbStateProvider>
+        <AppWorkspace />
+      </OrbStateProvider>
     </MotionPreferencesProvider>
   );
 }

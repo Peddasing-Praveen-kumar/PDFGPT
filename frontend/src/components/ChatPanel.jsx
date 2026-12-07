@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   ClipboardPaste,
   Copy,
+  Download,
+  Edit3,
   FileText,
   FileUp,
   FolderOpen,
@@ -30,6 +32,9 @@ import {
   Search,
   Send,
   ShieldAlert,
+  SkipBack,
+  SkipForward,
+  Sparkles,
   Square,
   ThumbsDown,
   ThumbsUp,
@@ -41,7 +46,8 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import AIOrb from './bento/AIOrb';
-import { fetchDocumentSuggestions } from '../api';
+import VisualExplanationRenderer from './visuals/VisualExplanationRenderer';
+import { fetchDocumentSuggestions, generateVisualExplanation } from '../api';
 
 function deriveGroundedStarterQuestions(activeDoc) {
   if (!activeDoc) return [];
@@ -143,6 +149,9 @@ export default function ChatPanel({
   onChangeLanguage,
   responseLength = 'balanced',
   onChangeResponseLength,
+  answerMode = 'default',
+  onChangeAnswerMode,
+  onOpenVoiceTutor,
   conversations = [],
   onLoadConversation,
   onNewConversation,
@@ -170,6 +179,44 @@ export default function ChatPanel({
   const [autoSendVoice, setAutoSendVoice] = useState(false);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
   const [docSuggestions, setDocSuggestions] = useState([]);
+  const [inlineVisuals, setInlineVisuals] = useState({});
+  const [visualLoadingId, setVisualLoadingId] = useState(null);
+
+  const handleVisualizeResponse = async (msg) => {
+    if (!msg?.content) return;
+    setVisualLoadingId(msg.id);
+    try {
+      const idx = messages.findIndex((m) => m.id === msg.id);
+      const prevUser = idx > 0 ? [...messages.slice(0, idx)].reverse().find((m) => m.kind === 'user') : null;
+      const spec = await generateVisualExplanation({
+        question: prevUser?.content || msg.content.slice(0, 120),
+        answer_text: msg.content,
+        doc_ids: msg.docId ? [msg.docId] : activeDoc?.doc_id ? [activeDoc.doc_id] : [],
+        language,
+      });
+      setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
+    } catch {
+      // Keep UI resilient if visual endpoint fails
+    } finally {
+      setVisualLoadingId(null);
+    }
+  };
+
+  const handleExportChatMarkdown = () => {
+    if (!messages.length || typeof Blob === 'undefined' || typeof URL === 'undefined') return;
+    const lines = [`# WorkshopNotes AI Chat Export (${activeDoc?.filename || 'Workspace'})\n`];
+    messages.forEach((m) => {
+      if (m.kind === 'user') lines.push(`## Student\n${m.content}\n`);
+      if (m.kind === 'assistant') lines.push(`## Workshop AI\n${m.content}\n`);
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `workshop-chat-${Date.now()}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     let active = true;
@@ -569,9 +616,55 @@ export default function ChatPanel({
                 <span>New Chat</span>
               </button>
             )}
+
+            {messages.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={handleExportChatMarkdown}
+                title="Export conversation to Markdown"
+                data-testid="export-chat-btn"
+              >
+                <Download size={14} />
+                <span className="hide-xs">Export</span>
+              </button>
+            )}
           </div>
 
           <div className="chat-toolbar-right">
+            {onChangeAnswerMode && (
+              <select
+                aria-label="OMEGA answer mode"
+                className="select-compact"
+                value={answerMode}
+                onChange={(e) => onChangeAnswerMode(e.target.value)}
+                data-testid="chat-answer-mode-select"
+              >
+                <option value="default">Standard Mode</option>
+                <option value="quick">Quick Answer</option>
+                <option value="detailed">Detailed</option>
+                <option value="beginner">Beginner Mode</option>
+                <option value="exam">Exam Prep</option>
+                <option value="five_mark">5-Mark Answer</option>
+                <option value="ten_mark">10-Mark Answer</option>
+                <option value="visual">Visual Mode</option>
+                <option value="step_by_step">Step-by-Step</option>
+                <option value="interview">Interview Pitch</option>
+              </select>
+            )}
+
+            {onOpenVoiceTutor && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={onOpenVoiceTutor}
+                title="Open full-screen OMEGA Voice Tutor"
+                data-testid="open-voice-tutor-btn"
+              >
+                <AudioLines size={14} />
+                <span className="hide-xs">Voice Tutor</span>
+              </button>
+            )}
             {onChangeRetrievalMode && (
               <select
                 aria-label="Retrieval mode"
@@ -834,7 +927,23 @@ export default function ChatPanel({
                 if (msg.kind === 'user') {
                   return (
                     <div key={msg.id} className="msg-row msg-row-user">
-                      <div className="msg-bubble msg-user">{msg.content}</div>
+                      <div className="msg-bubble msg-user">
+                        <span>{msg.content}</span>
+                        {!isAsking && (
+                          <button
+                            type="button"
+                            className="icon-btn-sm user-edit-btn"
+                            onClick={() => {
+                              setQuestion(msg.content);
+                              textareaRef.current?.focus();
+                            }}
+                            title="Load back into input to edit and resubmit"
+                            aria-label="Edit message"
+                          >
+                            <Edit3 size={11} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 }
@@ -992,6 +1101,18 @@ export default function ChatPanel({
                           )}
                         </button>
 
+                        <button
+                          type="button"
+                          className="icon-btn-sm"
+                          onClick={() => handleVisualizeResponse(msg)}
+                          disabled={visualLoadingId === msg.id}
+                          title="Generate interactive visual diagram from this explanation"
+                          data-testid="visualize-answer-btn"
+                        >
+                          {visualLoadingId === msg.id ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+                          <span>Visualize</span>
+                        </button>
+
                         {msg.serverMessageId && onFeedback && (
                           <>
                             <button
@@ -1037,6 +1158,24 @@ export default function ChatPanel({
                           >
                             <RotateCcw size={12} />
                             <span>Replay</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => tts.prevSentence?.()}
+                            title="Previous sentence"
+                            aria-label="Previous sentence"
+                          >
+                            <SkipBack size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => tts.nextSentence?.()}
+                            title="Next sentence"
+                            aria-label="Next sentence"
+                          >
+                            <SkipForward size={12} />
                           </button>
                           <button
                             type="button"
@@ -1089,6 +1228,24 @@ export default function ChatPanel({
                               ))}
                             </select>
                           )}
+                        </div>
+                      )}
+
+                      {(inlineVisuals[msg.id] || msg.visualSpec) && (
+                        <div className="chat-inline-visual-wrap">
+                          <VisualExplanationRenderer
+                            visualSpec={inlineVisuals[msg.id] || msg.visualSpec}
+                            onSelectVisualType={async (nextType) => {
+                              const spec = await generateVisualExplanation({
+                                question: msg.content.slice(0, 120),
+                                answer_text: msg.content,
+                                doc_ids: msg.docId ? [msg.docId] : [],
+                                preferred_type: nextType,
+                                language,
+                              });
+                              setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
+                            }}
+                          />
                         </div>
                       )}
 

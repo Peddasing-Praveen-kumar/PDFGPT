@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AudioLines,
   BookMarked,
   BookOpen,
   BrainCircuit,
@@ -7,6 +8,7 @@ import {
   GitBranch,
   GraduationCap,
   Layers,
+  Sparkles,
 } from 'lucide-react';
 
 export default function StudioSubNav({
@@ -17,6 +19,8 @@ export default function StudioSubNav({
   onSelectStudioTab,
 }) {
   const studioTabs = [
+    { id: 'voice_tutor', label: 'Voice Tutor', icon: AudioLines, accent: 'mint' },
+    { id: 'lessons', label: 'Visual Lessons', icon: Sparkles, accent: 'lavender' },
     { id: 'recovery', label: 'Recovery', icon: GraduationCap, accent: 'yellow' },
     { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'orange' },
     { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'pink' },

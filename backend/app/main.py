@@ -50,6 +50,8 @@ from .models import (
     ChatTurn,
     DocumentMetadata,
     DocumentRenameRequest,
+    ExamCoachRequest,
+    ExamCoachResponse,
     FeedbackRequest,
     FlashcardGenerateRequest,
     FlashcardItem,
@@ -57,9 +59,12 @@ from .models import (
     GenerationJobCreateRequest,
     GenerationJobStatus,
     HealthResponse,
+    LessonGenerateRequest,
     MindMapGenerateRequest,
     MindMapResponse,
     PasteNotesRequest,
+    PodcastGenerateRequest,
+    PodcastResponse,
     QuizGenerateRequest,
     QuizGenerateResponse,
     QuizSubmitRequest,
@@ -67,10 +72,14 @@ from .models import (
     RecoveryProgressUpdate,
     RecoveryRequest,
     RecoverySessionResponse,
+    StructuredLessonResponse,
     StudyNotesGenerateRequest,
     StudyNotesResponse,
     TutorRequest,
     TutorResponse,
+    TutorSessionEventRequest,
+    VisualGenerateRequest,
+    VisualSpecResponse,
 )
 from .parser import DocumentParseError, NoReadableTextError, UnsupportedFileTypeError
 from .research import lookup_glossary_term, search_public_research
@@ -104,6 +113,14 @@ from .generation_studio import (
     generate_flashcards_batched,
     generate_quiz_batched,
     score_extended_quiz_submission,
+)
+from .omega_studio import (
+    compute_omega_analytics_metrics,
+    enrich_chat_mode_instructions,
+    generate_exam_coach,
+    generate_podcast_script,
+    generate_structured_lesson,
+    generate_visual_explanation,
 )
 from .vector_store import (
     ActiveNoteStore,
@@ -467,6 +484,9 @@ def create_app(
             messages[0]["content"] += "\nRESPONSE LENGTH DIRECTIVE: Be crisp, direct, and under ~120 words while keeping every verified citation."
         elif resp_len == "detailed" and messages:
             messages[0]["content"] += "\nRESPONSE LENGTH DIRECTIVE: Provide a thorough, structured breakdown with step-by-step explanation grounded only in the retrieved passages."
+        ans_mode = getattr(payload, "answer_mode", "default")
+        if ans_mode and ans_mode != "default":
+            enrich_chat_mode_instructions(messages, ans_mode)
         return question, mode, active_doc, retrieved, messages, ref_map, injection_flagged
 
     def _maybe_retry_ungrounded(
@@ -631,6 +651,24 @@ def create_app(
             model_override=used_model,
         )
         resp.latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
+        ans_mode = getattr(payload, "answer_mode", "default")
+        if ans_mode and ans_mode != "default":
+            resp.answer_mode = ans_mode
+        if getattr(payload, "include_visual", False) or ans_mode == "visual":
+            try:
+                vis = generate_visual_explanation(
+                    settings=cfg,
+                    question=question,
+                    answer_text=resp.answer,
+                    retrieved=retrieved,
+                    preferred_type="auto",
+                    language=payload.language,
+                    model=used_model,
+                    http_client=groq_http_client,
+                )
+                resp.visual_spec = vis.model_dump()
+            except Exception:
+                resp.visual_spec = None
         conv_id = payload.conversation_id or f"conv_{uuid.uuid4().hex[:10]}"
         resp.conversation_id = conv_id
         doc_ids_used = payload.selected_doc_ids or [active_doc.doc_id]
@@ -707,6 +745,24 @@ def create_app(
                     model_override=selected_model,
                 )
                 resp.latency_ms = round((time.perf_counter() - t_start) * 1000.0, 1)
+                ans_mode = getattr(payload, "answer_mode", "default")
+                if ans_mode and ans_mode != "default":
+                    resp.answer_mode = ans_mode
+                if getattr(payload, "include_visual", False) or ans_mode == "visual":
+                    try:
+                        vis = generate_visual_explanation(
+                            settings=cfg,
+                            question=question,
+                            answer_text=resp.answer,
+                            retrieved=retrieved,
+                            preferred_type="auto",
+                            language=payload.language,
+                            model=selected_model,
+                            http_client=groq_http_client,
+                        )
+                        resp.visual_spec = vis.model_dump()
+                    except Exception:
+                        resp.visual_spec = None
                 conv_id = payload.conversation_id or f"conv_{uuid.uuid4().hex[:10]}"
                 resp.conversation_id = conv_id
                 resp.message_id = _persist_chat_turn(
@@ -1343,6 +1399,15 @@ def create_app(
                 }
             )
 
+        events = db.list_study_events(ws, limit=300)
+        omega_metrics = compute_omega_analytics_metrics(
+            recoveries=recoveries,
+            attempts=attempts,
+            topic_perf=topic_perf,
+            cards=cards,
+            events=events,
+        )
+
         return AnalyticsSummary(
             documents_count=len(docs),
             passages_count=passages_count,
@@ -1361,6 +1426,7 @@ def create_app(
             recent_conversations=convs[:5],
             recent_quizzes=attempts[:5],
             recent_recovery=recoveries[:5],
+            **omega_metrics,
         )
 
     # ---------- RAG Evaluation Lab ----------
@@ -1881,6 +1947,144 @@ def create_app(
         if job is None:
             return _error_response(404, "job_not_found", "Generation job not found.")
         return job
+
+    # ---------- OMEGA V6.0: Synchronized Lessons, Visual Specs, Exam Coach, Podcast & Voice Telemetry ----------
+
+    @app.post("/api/lessons/generate", response_model=StructuredLessonResponse)
+    def create_structured_lesson(
+        request: Request,
+        payload: LessonGenerateRequest,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> StructuredLessonResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
+        ws = _ws(x_workspace_id)
+        try:
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
+        except NoActiveDocumentError:
+            valid_docs = []
+            hits = []
+            primary_doc = None
+        filenames = [d.filename for d in valid_docs] or ([primary_doc.filename] if primary_doc else [])
+        lesson = generate_structured_lesson(
+            settings=cfg,
+            topic=payload.topic,
+            visual_hint=payload.visual_hint,
+            language=payload.language,
+            difficulty=payload.difficulty,
+            retrieved=hits,
+            filenames=filenames,
+            model=payload.model,
+            http_client=groq_http_client,
+        )
+        db.record_event(
+            event_id=f"evt_{uuid.uuid4().hex[:10]}",
+            workspace_id=ws,
+            event_type="visual_lesson_generated",
+            topic=payload.topic,
+            metadata={"visual_type": lesson.visual_type, "steps": len(lesson.steps)},
+        )
+        return lesson
+
+    @app.post("/api/visual/generate", response_model=VisualSpecResponse)
+    def create_visual_explanation(
+        request: Request,
+        payload: VisualGenerateRequest,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> VisualSpecResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
+        ws = _ws(x_workspace_id)
+        try:
+            _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.question, payload.doc_ids, top_k=8)
+        except NoActiveDocumentError:
+            hits = []
+        return generate_visual_explanation(
+            settings=cfg,
+            question=payload.question,
+            answer_text=payload.answer_text,
+            retrieved=hits,
+            preferred_type=payload.preferred_type,
+            language=payload.language,
+            model=payload.model,
+            http_client=groq_http_client,
+        )
+
+    @app.post("/api/exam-coach", response_model=ExamCoachResponse)
+    def run_exam_coach(
+        request: Request,
+        payload: ExamCoachRequest,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> ExamCoachResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
+        ws = _ws(x_workspace_id)
+        try:
+            _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
+        except NoActiveDocumentError as exc:
+            return _error_response(400, "no_document", str(exc))
+        try:
+            return generate_exam_coach(
+                settings=cfg,
+                topic=payload.topic,
+                coach_mode=payload.coach_mode,
+                question_prompt=payload.question_prompt,
+                student_answer=payload.student_answer,
+                language=payload.language,
+                retrieved=hits,
+                model=payload.model,
+                http_client=groq_http_client,
+            )
+        except GroqServiceError as exc:
+            return _error_response(exc.status_code, exc.error_type, exc.message)
+
+    @app.post("/api/podcast/generate", response_model=PodcastResponse)
+    def create_podcast_script(
+        request: Request,
+        payload: PodcastGenerateRequest,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> PodcastResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
+        ws = _ws(x_workspace_id)
+        try:
+            _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
+        except NoActiveDocumentError as exc:
+            return _error_response(400, "no_document", str(exc))
+        try:
+            return generate_podcast_script(
+                settings=cfg,
+                topic=payload.topic,
+                style=payload.style,
+                duration_minutes=payload.duration_minutes,
+                language=payload.language,
+                retrieved=hits,
+                model=payload.model,
+                http_client=groq_http_client,
+            )
+        except GroqServiceError as exc:
+            return _error_response(exc.status_code, exc.error_type, exc.message)
+
+    @app.post("/api/tutor/session-event", response_model=None)
+    def record_tutor_session_event(
+        payload: TutorSessionEventRequest,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> dict[str, Any]:
+        ws = _ws(x_workspace_id)
+        eid = f"evt_{uuid.uuid4().hex[:10]}"
+        db.record_event(
+            event_id=eid,
+            workspace_id=ws,
+            event_type="voice_tutor_session",
+            topic=payload.topic,
+            score=float(payload.turns_count),
+            metadata={"duration_seconds": payload.duration_seconds, "language": payload.language, "turns_count": payload.turns_count},
+        )
+        return {"recorded": True, "event_id": eid}
 
     return app
 

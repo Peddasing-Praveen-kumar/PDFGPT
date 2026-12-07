@@ -1,6 +1,127 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { transcribeAudioBlob } from '../api';
 
+export const VOICE_SETTINGS_KEY = 'workshop_omega_voice_settings';
+
+export const DEFAULT_VOICE_SETTINGS = {
+  language: 'en',
+  rate: 1.0,
+  pitch: 1.0,
+  volume: 1.0,
+  selectedVoiceURI: '',
+  micDeviceId: '',
+  autoSubmitVoice: true,
+  importantOnly: false,
+  showCaptions: true,
+  readCode: false,
+};
+
+export function useVoiceSettings() {
+  const [settings, setSettings] = useState(() => {
+    if (typeof window === 'undefined') return DEFAULT_VOICE_SETTINGS;
+    try {
+      const saved = window.localStorage.getItem(VOICE_SETTINGS_KEY);
+      if (!saved) return DEFAULT_VOICE_SETTINGS;
+      return { ...DEFAULT_VOICE_SETTINGS, ...JSON.parse(saved) };
+    } catch {
+      return DEFAULT_VOICE_SETTINGS;
+    }
+  });
+
+  const updateSettings = useCallback((patch) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) };
+      try {
+        window.localStorage.setItem(VOICE_SETTINGS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  }, []);
+
+  return { settings, updateSettings };
+}
+
+/**
+ * Attaches an explicit MediaStream to a Web Audio AnalyserNode for genuine live
+ * microphone level + frequency bar visualization. Strictly stops RAF & closes AudioContext on cleanup.
+ */
+export function useAudioLevelAnalyser() {
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [frequencyBins, setFrequencyBins] = useState(null);
+  const ctxRef = useRef(null);
+  const sourceRef = useRef(null);
+  const rafRef = useRef(0);
+
+  const stopAnalyser = useCallback(() => {
+    if (rafRef.current && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    try {
+      sourceRef.current?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
+    }
+    sourceRef.current = null;
+    if (ctxRef.current) {
+      try {
+        ctxRef.current.close?.().catch?.(() => {});
+      } catch {
+        // Ignore close errors
+      }
+      ctxRef.current = null;
+    }
+    setAudioLevel(0);
+    setFrequencyBins(null);
+  }, []);
+
+  const attachStream = useCallback(
+    (stream) => {
+      stopAnalyser();
+      if (typeof window === 'undefined' || !stream) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      try {
+        const ctx = new AudioCtx();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        const source = ctx.createMediaStreamSource(stream);
+        source.connect(analyser);
+        ctxRef.current = ctx;
+        sourceRef.current = source;
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (!ctxRef.current) return;
+          analyser.getByteFrequencyData(dataArray);
+          let sumSq = 0;
+          const bins = [];
+          const count = Math.min(16, dataArray.length);
+          for (let i = 0; i < dataArray.length; i += 1) {
+            const norm = dataArray[i] / 255;
+            sumSq += norm * norm;
+            if (i < count) bins.push(Number(norm.toFixed(3)));
+          }
+          const rms = Math.min(1, Math.sqrt(sumSq / Math.max(1, dataArray.length)) * 1.9);
+          setAudioLevel(Number(rms.toFixed(3)));
+          setFrequencyBins(bins);
+          rafRef.current = window.requestAnimationFrame(tick);
+        };
+        rafRef.current = window.requestAnimationFrame(tick);
+      } catch {
+        stopAnalyser();
+      }
+    },
+    [stopAnalyser]
+  );
+
+  useEffect(() => () => stopAnalyser(), [stopAnalyser]);
+
+  return { audioLevel, frequencyBins, attachStream, stopAnalyser };
+}
+
 export const LANGUAGE_BCP47 = {
   en: 'en-US',
   te: 'te-IN',
@@ -341,7 +462,7 @@ export function useSpeechRecognition({
   };
 }
 
-export function useSpeechSynthesis({ language = 'en' } = {}) {
+export function useSpeechSynthesis({ language = 'en', onPlaybackComplete, onSentenceChange } = {}) {
   const supported = isSpeechSynthesisSupported();
   const [status, setStatus] = useState(supported ? 'idle' : 'unsupported');
   const [activeMessageId, setActiveMessageId] = useState(null);
@@ -354,12 +475,20 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
     }
   });
   const [rate, setRate] = useState(1.0);
+  const [pitch, setPitch] = useState(1.0);
+  const [volume, setVolume] = useState(1.0);
   const [readCode, setReadCode] = useState(false);
   const [selectedVoiceURI, setSelectedVoiceURI] = useState('');
   const [voiceWarning, setVoiceWarning] = useState(null);
+  const [sentences, setSentences] = useState([]);
+  const [activeSentenceIndex, setActiveSentenceIndex] = useState(-1);
 
   const tokenRef = useRef(0);
-  const lastSpokenRef = useRef({ messageId: null, rawText: '' });
+  const lastSpokenRef = useRef({ messageId: null, rawText: '', chunks: [] });
+  const completeCbRef = useRef(onPlaybackComplete);
+  const sentenceCbRef = useRef(onSentenceChange);
+  completeCbRef.current = onPlaybackComplete;
+  sentenceCbRef.current = onSentenceChange;
 
   useEffect(() => {
     if (!supported) return undefined;
@@ -395,6 +524,7 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
       }
     }
     setActiveMessageId(null);
+    setActiveSentenceIndex(-1);
     setStatus(isSpeechSynthesisSupported() ? 'idle' : 'unsupported');
   }, []);
 
@@ -412,7 +542,7 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
   }, []);
 
   const speakMessage = useCallback(
-    (messageId, rawText, { readCodeOverride, rateOverride } = {}) => {
+    (messageId, rawText, { readCodeOverride, rateOverride, pitchOverride, volumeOverride, startIndex = 0 } = {}) => {
       setVoiceWarning(null);
       if (!isSpeechSynthesisSupported()) {
         setStatus('unsupported');
@@ -423,6 +553,8 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
       const effectiveReadCode =
         typeof readCodeOverride === 'boolean' ? readCodeOverride : readCode;
       const effectiveRate = typeof rateOverride === 'number' ? rateOverride : rate;
+      const effectivePitch = typeof pitchOverride === 'number' ? pitchOverride : pitch;
+      const effectiveVolume = typeof volumeOverride === 'number' ? volumeOverride : volume;
       const spokenText = prepareSpeechText(rawText, { readCode: effectiveReadCode });
       if (!spokenText) {
         setVoiceWarning('There is no readable text in this response.');
@@ -432,7 +564,8 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
       const chunks = splitSpeechChunks(spokenText);
       if (chunks.length === 0) return;
 
-      lastSpokenRef.current = { messageId, rawText };
+      lastSpokenRef.current = { messageId, rawText, chunks };
+      setSentences(chunks);
       const playbackToken = ++tokenRef.current;
 
       try {
@@ -467,14 +600,21 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
         if (tokenRef.current !== playbackToken) return;
         if (idx >= chunks.length) {
           setActiveMessageId(null);
+          setActiveSentenceIndex(-1);
           setStatus('idle');
+          completeCbRef.current?.(messageId);
           return;
         }
+
+        setActiveSentenceIndex(idx);
+        sentenceCbRef.current?.(idx, chunks[idx], chunks.length);
 
         try {
           const utter = new window.SpeechSynthesisUtterance(chunks[idx]);
           utter.lang = LANGUAGE_BCP47[language] || 'en-US';
           utter.rate = effectiveRate;
+          utter.pitch = effectivePitch;
+          utter.volume = effectiveVolume;
           if (matchedVoice) utter.voice = matchedVoice;
 
           utter.onend = () => {
@@ -484,6 +624,7 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
           utter.onerror = () => {
             if (tokenRef.current !== playbackToken) return;
             setActiveMessageId(null);
+            setActiveSentenceIndex(-1);
             setStatus('error');
             setVoiceWarning('Audio playback interrupted in this browser.');
           };
@@ -492,15 +633,17 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
         } catch {
           if (tokenRef.current === playbackToken) {
             setActiveMessageId(null);
+            setActiveSentenceIndex(-1);
             setStatus('error');
             setVoiceWarning('Could not play audio in this browser.');
           }
         }
       };
 
-      speakChunkAt(0);
+      const safeStart = Math.max(0, Math.min(startIndex, chunks.length - 1));
+      speakChunkAt(safeStart);
     },
-    [language, rate, readCode, selectedVoiceURI, voices]
+    [language, pitch, rate, readCode, selectedVoiceURI, voices, volume]
   );
 
   const pause = useCallback(() => {
@@ -526,9 +669,27 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
   const replay = useCallback(() => {
     const { messageId, rawText } = lastSpokenRef.current;
     if (messageId && rawText) {
-      speakMessage(messageId, rawText);
+      speakMessage(messageId, rawText, { startIndex: 0 });
     }
   }, [speakMessage]);
+
+  const jumpToSentence = useCallback(
+    (index) => {
+      const { messageId, rawText, chunks } = lastSpokenRef.current;
+      if (!messageId || !rawText || !chunks?.length) return;
+      const targetIdx = Math.max(0, Math.min(index, chunks.length - 1));
+      speakMessage(messageId, rawText, { startIndex: targetIdx });
+    },
+    [speakMessage]
+  );
+
+  const prevSentence = useCallback(() => {
+    jumpToSentence(Math.max(0, activeSentenceIndex - 1));
+  }, [activeSentenceIndex, jumpToSentence]);
+
+  const nextSentence = useCallback(() => {
+    jumpToSentence(activeSentenceIndex + 1);
+  }, [activeSentenceIndex, jumpToSentence]);
 
   const clearWarning = useCallback(() => setVoiceWarning(null), []);
 
@@ -538,11 +699,17 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
     isSpeaking: status === 'speaking',
     isPaused: status === 'paused',
     activeMessageId,
+    sentences,
+    activeSentenceIndex,
     voices,
     selectedVoiceURI,
     setSelectedVoiceURI,
     rate,
     setRate,
+    pitch,
+    setPitch,
+    volume,
+    setVolume,
     readCode,
     setReadCode,
     voiceWarning,
@@ -552,6 +719,9 @@ export function useSpeechSynthesis({ language = 'en' } = {}) {
     resume,
     stop,
     replay,
+    prevSentence,
+    nextSentence,
+    jumpToSentence,
   };
 }
 
@@ -573,7 +743,10 @@ export function useWhisperRecorder({
   model = 'whisper-large-v3-turbo',
   mode = 'transcribe',
   maxSeconds = 90,
+  deviceId = '',
   onBeforeStart,
+  onStreamReady,
+  onStreamEnd,
   onTranscriptReady,
 } = {}) {
   const supported = isWhisperRecorderSupported();
@@ -587,12 +760,21 @@ export function useWhisperRecorder({
   const timerRef = useRef(null);
   const discardRef = useRef(false);
   const beforeStartRef = useRef(onBeforeStart);
+  const streamReadyRef = useRef(onStreamReady);
+  const streamEndRef = useRef(onStreamEnd);
   const onReadyRef = useRef(onTranscriptReady);
 
   beforeStartRef.current = onBeforeStart;
+  streamReadyRef.current = onStreamReady;
+  streamEndRef.current = onStreamEnd;
   onReadyRef.current = onTranscriptReady;
 
   const releaseMedia = useCallback(() => {
+    try {
+      streamEndRef.current?.();
+    } catch {
+      // Ignore cleanup callback errors
+    }
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -668,8 +850,14 @@ export function useWhisperRecorder({
     setStatus('requesting_permission');
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioConstraint = deviceId ? { deviceId: { exact: deviceId } } : true;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
       streamRef.current = stream;
+      try {
+        streamReadyRef.current?.(stream);
+      } catch {
+        // Ignore visualizer attach errors
+      }
       const mimeType =
         typeof window.MediaRecorder.isTypeSupported === 'function' &&
         window.MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -754,7 +942,7 @@ export function useWhisperRecorder({
       setStatus('error');
       setError('Microphone permission denied or audio device unavailable.');
     }
-  }, [language, maxSeconds, mode, model, releaseMedia, status]);
+  }, [deviceId, language, maxSeconds, mode, model, releaseMedia, status]);
 
   const clearError = useCallback(() => setError(null), []);
 

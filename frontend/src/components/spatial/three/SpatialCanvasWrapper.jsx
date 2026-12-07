@@ -34,7 +34,7 @@ export default function SpatialCanvasWrapper({
   const hostRef = useRef(null);
   const [inView, setInView] = useState(true);
   const [contextLost, setContextLost] = useState(false);
-  const { allowContinuousMotion, effectiveMode, reducedMotion } = useMotionPreferences();
+  const { allowContinuousMotion, effectiveMode, reducedMotion, maxDpr: prefDpr } = useMotionPreferences();
 
   const webglSupported = detectWebGLSupport();
   const blockedByMode = effectiveMode === 'essential' || reducedMotion || !webglSupported || contextLost;
@@ -59,7 +59,7 @@ export default function SpatialCanvasWrapper({
     );
   }
 
-  const maxDpr = effectiveMode === 'immersive' ? 1.75 : 1.4;
+  const maxDpr = prefDpr || (effectiveMode === 'immersive' ? 1.75 : 1.4);
   const shouldAnimate = allowContinuousMotion && inView;
 
   return (

@@ -77,6 +77,19 @@ class ChatRequest(BaseModel):
     retrieval_mode: Literal["faiss", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
     language: Literal["en", "te", "hi"] = "en"
     response_length: Literal["concise", "balanced", "detailed"] = "balanced"
+    answer_mode: Literal[
+        "default",
+        "quick",
+        "detailed",
+        "beginner",
+        "exam",
+        "five_mark",
+        "ten_mark",
+        "visual",
+        "step_by_step",
+        "interview",
+    ] = "default"
+    include_visual: bool = False
     conversation_id: Optional[str] = None
 
 
@@ -112,6 +125,8 @@ class ChatResponse(BaseModel):
     message_id: Optional[str] = None
     latency_ms: Optional[float] = None
     injection_flagged: bool = False
+    answer_mode: Optional[str] = None
+    visual_spec: Optional[dict[str, Any]] = None
 
 
 class FeedbackRequest(BaseModel):
@@ -444,6 +459,148 @@ class AnalyticsSummary(BaseModel):
     recent_conversations: list[dict[str, Any]] = Field(default_factory=list)
     recent_quizzes: list[dict[str, Any]] = Field(default_factory=list)
     recent_recovery: list[dict[str, Any]] = Field(default_factory=list)
+    completed_sessions_count: int = 0
+    mastered_topics_count: int = 0
+    strong_topics: list[str] = Field(default_factory=list)
+    study_streak_days: int = 0
+    voice_tutor_sessions_count: int = 0
+    mastery_formula: str = "65% Recorded Quiz Average + 35% Recovery & Flashcard Completion (strictly database-backed)"
+    completion_forecast_estimate: Optional[str] = None
+
+
+# ---------- OMEGA V6.0: Synchronized Lessons, Visual Specs, Exam Coach, Podcast & Voice Sessions ----------
+
+VisualCategory = Literal[
+    "auto",
+    "os_deadlock",
+    "tcp_handshake",
+    "db_normalization",
+    "data_structures",
+    "network_layers",
+    "flowchart",
+    "sequence",
+    "concept_map",
+    "timeline",
+    "comparison_table",
+    "math_graph",
+    "none",
+]
+
+
+class LessonGenerateRequest(BaseModel):
+    topic: str = Field(..., min_length=1, max_length=200)
+    doc_ids: list[str] = Field(default_factory=list)
+    visual_hint: VisualCategory = "auto"
+    language: Literal["en", "te", "hi"] = "en"
+    difficulty: Literal["beginner", "intermediate", "advanced"] = "beginner"
+    model: Optional[str] = None
+
+
+class LessonStep(BaseModel):
+    step_id: str
+    title: str
+    narration: str
+    visual_caption: str = ""
+    active_elements: list[str] = Field(default_factory=list)
+    highlight_state: dict[str, Any] = Field(default_factory=dict)
+    duration_hint_sec: int = 8
+    cited_passage_ids: list[str] = Field(default_factory=list)
+    citations: list[Citation] = Field(default_factory=list)
+
+
+class StructuredLessonResponse(BaseModel):
+    lesson_id: str
+    title: str
+    topic: str
+    language: str = "en"
+    introduction: str
+    visual_type: VisualCategory = "flowchart"
+    diagram_spec: dict[str, Any] = Field(default_factory=dict)
+    steps: list[LessonStep] = Field(default_factory=list)
+    examples: list[str] = Field(default_factory=list)
+    interactive_questions: list[dict[str, Any]] = Field(default_factory=list)
+    summary: str = ""
+    practice_exercise: str = ""
+    source_filenames: list[str] = Field(default_factory=list)
+    citations: list[Citation] = Field(default_factory=list)
+    grounded: bool = True
+    model: str = ""
+
+
+class VisualGenerateRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=500)
+    answer_text: str = ""
+    doc_ids: list[str] = Field(default_factory=list)
+    preferred_type: VisualCategory = "auto"
+    language: Literal["en", "te", "hi"] = "en"
+    model: Optional[str] = None
+
+
+class VisualSpecResponse(BaseModel):
+    visual_type: VisualCategory
+    title: str
+    summary: str
+    diagram_spec: dict[str, Any] = Field(default_factory=dict)
+    grounded_from_notes: bool = True
+    model: str = ""
+
+
+class ExamCoachRequest(BaseModel):
+    topic: str = Field(default="Key Workshop Concepts", min_length=1, max_length=200)
+    doc_ids: list[str] = Field(default_factory=list)
+    coach_mode: Literal["important_questions", "five_mark", "ten_mark", "viva", "evaluate_answer"] = "important_questions"
+    question_prompt: str = ""
+    student_answer: str = ""
+    language: Literal["en", "te", "hi"] = "en"
+    model: Optional[str] = None
+
+
+class ExamCoachResponse(BaseModel):
+    coach_mode: str
+    topic: str
+    items: list[dict[str, Any]] = Field(default_factory=list)
+    evaluation: Optional[dict[str, Any]] = None
+    citations: list[Citation] = Field(default_factory=list)
+    model: str = ""
+
+
+class PodcastGenerateRequest(BaseModel):
+    topic: str = Field(default="Workshop Session Digest", min_length=1, max_length=200)
+    doc_ids: list[str] = Field(default_factory=list)
+    style: Literal["narrated_summary", "study_dialogue"] = "narrated_summary"
+    duration_minutes: int = Field(default=4, ge=2, le=15)
+    language: Literal["en", "te", "hi"] = "en"
+    model: Optional[str] = None
+
+
+class PodcastChapter(BaseModel):
+    chapter_id: str
+    title: str
+    speaker: str = "Workshop Narrator"
+    narration: str
+    duration_hint_sec: int = 20
+    cited_passage_ids: list[str] = Field(default_factory=list)
+
+
+class PodcastResponse(BaseModel):
+    podcast_id: str
+    title: str
+    topic: str
+    language: str = "en"
+    single_voice_notice: str = (
+        "Single system voice playback is used honestly unless multiple distinct TTS voices are configured on your device."
+    )
+    chapters: list[PodcastChapter] = Field(default_factory=list)
+    full_transcript: str = ""
+    citations: list[Citation] = Field(default_factory=list)
+    model: str = ""
+
+
+class TutorSessionEventRequest(BaseModel):
+    topic: str = Field(default="Voice Tutoring", min_length=1, max_length=200)
+    duration_seconds: int = Field(default=0, ge=0, le=7200)
+    language: Literal["en", "te", "hi"] = "en"
+    turns_count: int = Field(default=0, ge=0, le=500)
 
 
 class GenerationJobCreateRequest(BaseModel):

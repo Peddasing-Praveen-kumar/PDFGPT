@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Background,
   Controls,
@@ -6,8 +6,8 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Box, ChevronDown, ChevronRight, GitBranch, Loader2, Search } from 'lucide-react';
-import { generateMindMap } from '../api';
+import { AudioLines, Box, BrainCircuit, ChevronDown, ChevronRight, GitBranch, Loader2, Search, Sparkles } from 'lucide-react';
+import { fetchAnalytics, generateMindMap } from '../api';
 import SourceCard from './SourceCard';
 import { ConnectedNetworkIllustration } from './bento/Illustrations';
 import GenerationConfig from './studio/GenerationConfig';
@@ -155,7 +155,7 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
   return { nodes, edges };
 }
 
-export default function MindMapView({ activeDoc, documents = [], theme = 'light', modelId }) {
+export default function MindMapView({ activeDoc, documents = [], theme = 'light', modelId, onNavigate = null }) {
   const [topic, setTopic] = useState('Workshop Concept Architecture');
   const [selectedDocId, setSelectedDocId] = useState('');
   const [conceptCount, setConceptCount] = useState(10);
@@ -173,10 +173,46 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
   const isDark = theme === 'dark';
   const { allowHeroWebGL } = useMotionPreferences();
   const can3DMindMap = allowHeroWebGL && detectWebGLSupport();
+  const [topicMasteryMap, setTopicMasteryMap] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    fetchAnalytics()
+      .then((res) => {
+        if (!active || !res) return;
+        const map = {};
+        (res.weak_topics || []).forEach((t) => {
+          map[String(t).toLowerCase()] = 'weak';
+        });
+        (res.strong_topics || []).forEach((t) => {
+          map[String(t).toLowerCase()] = 'mastered';
+        });
+        setTopicMasteryMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeDoc?.doc_id]);
+
+  const enrichedNodes = useMemo(() => {
+    if (!mapData?.nodes) return [];
+    return mapData.nodes.map((n) => {
+      const labelLow = String(n.label || '').toLowerCase();
+      let masteryStatus = 'neutral';
+      for (const [topicKey, st] of Object.entries(topicMasteryMap)) {
+        if (topicKey && (labelLow.includes(topicKey) || topicKey.includes(labelLow))) {
+          masteryStatus = st;
+          break;
+        }
+      }
+      return { ...n, masteryStatus };
+    });
+  }, [mapData, topicMasteryMap]);
 
   const visibleGraph = useMemo(() => {
     if (!mapData) return { nodes: [], edges: [] };
-    const allNodes = mapData.nodes || [];
+    const allNodes = enrichedNodes;
     const allEdges = mapData.edges || [];
 
     const hiddenByCollapse = new Set();
@@ -429,6 +465,28 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
                     </div>
                     <h2>{selectedNode.label}</h2>
                     <p>{selectedNode.summary || 'Click citations below to inspect the source passage.'}</p>
+
+                    {selectedNode.masteryStatus && selectedNode.masteryStatus !== 'neutral' && (
+                      <div className="node-mastery-banner" data-mastery={selectedNode.masteryStatus}>
+                        {selectedNode.masteryStatus === 'weak'
+                          ? 'Analytics flag: Topic scored below 75% in quizzes — focus revision here'
+                          : 'Analytics badge: Strong topic mastery (>=75% recorded quiz average)'}
+                      </div>
+                    )}
+
+                    {onNavigate && (
+                      <div className="mindmap-topic-actions">
+                        <button type="button" className="secondary-btn compact-btn" onClick={() => onNavigate('quiz')}>
+                          <BrainCircuit size={13} /> Quiz Topic
+                        </button>
+                        <button type="button" className="secondary-btn compact-btn" onClick={() => onNavigate('lessons')}>
+                          <Sparkles size={13} /> Visual Lesson
+                        </button>
+                        <button type="button" className="secondary-btn compact-btn" onClick={() => onNavigate('voice_tutor')}>
+                          <AudioLines size={13} /> Voice Tutor Topic
+                        </button>
+                      </div>
+                    )}
 
                     {selectedNode.citations?.length > 0 && (
                       <div className="citation-chips-row">

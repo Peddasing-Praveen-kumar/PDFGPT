@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
+  AudioLines,
   BookOpen,
   BrainCircuit,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   Layers,
   MessageSquareText,
   Send,
+  Sparkles,
   Target,
   Upload,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ import { useSpeechRecognition } from '../utils/speechController';
 import AIOrb from './bento/AIOrb';
 import SpatialCard from './spatial/SpatialCard';
 import ProgressRing from './spatial/ProgressRing';
+import AnimatedCounter from './spatial/AnimatedCounter';
 import { FloatingDocumentStack } from './spatial/FloatingDocument';
 import {
   ConnectedNetworkIllustration,
@@ -289,7 +292,9 @@ export default function OverviewDashboard({
                 </div>
                 <div className="stat-tile-body">
                   <span className="stat-tile-label">Uploaded handouts</span>
-                  <strong className="stat-tile-value">{String(docCount).padStart(2, '0')}</strong>
+                  <strong className="stat-tile-value">
+                    <AnimatedCounter value={docCount} padZero />
+                  </strong>
                 </div>
               </SpatialCard>
 
@@ -310,7 +315,13 @@ export default function OverviewDashboard({
                     {weakTopicCount > 0 ? 'Weak topics' : `Recovery (${recoverySessionsCount})`}
                   </span>
                   <strong className="stat-tile-value">
-                    {weakTopicCount > 0 ? String(weakTopicCount).padStart(2, '0') : recoveryPct}
+                    {weakTopicCount > 0 ? (
+                      <AnimatedCounter value={weakTopicCount} padZero />
+                    ) : analytics ? (
+                      <AnimatedCounter value={analytics.recovery_completion_pct} suffix="%" />
+                    ) : (
+                      recoveryPct
+                    )}
                   </strong>
                 </div>
               </SpatialCard>
@@ -329,7 +340,13 @@ export default function OverviewDashboard({
                 </div>
                 <div className="stat-tile-body">
                   <span className="stat-tile-label">Quiz average</span>
-                  <strong className="stat-tile-value">{quizAvg}</strong>
+                  <strong className="stat-tile-value">
+                    {hasQuizAttempts ? (
+                      <AnimatedCounter value={analytics.average_quiz_score_pct} suffix="%" />
+                    ) : (
+                      quizAvg
+                    )}
+                  </strong>
                 </div>
               </SpatialCard>
 
@@ -348,11 +365,29 @@ export default function OverviewDashboard({
                 <div className="stat-tile-body">
                   <span className="stat-tile-label">Flashcards ready</span>
                   <strong className="stat-tile-value">
-                    {flashcardsReviewed}/{flashcardsTotal}
+                    <AnimatedCounter value={flashcardsReviewed} denominator={flashcardsTotal} />
                   </strong>
                 </div>
               </SpatialCard>
             </section>
+
+            {/* Secondary Database-Backed Telemetry Strip */}
+            {analytics && (
+              <div className="omega-secondary-telemetry" data-testid="omega-secondary-telemetry">
+                <span className="telemetry-chip">
+                  <strong><AnimatedCounter value={analytics.passages_count ?? 0} /></strong> indexed passages
+                </span>
+                <span className="telemetry-chip">
+                  <strong><AnimatedCounter value={analytics.completed_sessions_count ?? 0} /></strong> completed sessions
+                </span>
+                <span className="telemetry-chip">
+                  <strong><AnimatedCounter value={analytics.mastered_topics_count ?? 0} /></strong> mastered topics
+                </span>
+                <span className="telemetry-chip">
+                  <strong><AnimatedCounter value={analytics.study_streak_days ?? 0} />d</strong> study streak
+                </span>
+              </div>
+            )}
 
             {/* Recent Documents Bento Card */}
             <section className="bento-card bento-docs-card depth-level-2" aria-label="Recent handouts">
@@ -534,7 +569,7 @@ export default function OverviewDashboard({
             </section>
 
             {/* Ink Black Featured Card — Study Next (Weak Topic / Adaptive Milestone) */}
-            <section className="bento-card bento-black-milestone depth-level-3" aria-label="Study next recommendation">
+            <section className="bento-card bento-black-milestone mile-sweep-card depth-level-3" aria-label="Study next recommendation">
               <div className="black-milestone-top">
                 <div className="black-milestone-copy">
                   <span className="milestone-kicker">
@@ -563,7 +598,9 @@ export default function OverviewDashboard({
                             : 'Add text-based PDF or TXT notes to begin grounded learning.'}
                   </p>
                 </div>
-                <MilestoneStarIllustration className="milestone-svg" />
+                <div className="star-orbit-wrap" aria-hidden="true">
+                  <MilestoneStarIllustration className="milestone-svg" />
+                </div>
               </div>
 
               <div className="black-milestone-footer">
@@ -718,7 +755,27 @@ export default function OverviewDashboard({
                 onUploadClick={onTriggerUpload}
                 onVoiceClick={handleOrbVoice}
                 onOpenChatClick={() => onNavigate('chat')}
+                onOpenVoiceTutorClick={() => onNavigate('voice_tutor')}
               />
+
+              <div className="omega-orb-launch-pills">
+                <button
+                  type="button"
+                  className="secondary-btn compact-btn"
+                  onClick={() => onNavigate('voice_tutor')}
+                  data-testid="overview-open-voice-tutor"
+                >
+                  <AudioLines size={13} /> Voice Tutor
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn compact-btn"
+                  onClick={() => onNavigate('lessons')}
+                  data-testid="overview-open-visual-lessons"
+                >
+                  <Sparkles size={13} /> Visual Lessons
+                </button>
+              </div>
 
               {mic.error && <div className="orb-voice-msg">{mic.error}</div>}
 

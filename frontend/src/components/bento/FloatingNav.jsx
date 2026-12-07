@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  AudioLines,
   BarChart3,
   BookMarked,
   BookOpen,
@@ -25,20 +26,23 @@ import {
   Moon,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Upload,
   User,
   X,
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
-import { GRAPHICS_MODES, useMotionPreferences } from '../spatial/MotionPreferences';
+import { GRAPHICS_MODES, OMEGA_QUALITY_TIERS, useMotionPreferences } from '../spatial/MotionPreferences';
 
 const BASE_STUDIO_ITEMS = [
+  { id: 'voice_tutor', label: 'Live Voice Tutor', icon: AudioLines, accent: 'mint' },
+  { id: 'lessons', label: 'Visual Lessons', icon: Sparkles, accent: 'lavender' },
   { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'yellow' },
   { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'orange' },
   { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'pink' },
   { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'lavender' },
-  { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor', icon: BookOpen, accent: 'mint' },
+  { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor & Exam Coach', icon: BookOpen, accent: 'mint' },
   { id: 'studio-notes', view: 'studio', studioTab: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'yellow' },
 ];
 
@@ -100,7 +104,15 @@ export default function FloatingNav({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [draftModel, setDraftModel] = useState(modelId);
   const graphicsWrapperRef = useRef(null);
-  const { graphicsMode, effectiveMode, reducedMotion, setGraphicsMode } = useMotionPreferences();
+  const {
+    graphicsMode,
+    effectiveMode,
+    qualityTier,
+    measuredFps,
+    reducedMotion,
+    setGraphicsMode,
+    setQualityTier,
+  } = useMotionPreferences();
 
   useEffect(() => {
     setDraftModel(modelId);
@@ -160,7 +172,7 @@ export default function FloatingNav({
     setModelEditorOpen(false);
   };
 
-  const isStudioActive = ['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs'].includes(activeView);
+  const isStudioActive = ['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs', 'lessons', 'voice_tutor'].includes(activeView);
   const isInsightsActive = ['research', 'analytics', 'eval', 'diagnostics'].includes(activeView);
 
   const navigateStudioItem = (item) => {
@@ -191,7 +203,7 @@ export default function FloatingNav({
 
           <button
             type="button"
-            className="brand-lockup-btn"
+            className="brand-lockup-btn brand-mark-wobble"
             onClick={onOpenLanding}
             aria-label="View Workshop AI landing tour"
             title="View Workshop AI landing tour"
@@ -210,6 +222,7 @@ export default function FloatingNav({
               </>
             ) : activeDoc ? (
               <>
+                <span className="status-livedot" aria-hidden="true" />
                 <CheckCircle2 size={13} className="status-icon" />
                 <span className="status-filename" title={activeDoc.filename}>
                   {activeDoc.filename}
@@ -446,6 +459,24 @@ export default function FloatingNav({
                     </small>
                   </button>
                 ))}
+                <div className="popover-divider" />
+                <span className="popover-label">OMEGA GPU Tier ({measuredFps} FPS)</span>
+                <div className="quality-tiers-row">
+                  {OMEGA_QUALITY_TIERS.map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      className={`quality-tier-btn ${qualityTier === tier ? 'active' : ''}`}
+                      onClick={() => {
+                        setQualityTier(tier);
+                        setGraphicsOpen(false);
+                      }}
+                      data-testid={`quality-tier-${tier}`}
+                    >
+                      {tier.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

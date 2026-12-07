@@ -56,15 +56,15 @@ Open `http://127.0.0.1:5173` in your browser. Vite automatically proxies `/api/*
 
 ## Automated Tests & Production Build
 
-**Backend (`49` pytest tests covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, Argon2id auth & student workspace isolation, SQLite persistence, pooled provider diagnostics, Groq Whisper validation, custom `1–100` flashcard / `1–50` quiz generation & Exam mode grading, and real `all-MiniLM-L6-v2` RAG benchmarks):**
+**Backend (`53` pytest tests across `backend/tests/` including `test_omega_v6.py`, covering parser cohesion, FAISS, BM25 hybrid retrieval, SSRF & injection security, Argon2id auth & student workspace isolation, SQLite persistence, pooled provider diagnostics, Groq Whisper validation, custom `1–100` flashcard / `1–50` quiz generation & Exam mode grading, synchronized OMEGA visual lessons/exam coach/briefings, and real `all-MiniLM-L6-v2` RAG benchmarks):**
 ```powershell
 cd backend
 $env:OMP_NUM_THREADS='1'
 $env:KMP_DUPLICATE_LIB_OK='TRUE'
-.\.venv\Scripts\python.exe -m pytest -s -p no:faulthandler -q
+.\.venv\Scripts\python.exe -s -m pytest -p no:faulthandler -q
 ```
 
-**Frontend (`37` Vitest UI/3D/auth/voice/studio/accessibility tests across `11` test files & Vite production build):**
+**Frontend (`42` Vitest UI/3D/auth/voice/visual/studio tests across `12` test files & Vite production build):**
 ```powershell
 cd frontend
 npm test -- --run
@@ -215,7 +215,22 @@ git checkout 7241529
   - [Comprehensive Test Report](V8_COMPREHENSIVE_TEST_REPORT.md)
   - [Executive Release Evaluation](V8_EXECUTIVE_RELEASE_EVALUATION.md)
 - **Safe Git Rollback Points:**
-  - Current Spatial Learning OS branch: `design/workshop-ai-v8-spatial-os`
+  - Active **OMEGA V6.0** branch: `feat/workshop-ai-omega-v6`
+  - Prior v8.0 Spatial Learning OS checkpoint: `git checkout 65dca51`
   - Prior v7.0 Spatial Intelligence branch: `git checkout design/workshop-ai-v7-spatial` (`94d2887`)
   - Prior v6.0 Intelligent Learning OS: `git checkout feat/workshop-ai-v6.0` (`7b79c56`)
   - Prior v5.2 / v3.2 / v3.1 / v1.0 checkpoints: `e448466`, `35a4eac`, `ce72327`, `7241529`
+
+---
+
+## WorkshopNotes AI OMEGA V6.0 (`feat/workshop-ai-omega-v6`)
+
+- **3D GLSL Intelligence Orb & 10-State Engine:** Custom Fresnel + wave displacement vertex/fragment shader (`ThreeIntelligenceOrb.jsx`), additive `BackSide` halo, 3 counter-rotating rings, `InstancedMesh` particles scaled dynamically via `MotionPreferences` (`auto`, `low`, `medium`, `high`, `ultra`), paired with `OrbStateProvider` (`OrbStateController.jsx`) across `IDLE`, `LISTENING`, `TRANSCRIBING`, `UNDERSTANDING`, `RETRIEVING`, `GENERATING`, `SPEAKING`, `PAUSED`, `COMPLETED`, and `ERROR`.
+- **Live Voice Tutor Room & Genuine Acoustic Pipeline (`VoiceTutorView.jsx`, `speechController.js`, `AudioVisualizer.jsx`):** Full-screen voice tutor room featuring half-duplex interrupt-to-speak guards (`tts.stop()` before mic capture), Groq Whisper clip + Hold Push-to-Talk capture, Web Audio `AnalyserNode` microphone level & frequency bar visualizer (`AudioContext.close()` strict teardown), persisted speech rate/pitch/volume/voice/mic settings (`useVoiceSettings`), live subtitles, and session logging (`POST /api/tutor/session-event`).
+- **Synchronized Audio-Visual Lesson Studio & Visual Registry (`VisualExplanationRenderer.jsx`, `LessonPlayer.jsx`):** Strict allowlist interactive SVG/Recharts diagram suite (`os_deadlock` with interactive `Release R1`/`R2` cycle breaker, `tcp_handshake` packet animator, `db_normalization` `UNF->1NF->2NF->3NF`, `data_structures` Stack/Queue/BST/Sort/Hash stepper, `network_layers` OSI encapsulation, `flowchart`, `sequence`, `concept_map`, `timeline`, `comparison_table`, `math_graph`) driven by Groq + verified grounded fallbacks (`backend/app/omega_studio.py`).
+- **Expanded Study Tools:** `10`-mode Chat answer styles + inline **Visualize** + conversation Markdown export + message edit/resubmit (`ChatPanel.jsx`), Exam Coach & Rubric Evaluator (`POST /api/exam-coach`), transparent single-voice Audio Study Briefing (`POST /api/podcast/generate`), Interactive HTML5 Canvas Whiteboard (`TutorNotesView.jsx`), Exam Countdown Planner (`RecoveryView.jsx`), analytics-colored Mind Maps (`MindMapView.jsx`), and voice-enabled Flashcards (`FlashcardsView.jsx`).
+- **Core UI Discipline:** Refined pastel lavender creative bento identity (`#EDE7F9`, `#FFFFFF`, `#111019`) applying **Damir Sokolovsky's Unslop** principles (`@heydamir`, `CC BY 4.0`, [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+- **OMEGA Documentation:**
+  - [Architecture](ARCHITECTURE.md) · [Setup Guide](SETUP.md) · [Deployment Guide](DEPLOYMENT.md)
+  - [Project State](PROJECT_STATE.md) · [Implementation Checklist](IMPLEMENTATION_CHECKLIST.md)
+  - [Test Report](TEST_REPORT.md) · [Performance Report](PERFORMANCE_REPORT.md) · [OMEGA Evaluation Report](OMEGA_EVALUATION_REPORT.md)
