@@ -30,6 +30,7 @@ import AmbientBackground from './components/spatial/AmbientBackground';
 const LoginView = lazy(() => import('./components/LoginView'));
 
 const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
+const KnowledgeExplorer = lazy(() => import('./components/archive/KnowledgeExplorer'));
 const LandingView = lazy(() => import('./components/LandingView'));
 const LearningStudioView = lazy(() => import('./components/LearningStudioView'));
 const DocumentsView = lazy(() => import('./components/DocumentsView'));
@@ -118,7 +119,17 @@ class ViewErrorBoundary extends Component {
 }
 
 function AppWorkspace() {
-  const [activeView, setActiveView] = useState('chat');
+  const [activeView, setActiveView] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const q = new URLSearchParams(window.location.search);
+        if (q.get('view') === 'explorer') return 'explorer';
+      } catch {
+        // Ignore URL errors
+      }
+    }
+    return 'chat';
+  });
   const [authUser, setAuthUser] = useState(null);
   const [authMeta, setAuthMeta] = useState({
     auth_available: false,
@@ -773,6 +784,19 @@ function AppWorkspace() {
     );
   }
 
+  if (activeView === 'explorer') {
+    return (
+      <Suspense fallback={<ViewLoader />}>
+        <KnowledgeExplorer
+          documents={documents}
+          features={features}
+          onNavigate={setActiveView}
+          onSelectStudioTab={handleOpenStudioTab}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="periwinkle-outer-canvas">
       <LiquidTransition
@@ -1024,7 +1048,6 @@ export default function App() {
   return (
     <MotionProvider>
       <OrbStateProvider>
-        <CinematicIntro />
         <AppWorkspace />
       </OrbStateProvider>
     </MotionProvider>

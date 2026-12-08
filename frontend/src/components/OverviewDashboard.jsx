@@ -6,6 +6,7 @@ import {
   BookOpen,
   BrainCircuit,
   ClipboardPaste,
+  Compass,
   FileText,
   GitBranch,
   GraduationCap,
@@ -150,6 +151,15 @@ export default function OverviewDashboard({
             ) : (
               <span className="pill-subtle">No handout indexed</span>
             )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="overview-open-explorer"
+              onClick={() => onNavigate('explorer')}
+            >
+              <Compass size={14} />
+              <span>3D Knowledge Explorer</span>
+            </button>
           </div>
         </header>
 
@@ -326,17 +336,17 @@ export default function OverviewDashboard({
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={() => onNavigate('chat')}
+                  onClick={() => onNavigate('recovery')}
                 >
-                  <span>Open AI Chat</span>
+                  <span>Launch Recovery Plan</span>
                   <ArrowUpRight size={14} />
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => onNavigate('documents')}
+                  onClick={() => onNavigate('chat')}
                 >
-                  <span>Inspect Handout</span>
+                  <span>Open AI Chat</span>
                 </button>
               </>
             ) : (

@@ -1,20 +1,130 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import WorkshopLogo from './bento/WorkshopLogo';
-import KnowledgeCube from './spatial/KnowledgeCube';
-import { FloatingDocumentStack, FloatingScoreTile, FloatingVerifiedPill } from './spatial/FloatingDocument';
+import { computeFibonacciVectors } from './archive/hooks/useSphereLayout';
+import { createEditorialSvgDataUrl } from './archive/educationalAssets';
 import { MotionButton, MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
-import { detectWebGLSupport } from './spatial/three/webglCapability';
 import { loginDemoStudent, loginStudent, registerStudent } from '../api';
 
-const ThreeLoginScene = lazy(() => import('./spatial/three/ThreeLoginScene'));
+const LOGIN_MINI_ITEMS = [
+  { label: 'PDF Handouts', tag: 'INDEX', motif: 'notebook' },
+  { label: 'Cited Q&A', tag: 'RAG', motif: 'computer' },
+  { label: 'Quiz Lab', tag: '1–50', motif: 'quiz' },
+  { label: 'Flashcards', tag: 'SM-2', motif: 'flashcards' },
+  { label: 'Mind Maps', tag: 'GRAPH', motif: 'mindmap' },
+  { label: 'Voice Tutor', tag: 'AUDIO', motif: 'waveform' },
+  { label: 'Recovery', tag: 'PLAN', motif: 'timeline' },
+  { label: 'Analytics', tag: 'METRICS', motif: 'analytics' },
+  { label: 'Concept Labs', tag: 'SIM', motif: 'sculpture' },
+];
+
+/**
+ * Lightweight CSS 3D Fibonacci Mini-Archive on the Obsidian Login chamber.
+ */
+function LoginFibonacciStage() {
+  const { reducedMotion } = useMotionPreferences();
+  const [rot, setRot] = useState({ x: -8, y: 18 });
+  const dragRef = useRef(null);
+
+  const vectors = useMemo(() => computeFibonacciVectors(LOGIN_MINI_ITEMS.length), []);
+  const cards = useMemo(
+    () =>
+      LOGIN_MINI_ITEMS.map((item, i) => ({
+        ...item,
+        v: vectors[i],
+        src: createEditorialSvgDataUrl({
+          title: item.label,
+          tag: item.tag,
+          motif: item.motif,
+          index: i,
+        }),
+      })),
+    [vectors]
+  );
+
+  const R = 104;
+
+  const onPointerMove = (e) => {
+    if (reducedMotion) return;
+    if (dragRef.current) {
+      const dx = e.clientX - dragRef.current.x;
+      const dy = e.clientY - dragRef.current.y;
+      setRot({
+        x: Math.max(-28, Math.min(28, dragRef.current.rx - dy * 0.2)),
+        y: dragRef.current.ry + dx * 0.25,
+      });
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+    const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+    setRot({ x: -8 - ny * 14, y: 18 + nx * 24 });
+  };
+
+  return (
+    <div
+      className="login-3d-stage login-fibonacci-stage"
+      data-testid="login-fibonacci-stage"
+      data-spatial-fallback="true"
+      onPointerDown={(e) => {
+        dragRef.current = { x: e.clientX, y: e.clientY, rx: rot.x, ry: rot.y };
+      }}
+      onPointerMove={onPointerMove}
+      onPointerUp={() => {
+        dragRef.current = null;
+      }}
+      onPointerLeave={() => {
+        dragRef.current = null;
+      }}
+    >
+      <div
+        className="login-fib-world"
+        style={{
+          transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
+        }}
+      >
+        {cards.map((c) => (
+          <div
+            key={c.label}
+            className="login-fib-card"
+            style={{
+              transform: `translate3d(${c.v.x * R}px, ${-c.v.y * R}px, ${c.v.z * R}px) rotateY(${c.v.lon}deg) rotateX(${c.v.lat}deg)`,
+            }}
+          >
+            <img src={c.src} alt={c.label} draggable={false} />
+          </div>
+        ))}
+        <div
+          className="login-fib-core"
+          style={{
+            transform: `rotateY(${-rot.y}deg) rotateX(${-rot.x}deg) translateZ(${R * 0.45}px)`,
+          }}
+        >
+          <span>Archive · </span>
+          <span>PDF</span>
+        </div>
+      </div>
+
+      {/* Preserved core feature indicators for visual clarity and regression parity */}
+      <div className="login-quiet-caption mono-num" aria-label="Workspace highlights">
+        <span>PDF</span>
+        <span>·</span>
+        <span>Q&amp;A</span>
+        <span>·</span>
+        <span>Review</span>
+        <span>·</span>
+        <span>Argon2id</span>
+      </div>
+    </div>
+  );
+}
 
 export default function LoginView({
   authMeta = {},
   onAuthSuccess,
   onContinueLocal,
 }) {
-  const [mode, setMode] = useState('signin'); // 'signin' | 'register'
+  const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -25,17 +135,6 @@ export default function LoginView({
   const authRequired = Boolean(authMeta?.auth_required);
   const demoEnabled = Boolean(authMeta?.demo_login_enabled);
   const demoAccounts = Array.isArray(authMeta?.demo_accounts) ? authMeta.demo_accounts : [];
-  const { allowHeroWebGL } = useMotionPreferences();
-  const useThreeLogin = allowHeroWebGL && detectWebGLSupport();
-
-  const loginSpatialFallback = (
-    <div className="login-3d-stage">
-      <FloatingScoreTile label="A+" caption="Quiz mastery" className="login-float-score" />
-      <FloatingDocumentStack countLabel="PDF" className="login-float-docs" />
-      <KnowledgeCube size={142} className="login-center-cube" interactive />
-      <FloatingVerifiedPill label="Isolated & Cited" className="login-float-verified" />
-    </div>
-  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -85,40 +184,25 @@ export default function LoginView({
   return (
     <div className="login-spatial-shell" data-testid="login-view">
       <div className="login-split-card depth-level-3">
-        {/* Left Spatial Scene Panel */}
+        {/* Left Black Editorial Archive Panel */}
         <section className="login-visual-panel" aria-label="Workshop AI spatial workspace preview">
           <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
-            <WorkshopLogo size={36} inverted sweep />
+            <WorkshopLogo size={34} inverted sweep />
           </div>
 
           <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
             <h1>
-              <MotionText variant="mask" delayMs={380}>Knowledge starts here.</MotionText>
+              <MotionText variant="mask" delayMs={380}>Your knowledge. Your universe.</MotionText>
             </h1>
             <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
           </div>
 
-          {useThreeLogin ? (
-            <div className="login-three-wrap login-3d-entrance">
-              <Suspense fallback={loginSpatialFallback}>
-                <ThreeLoginScene fallback={loginSpatialFallback} submitting={submitting} />
-              </Suspense>
-              <div className="login-quiet-caption mono-num" aria-label="Workspace highlights">
-                <span>PDF &amp; TXT</span>
-                <span>·</span>
-                <span>Cited Q&amp;A</span>
-                <span>·</span>
-                <span>SM-2 Review</span>
-                <span>·</span>
-                <span>Argon2id Private</span>
-              </div>
-            </div>
-          ) : (
-            loginSpatialFallback
-          )}
+          <div className="login-three-wrap login-3d-entrance">
+            <LoginFibonacciStage />
+          </div>
         </section>
 
-        {/* Right Calm White Authentication Panel */}
+        {/* Right Editorial Authentication Panel */}
         <section className="login-auth-panel" aria-label="Student authentication">
           <div className="login-auth-header">
             <div className="login-mode-tabs" role="tablist" aria-label="Authentication mode">
@@ -148,66 +232,57 @@ export default function LoginView({
                 <span>Create account</span>
               </button>
             </div>
-
-            <h2>{mode === 'signin' ? 'Welcome back' : 'Create student workspace'}</h2>
-            <p className="muted-sm">
-              {mode === 'signin'
-                ? 'Verified Argon2id session authentication keeps every student workspace private.'
-                : 'New accounts receive an isolated private library with zero inherited handouts.'}
+            <h2>{mode === 'register' ? 'Create student account' : 'Welcome back'}</h2>
+            <p>
+              {mode === 'register'
+                ? 'Creates an isolated private workspace with Argon2id session authentication.'
+                : 'Verified Argon2id session authentication keeps every student workspace private.'}
             </p>
           </div>
 
-          <form className="login-form" onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit} className="login-form" noValidate>
             {mode === 'register' && (
-              <div className="login-field-group login-stagger-item" style={{ '--login-step': 1 }}>
-                <label className="field-label" htmlFor="login-name">
-                  Student name
-                </label>
+              <label className="login-field-group login-stagger-item" style={{ '--login-step': 1.5 }} htmlFor="login-name">
+                <span>Full name</span>
                 <input
                   id="login-name"
                   type="text"
                   className="login-input"
-                  placeholder="Aarav Sharma"
                   autoComplete="name"
+                  placeholder="e.g., Priya Nair"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   disabled={submitting}
                 />
-              </div>
+              </label>
             )}
 
-            <div className="login-field-group login-stagger-item" style={{ '--login-step': 2 }}>
-              <label className="field-label" htmlFor="login-email">
-                Email
-              </label>
+            <label className="login-field-group login-stagger-item" style={{ '--login-step': 2 }} htmlFor="login-email">
+              <span>Email</span>
               <input
                 id="login-email"
                 type="email"
                 className="login-input"
-                placeholder="you@student.edu"
                 autoComplete="email"
+                placeholder="you@student.edu"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={submitting}
-                required
               />
-            </div>
+            </label>
 
             <div className="login-field-group login-stagger-item" style={{ '--login-step': 3 }}>
-              <label className="field-label" htmlFor="login-password">
-                Password
-              </label>
+              <label htmlFor="login-password">Password</label>
               <div className="login-password-wrap">
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   className="login-input login-password-input"
-                  placeholder={mode === 'register' ? 'At least 8 characters (letter + number)' : 'Your password'}
                   autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  placeholder="Your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={submitting}
-                  required
                 />
                 <button
                   type="button"
@@ -238,7 +313,7 @@ export default function LoginView({
 
             <MotionButton
               type="submit"
-              variant="graphite"
+              variant="ember-primary"
               size="lg"
               loading={submitting}
               disabled={submitting}

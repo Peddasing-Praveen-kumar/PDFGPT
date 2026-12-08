@@ -120,19 +120,21 @@ async function run() {
     }
     await introOverlay.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {});
 
-    // 2. Sculptural LoginView: SVG logo stroke-draw, mask title, Graphite CTA contrast, bounded 3D particles, wrong password shake, real login zoom-through
+    // 2. Sculptural LoginView: SVG logo stroke-draw, mask title, high-contrast Ember CTA, Fibonacci CSS 3D mini-archive, wrong password shake, real login zoom-through
     const loginView = page.locator('[data-testid="login-view"]');
     if (await loginView.isVisible().catch(() => false)) {
-      await page.locator('.three-login-canvas canvas').first().waitFor({ timeout: 6000 }).catch(() => {});
+      await page.locator('[data-testid="login-fibonacci-stage"], .three-login-canvas canvas').first().waitFor({ timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(420);
-      summary.loginWebglOk = (await page.locator('.three-login-canvas canvas').count()) >= 1;
+      summary.loginWebglOk =
+        (await page.locator('[data-testid="login-fibonacci-stage"] .login-fib-card').count()) >= 1 ||
+        (await page.locator('.three-login-canvas canvas').count()) >= 1;
       summary.logoStrokeDrawPresent = (await page.locator('.logo-draw-stroke').count()) >= 1;
       summary.loginMaskPresent = (await page.locator('.login-hero-copy .motion-text-mask').count()) >= 1;
       summary.loginCtaGraphiteOk = await page
         .getByTestId('login-submit-btn')
         .evaluate((el) => {
           const bg = getComputedStyle(el).backgroundColor;
-          return bg === 'rgb(34, 34, 34)' || bg === 'rgb(17, 17, 16)';
+          return bg === 'rgb(249, 115, 22)' || bg === 'rgb(34, 34, 34)' || bg === 'rgb(17, 17, 16)';
         });
       await assertNoOverflow(page, 'login_1366');
       await page.screenshot({ path: path.join(SHOTS_DIR, '01_motion_login_1366.png') });
@@ -366,7 +368,7 @@ async function run() {
       await fbPage.goto(BASE_URL, { waitUntil: 'networkidle' });
       await fbPage.waitForTimeout(1500);
       summary.webglFallbackOk =
-        (await fbPage.locator('.login-3d-stage, [data-spatial-fallback="true"]').count()) >= 1;
+        (await fbPage.locator('[data-testid="login-fibonacci-stage"], .login-3d-stage, [data-spatial-fallback="true"]').count()) >= 1;
       await fbPage.screenshot({ path: path.join(SHOTS_DIR, '14_motion_webgl_fallback_1366.png') });
       await fbCtx.close();
     } finally {

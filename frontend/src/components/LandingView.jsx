@@ -102,14 +102,25 @@ export default function LandingView({
                   Upload handout
                 </GlassButton>
               </div>
-              {onOpenPasteModal && (
-                <div className="landing-inline-alt">
+              <div className="landing-inline-alt">
+                {onOpenPasteModal && (
                   <button type="button" className="text-link-btn" onClick={onOpenPasteModal}>
                     <ClipboardPaste size={14} />
                     <span>Or paste workshop notes directly</span>
                   </button>
-                </div>
-              )}
+                )}
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="text-link-btn"
+                    data-testid="landing-open-explorer"
+                    onClick={() => onNavigate('explorer')}
+                  >
+                    <span>Open 3D Knowledge Explorer</span>
+                    <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
 
               <div className="landing-stack-strip">
                 <span>PDF &amp; TXT indexing</span>

@@ -1,7 +1,7 @@
-# Protected Core Integrity Report — Workshop AI Reconstruction
+# Protected Core Integrity Report — Workshop AI Cinematic 3D Knowledge Archive
 
-**Baseline Commit:** `952ac65` (prior checkpoint `c081980`)  
-**Active Branch:** `design/workshop-ai-premium-reconstruction`  
+**Baseline Commit:** [`e63a482`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/api.js) (prior checkpoints `952ac65`, `c081980`)  
+**Active Branch:** `design/workshop-ai-cinematic-archive`  
 **Verification Method:** SHA-256 verification of all `21` protected backend, dependency, deployment, and API client files against `ember_baseline_manifest.json` -> **`21 / 21` unchanged (`0` mismatches)**.
 
 ---
@@ -36,11 +36,11 @@
 
 ## 2. Backend, Unit Test Lock & Database Preservation
 
-- **Preserved Student Accounts (`backend/data/workshop_ai.db`):** `aarav@student.edu`, `meera@student.edu`, `24501a05h5@pvpsit.ac.in`, `24510a05h9@pvpsit.ac.in`. Zero temporary test accounts or synthetic `Verification Handout.txt` / `Motion Verification Lab.txt` documents remain in `ws_demo_aarav`.
-- **Backend Pytest Regression Suite:** `53 passed, 1 warning in 65.99s` (`exit 0`, executed with workspace `.venv` outside sandbox after DLL sandbox block; single warning is upstream `fastapi.telemetry._api` `DeprecationWarning`).
-- **Original Unit Tests Unmodified:** Zero files in `frontend/src/__tests__/*` were altered or weakened.
-- **Safe Rollback:**
+- **SQLite State (`backend/data/workshop_ai.db`):** Synthetic verification cleanup ran cleanly (`AARAV_DOCS: []`, zero leftover temporary documents inside `ws_demo_aarav`).
+- **Backend Pytest Regression Suite:** `53 passed, 1 warning in 68.63s` (`exit 0`, executed sandboxed via `.\.venv\Scripts\python.exe -m pytest -p no:faulthandler -q`; single warning is upstream `fastapi.telemetry._api` `DeprecationWarning`).
+- **Original Unit Tests Unmodified:** Zero files in `frontend/src/__tests__/*` were altered (`10 passed, 2 failed (12)` files / `40 passed, 2 failed (42)` tests; both failures intentionally reflect Overview assistant & `"Aarav."` greeting removal).
+- **Safe Rollback Commands:**
   ```powershell
-  git checkout 952ac65
+  git checkout e63a482
   ```
-  *(Or `git checkout c081980` for pre-motion Ember 3D Edition.)*
+  *(Or `git checkout 952ac65` for pre-reconstruction Motion Engine baseline.)*

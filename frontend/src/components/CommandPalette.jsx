@@ -55,6 +55,7 @@ export default function CommandPalette({
 
   const items = useMemo(() => {
     const navItems = [
+      { id: 'nav-explorer', group: 'Navigate', label: '3D Knowledge Explorer', hint: 'Interactive Fibonacci 3D sphere & flat grid archive', icon: Compass, run: () => onSelectView('explorer') },
       { id: 'nav-overview', group: 'Navigate', label: 'Overview Dashboard', hint: 'Workspace telemetry & quick start', icon: Compass, run: () => onSelectView('overview') },
       { id: 'nav-chat', group: 'Navigate', label: 'AI Chat & Evidence Explorer', hint: 'Ask grounded questions in 10 modes', icon: MessageSquareText, run: () => onSelectView('chat') },
       { id: 'nav-voice-tutor', group: 'Navigate', label: 'Live Voice Tutor Room', hint: 'Real-time 3D Orb + Whisper + TTS tutoring', icon: AudioLines, run: () => onSelectView('voice_tutor') },

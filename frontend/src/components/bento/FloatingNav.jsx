@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardPaste,
+  Compass,
   Cpu,
   FlaskConical,
   FolderOpen,
@@ -260,6 +261,24 @@ export default function FloatingNav({
               <LayoutGrid size={18} strokeWidth={1.65} />
             </span>
             <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Overview</span>
+          </button>
+
+          <button
+            type="button"
+            className={`haven-rail-item sidebar-nav-item ${activeView === 'explorer' ? 'active' : ''}`}
+            onClick={() => handleSelectNav('explorer')}
+            aria-label="Knowledge Explorer"
+            title="3D Knowledge Archive & Fibonacci Sphere"
+            aria-current={activeView === 'explorer' ? 'page' : undefined}
+            data-testid="nav-explorer-btn"
+          >
+            {activeView === 'explorer' && (
+              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
+            )}
+            <span className="haven-rail-icon-box">
+              <Compass size={18} strokeWidth={1.65} />
+            </span>
+            <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Knowledge Explorer</span>
           </button>
 
           <button
@@ -808,6 +827,9 @@ export default function FloatingNav({
               <span className="drawer-section-label">Workspace</span>
               <button type="button" className={`drawer-item ${activeView === 'overview' ? 'active' : ''}`} onClick={() => handleSelectNav('overview')}>
                 <LayoutGrid size={16} /> Overview
+              </button>
+              <button type="button" className={`drawer-item ${activeView === 'explorer' ? 'active' : ''}`} onClick={() => handleSelectNav('explorer')}>
+                <Compass size={16} /> Knowledge Explorer
               </button>
               <button type="button" className={`drawer-item ${activeView === 'documents' ? 'active' : ''}`} onClick={() => handleSelectNav('documents')}>
                 <FolderOpen size={16} /> Document Library ({docCount})
