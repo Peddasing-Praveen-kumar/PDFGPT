@@ -1264,15 +1264,11 @@ select.compact-select {
 }
 
 @media (max-width: 1023px) {
-  .source-panel.source-panel-expanded {
-    display: flex !important;
-    position: fixed !important;
-    top: 76px;
-    right: 12px;
-    bottom: 74px;
-    width: min(370px, calc(100vw - 24px)) !important;
-    z-index: 68;
-    box-shadow: 6px 6px 0px #000000 !important;
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .workspace-grid .source-panel {
+    display: none !important;
   }
 }
 
@@ -1310,4 +1306,534 @@ select.compact-select {
   .haven-top-utility .status-pill {
     display: none !important;
   }
+}
+
+/* ==========================================================================
+   Paper Glass Refinement Layer — Layout Discipline, Contrast, Settings & Nav
+   ========================================================================== */
+
+/* 1. Login View Dark Contrast + Laptop Viewport Balance */
+[data-theme='dark'] .retro-login-display {
+  color: #fff9ef !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  --text: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --surface: #1e293b;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane h2,
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane label {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane .login-auth-header p {
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane input {
+  background: #1e293b !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.36) !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane input::placeholder {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane .login-mode-tabs {
+  background: #1e293b !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane .login-mode-tab {
+  color: #e2e8f0 !important;
+}
+
+[data-theme='dark'] .login-auth-panel.retro-login-form-pane .login-mode-tab.active {
+  background: #ff7918 !important;
+  color: #0b1120 !important;
+}
+
+.archive-card figure {
+  backface-visibility: hidden !important;
+  -webkit-backface-visibility: hidden !important;
+}
+
+[data-theme='dark'] .login-core-assurance {
+  color: #cbd5e1 !important;
+}
+
+.retro-login-stage {
+  min-height: 215px !important;
+}
+
+.login-auth-panel.retro-login-form-pane {
+  padding: 24px 26px !important;
+}
+
+/* 2. Opaque High-Contrast Menus & Popovers (Zero text bleed-through) */
+.retro-glass--menu,
+.cmd-palette-card.retro-glass-menu,
+.modal-card.retro-glass-dialog,
+.haven-rail-menu.retro-glass,
+.retro-live-search-panel.retro-glass,
+.chat-options-popover.retro-glass,
+.doc-more-popover.retro-glass {
+  background: #ffffff !important;
+  box-shadow: 6px 6px 0px #000000 !important;
+}
+
+[data-theme='dark'] .retro-glass--menu,
+[data-theme='dark'] .cmd-palette-card.retro-glass-menu,
+[data-theme='dark'] .modal-card.retro-glass-dialog,
+[data-theme='dark'] .haven-rail-menu.retro-glass,
+[data-theme='dark'] .retro-live-search-panel.retro-glass,
+[data-theme='dark'] .chat-options-popover.retro-glass,
+[data-theme='dark'] .doc-more-popover.retro-glass {
+  background: #0f172a !important;
+  border-color: rgba(248, 250, 252, 0.42) !important;
+  box-shadow: 6px 6px 0px #020617 !important;
+}
+
+/* Grouped Learning Studio Flyout & Sub-Rail */
+.haven-rail-menu.studio-grouped-menu {
+  width: 268px !important;
+  max-height: min(86vh, 680px) !important;
+  overflow-y: auto !important;
+  padding: 10px 12px !important;
+}
+
+.haven-rail-menu.studio-grouped-menu .haven-rail-menu-item {
+  padding: 6px 8px !important;
+  min-height: 32px !important;
+}
+
+@media (min-width: 768px) {
+  .haven-rail-menu.studio-grouped-menu {
+    top: -268px !important;
+  }
+}
+
+.studio-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.studio-menu-group-label,
+.studio-nav-group-label {
+  display: block;
+  padding: 2px 10px 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+[data-theme='dark'] .studio-menu-group-label,
+[data-theme='dark'] .studio-nav-group-label {
+  color: #94a3b8;
+}
+
+.studio-nav-group + .studio-nav-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+[data-theme='dark'] .studio-nav-group + .studio-nav-group {
+  border-top-color: rgba(248, 250, 252, 0.14);
+}
+
+/* 3. Overview Dashboard Compactness & Content-Height Recent Handouts */
+.haven-kpi-row {
+  gap: 12px !important;
+}
+
+.haven-stat-card {
+  padding: 14px 16px !important;
+}
+
+.haven-continue-strip {
+  padding: 14px 20px !important;
+}
+
+.haven-charts-grid {
+  align-items: start !important;
+}
+
+.haven-charts-grid > section,
+.haven-charts-grid > .haven-card {
+  height: auto !important;
+  min-height: 0 !important;
+  align-self: start !important;
+}
+
+.haven-lower-grid {
+  display: grid !important;
+  align-items: start !important;
+  gap: 16px !important;
+}
+
+.haven-lower-grid .haven-list-card {
+  height: auto !important;
+  min-height: 0 !important;
+  align-self: start !important;
+}
+
+/* 4. Document Library & Master-Detail Inspector Fix (Eliminate Middle Void) */
+.docs-compact-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px !important;
+  border-radius: 22px !important;
+  transition: border-color 180ms ease, background-color 180ms ease, padding 180ms ease;
+}
+
+.docs-compact-header.is-drag-active {
+  padding: 26px 22px !important;
+  border-color: #ff7918 !important;
+  background: rgba(255, 237, 213, 0.94) !important;
+}
+
+[data-theme='dark'] .docs-compact-header.is-drag-active {
+  background: rgba(124, 45, 18, 0.52) !important;
+}
+
+.docs-header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.docs-header-title-row h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+}
+
+.docs-split.has-inspector {
+  display: grid !important;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) !important;
+  gap: 18px !important;
+  align-items: start !important;
+}
+
+@media (max-width: 1024px) {
+  .docs-split.has-inspector {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+.docs-list-col:not(.docs-grid-layout) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+.docs-list-col .doc-card {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 20px !important;
+}
+
+.doc-ext-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 2px solid #000000;
+  background: #fef08a;
+  color: #000000;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.doc-ext-badge.ext-pdf {
+  background: #fed7aa;
+}
+
+.doc-more-menu-wrap {
+  position: relative;
+}
+
+.doc-more-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 148px;
+  padding: 6px !important;
+  border-radius: 16px !important;
+  z-index: 60;
+}
+
+.doc-inspector-meta-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #475569;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+[data-theme='dark'] .doc-inspector-meta-compact {
+  color: #cbd5e1;
+  border-bottom-color: rgba(248, 250, 252, 0.16);
+}
+
+.inspector-tech-details {
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.inspector-tech-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  user-select: none;
+}
+
+[data-theme='dark'] .inspector-tech-details {
+  color: #cbd5e1;
+}
+
+.doc-preview-passages .indexed-passage-item,
+.indexed-passages-list .indexed-passage-item {
+  border-radius: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.12) !important;
+  background: transparent !important;
+  padding: 10px 6px !important;
+  box-shadow: none !important;
+}
+
+[data-theme='dark'] .doc-preview-passages .indexed-passage-item,
+[data-theme='dark'] .indexed-passages-list .indexed-passage-item {
+  border-bottom-color: rgba(248, 250, 252, 0.14) !important;
+}
+
+/* 5. Chat Tidy Single Row + Options Popover + Streamlined Source Hint */
+.chat-toolbar {
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  padding: 8px 12px !important;
+}
+
+@media (max-width: 820px) {
+  .chat-toolbar {
+    flex-wrap: wrap !important;
+  }
+}
+
+.chat-options-popover-wrap {
+  position: relative;
+}
+
+.chat-options-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 280px;
+  padding: 14px !important;
+  border-radius: 20px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 95;
+}
+
+.chat-opt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.chat-opt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+[data-theme='dark'] .chat-opt-actions {
+  border-top-color: rgba(248, 250, 252, 0.16);
+}
+
+.source-empty-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(15, 23, 42, 0.16);
+  background: rgba(255, 247, 237, 0.78);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+
+[data-theme='dark'] .source-empty-inline {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(248, 250, 252, 0.22);
+  color: #e2e8f0;
+}
+
+/* 6. Studio Hub & Settings Workspace Grid */
+.retro-studio-hub-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  gap: 16px !important;
+}
+
+.retro-hub-art-stage {
+  height: 104px !important;
+}
+
+[data-theme='dark'] .retro-hub-art-stage {
+  background: radial-gradient(circle at 50% 45%, rgba(251, 146, 60, 0.14), rgba(15, 23, 42, 0.88)) !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+
+.settings-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .settings-cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.settings-card-head h2 {
+  margin: 0 0 2px;
+  font-size: 1.12rem;
+}
+
+.settings-option-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-radio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 2.5px solid #000000;
+  background: rgba(255, 255, 255, 0.84);
+  cursor: pointer;
+}
+
+.settings-radio-row strong {
+  display: block;
+  font-size: 0.94rem;
+}
+
+.settings-radio-row small {
+  display: block;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.settings-radio-row.active {
+  background: #000000;
+  color: #ffffff;
+}
+
+.settings-radio-row.active small {
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .settings-radio-row {
+  background: #1e293b;
+  border-color: rgba(248, 250, 252, 0.34);
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .settings-radio-row small {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .settings-radio-row.active {
+  background: #ff7918;
+  color: #000000;
+  border-color: #000000;
+}
+
+[data-theme='dark'] .settings-radio-row.active small {
+  color: #0f172a;
+}
+
+.quality-tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .quality-tiers-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.settings-notice-bar {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fef9c3;
+  color: #000000;
+  border: 2px solid #000000;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.gen-partial-notice {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid #b45309;
+  background: rgba(254, 243, 199, 0.9);
+  color: #78350f;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+[data-theme='dark'] .gen-partial-notice {
+  background: rgba(120, 53, 15, 0.45);
+  border-color: #fbbf24;
+  color: #fef3c7;
 }

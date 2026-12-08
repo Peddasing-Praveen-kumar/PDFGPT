@@ -102,6 +102,7 @@ from .studio import (
     generate_tutor_response,
     score_quiz_submission,
 )
+from .fresh_generation import FreshGenerationService
 from .generation_studio import (
     MAX_FLASHCARD_BATCH,
     MAX_QUIZ_BATCH,
@@ -174,6 +175,7 @@ def create_app(
         max_concurrency=cfg.groq_max_concurrency,
     )
     job_manager = GenerationJobManager()
+    fresh_service = FreshGenerationService(embedder=embedder)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -329,10 +331,12 @@ def create_app(
         doc_id: str,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> dict[str, Any] | JSONResponse:
-        doc = note_store.get_document(doc_id, workspace_id=_ws(x_workspace_id))
+        ws = _ws(x_workspace_id)
+        doc = note_store.get_document(doc_id, workspace_id=ws)
         if doc is None:
             return _error_response(404, "document_not_found", "Document not found.")
-        suggestions = generate_document_starter_questions(doc.passages, doc.filename)
+        asked = db.list_recent_user_questions(ws, doc_id=doc.doc_id, limit=30)
+        suggestions = generate_document_starter_questions(doc.passages, doc.filename, asked_questions=asked)
         return {
             "doc_id": doc.doc_id,
             "filename": doc.filename,
@@ -835,9 +839,21 @@ def create_app(
     ) -> RecoverySessionResponse | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=8)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
+
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "recovery", doc_ids=used_doc_ids)
+        diverse_hits = fresh_service.select_diverse_passages(
+            hits, used_passage_counts=p_counts, seed_text=f"{ws}:recovery:{payload.topic}:{len(hist_stems)}", keep_count=8
+        )
+        fresh_dir = fresh_service.build_fresh_directive(
+            module="recovery",
+            excluded_stems=hist_stems,
+            recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=3),
+            underused_sections=[p.location_label for p, _ in diverse_hits[:5]],
+        )
 
         try:
             use_custom_recovery = (
@@ -855,8 +871,8 @@ def create_app(
                     duration_minutes=payload.duration_minutes,
                     language=payload.language,
                     objective=payload.objective,
-                    retrieved=hits,
-                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    retrieved=diverse_hits,
+                    doc_ids=used_doc_ids,
                     filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
                     target_steps=payload.target_steps,
                     depth=payload.depth,
@@ -864,6 +880,8 @@ def create_app(
                     difficulty=payload.difficulty,
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_directive=fresh_dir,
+                    temperature_override=0.28,
                 )
             else:
                 plan = generate_recovery_plan(
@@ -873,14 +891,26 @@ def create_app(
                     duration_minutes=payload.duration_minutes,
                     language=payload.language,
                     objective=payload.objective,
-                    retrieved=hits,
-                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    retrieved=diverse_hits,
+                    doc_ids=used_doc_ids,
                     filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_directive=fresh_dir,
+                    temperature_override=0.28,
                 )
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
+
+        fresh_service.record_history_event(
+            db,
+            ws,
+            "recovery",
+            topic=plan.topic,
+            doc_ids=plan.doc_ids,
+            stems=[st.title for st in plan.steps] + [st.checkpoint_question or "" for st in plan.steps],
+            passage_ids=[pid for st in plan.steps for pid in st.cited_passage_ids],
+        )
 
         db.save_recovery_session(
             session_id=plan.session_id,
@@ -929,7 +959,7 @@ def create_app(
     ) -> QuizGenerateResponse | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=8)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=14)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
 
@@ -945,7 +975,12 @@ def create_app(
                 or not payload.include_citations
             )
             used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+            hist_prompts, p_counts = fresh_service.load_workspace_history(db, ws, "quiz", doc_ids=used_doc_ids)
+
             if use_batched_quiz:
+                diverse_hits = fresh_service.select_diverse_passages(
+                    hits, used_passage_counts=p_counts, seed_text=f"{ws}:quiz_b:{payload.topic}:{len(hist_prompts)}", keep_count=12
+                )
                 quiz_id, questions, public_questions, quiz_meta = generate_quiz_batched(
                     settings=cfg,
                     topic=payload.topic,
@@ -954,42 +989,82 @@ def create_app(
                     difficulty=payload.difficulty,
                     question_types=payload.question_types,
                     language=payload.language,
-                    retrieved=hits,
+                    retrieved=diverse_hits,
                     include_explanations=payload.include_explanations,
                     include_citations=payload.include_citations,
                     focus_sections=payload.focus_sections,
+                    existing_prompts=hist_prompts,
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_service=fresh_service,
                 )
+                if questions:
+                    fresh_service.record_history_event(
+                        db,
+                        ws,
+                        "quiz",
+                        topic=payload.topic,
+                        doc_ids=used_doc_ids,
+                        stems=[q.prompt for q in questions],
+                        passage_ids=[pid for q in questions for pid in q.cited_passage_ids],
+                    )
             else:
-                quiz_id, questions, public_questions = generate_quiz(
-                    settings=cfg,
+                def _gen_quiz_batch(ask_count, directive, div_hits, _r_idx, temp):
+                    _qid, qs, pubs = generate_quiz(
+                        settings=cfg,
+                        topic=payload.topic,
+                        difficulty=payload.difficulty,
+                        question_count=ask_count,
+                        question_types=payload.question_types,
+                        language=payload.language,
+                        retrieved=div_hits,
+                        model=payload.model,
+                        http_client=groq_http_client,
+                        fresh_directive=directive,
+                        temperature_override=temp,
+                    )
+                    return list(zip(qs, pubs))
+
+                fresh_res = fresh_service.run_bounded_generation(
+                    workspace_id=ws,
+                    module="quiz",
                     topic=payload.topic,
-                    difficulty=payload.difficulty,
-                    question_count=payload.question_count,
-                    question_types=payload.question_types,
-                    language=payload.language,
+                    doc_ids=used_doc_ids,
+                    requested_count=payload.question_count,
                     retrieved=hits,
-                    model=payload.model,
-                    http_client=groq_http_client,
+                    generate_batch_fn=_gen_quiz_batch,
+                    text_fn=lambda pair: pair[0].prompt,
+                    type_fn=lambda pair: pair[0].question_type,
+                    passage_ids_fn=lambda pair: pair[0].cited_passage_ids,
+                    db=db,
+                    embedder=embedder,
+                    max_rounds=3,
                 )
+                quiz_id = f"quiz_{uuid.uuid4().hex[:10]}"
+                questions = []
+                public_questions = []
+                for idx, (full_q, pub_q) in enumerate(fresh_res.items, start=1):
+                    new_qid = f"q_{idx}"
+                    questions.append(full_q.model_copy(update={"question_id": new_qid}))
+                    public_questions.append(pub_q.model_copy(update={"question_id": new_qid}))
                 quiz_meta = {
                     "requested_count": payload.question_count,
                     "generated_count": len(questions),
-                    "status": "completed",
-                    "warning_message": None,
+                    "status": "partial" if fresh_res.partial_warning else "completed",
+                    "warning_message": fresh_res.partial_warning,
                 }
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
-        db.save_quiz(
-            quiz_id=quiz_id,
-            workspace_id=ws,
-            topic=payload.topic,
-            difficulty=payload.difficulty,
-            doc_ids=used_doc_ids,
-            questions=[q.model_dump() for q in questions],
-        )
+        if questions:
+            db.save_quiz(
+                quiz_id=quiz_id,
+                workspace_id=ws,
+                topic=payload.topic,
+                difficulty=payload.difficulty,
+                doc_ids=used_doc_ids,
+                questions=[q.model_dump() for q in questions],
+            )
         return QuizGenerateResponse(
             quiz_id=quiz_id,
             topic=payload.topic,
@@ -1054,9 +1129,20 @@ def create_app(
     ) -> TutorResponse | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.question, payload.doc_ids, top_k=6)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.question, payload.doc_ids, top_k=8)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
+
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "tutor", doc_ids=used_doc_ids)
+        diverse_hits = fresh_service.select_diverse_passages(
+            hits, used_passage_counts=p_counts, seed_text=f"{ws}:tutor:{payload.question}:{len(hist_stems)}", keep_count=6
+        )
+        fresh_dir = fresh_service.build_fresh_directive(
+            module="tutor",
+            excluded_stems=hist_stems,
+            recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=2),
+        )
 
         try:
             if (
@@ -1069,12 +1155,14 @@ def create_app(
                     question=payload.question,
                     mode=payload.mode,
                     language=payload.language,
-                    retrieved=hits,
+                    retrieved=diverse_hits,
                     history=payload.history,
                     example_count=payload.example_count,
                     practice_count=payload.practice_count,
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_directive=fresh_dir,
+                    temperature_override=0.3,
                 )
             else:
                 resp = generate_tutor_response(
@@ -1082,14 +1170,25 @@ def create_app(
                     question=payload.question,
                     mode=payload.mode,
                     language=payload.language,
-                    retrieved=hits,
+                    retrieved=diverse_hits,
                     history=[{"role": h.role, "content": h.content} for h in payload.history],
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_directive=fresh_dir,
+                    temperature_override=0.3,
                 )
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
+        fresh_service.record_history_event(
+            db,
+            ws,
+            "tutor",
+            topic=payload.question[:80],
+            doc_ids=used_doc_ids,
+            stems=[f"{payload.question} | {resp.answer[:120]}"],
+            passage_ids=[c.passage_id for c in resp.citations],
+        )
         db.record_event(
             event_id=f"evt_{uuid.uuid4().hex[:10]}",
             workspace_id=ws,
@@ -1106,10 +1205,11 @@ def create_app(
     ) -> list[FlashcardItem] | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=14)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
 
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
         try:
             use_batched = (
                 payload.count == 1
@@ -1128,13 +1228,18 @@ def create_app(
                     if payload.append_to_deck
                     else []
                 )
+                hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "flashcards", doc_ids=used_doc_ids)
+                combined_existing = list(dict.fromkeys(existing_fronts + (hist_stems if payload.append_to_deck else [])))
+                diverse_hits = fresh_service.select_diverse_passages(
+                    hits, used_passage_counts=p_counts, seed_text=f"{ws}:fc_b:{payload.topic}:{len(combined_existing)}", keep_count=12
+                )
                 cards, fc_meta = generate_flashcards_batched(
                     settings=cfg,
                     doc_id=primary_doc.doc_id,
                     topic=payload.topic,
                     count=payload.count,
                     language=payload.language,
-                    retrieved=hits,
+                    retrieved=diverse_hits,
                     card_style=payload.card_style,
                     difficulty=payload.difficulty,
                     include_hints=payload.include_hints,
@@ -1142,39 +1247,73 @@ def create_app(
                     include_explanations=payload.include_explanations,
                     include_citations=payload.include_citations,
                     focus_sections=payload.focus_sections,
-                    existing_fronts=existing_fronts,
+                    existing_fronts=combined_existing,
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_service=fresh_service,
                 )
                 response.headers["X-Requested-Count"] = str(fc_meta["requested_count"])
                 response.headers["X-Generated-Count"] = str(fc_meta["generated_count"])
                 response.headers["X-Generation-Status"] = str(fc_meta["status"])
                 if fc_meta.get("warning_message"):
                     response.headers["X-Partial-Warning"] = str(fc_meta["warning_message"])
+                if cards:
+                    fresh_service.record_history_event(
+                        db,
+                        ws,
+                        "flashcards",
+                        topic=payload.topic,
+                        doc_ids=used_doc_ids,
+                        stems=[c.front for c in cards],
+                        passage_ids=[cit.passage_id for c in cards for cit in c.citations],
+                    )
             else:
-                cards = generate_flashcards(
-                    settings=cfg,
-                    doc_id=primary_doc.doc_id,
+                def _gen_fc_batch(ask_count, directive, div_hits, _r_idx, temp):
+                    return generate_flashcards(
+                        settings=cfg,
+                        doc_id=primary_doc.doc_id,
+                        topic=payload.topic,
+                        count=ask_count,
+                        language=payload.language,
+                        retrieved=div_hits,
+                        model=payload.model,
+                        http_client=groq_http_client,
+                        fresh_directive=directive,
+                        temperature_override=temp,
+                    )
+
+                fresh_res = fresh_service.run_bounded_generation(
+                    workspace_id=ws,
+                    module="flashcards",
                     topic=payload.topic,
-                    count=payload.count,
-                    language=payload.language,
+                    doc_ids=used_doc_ids,
+                    requested_count=payload.count,
                     retrieved=hits,
-                    model=payload.model,
-                    http_client=groq_http_client,
+                    generate_batch_fn=_gen_fc_batch,
+                    text_fn=lambda c: c.front,
+                    type_fn=lambda c: c.card_style or payload.card_style,
+                    passage_ids_fn=lambda c: [cit.passage_id for cit in c.citations],
+                    db=db if payload.append_to_deck else None,
+                    embedder=embedder,
+                    max_rounds=3,
                 )
+                cards = fresh_res.items
                 response.headers["X-Requested-Count"] = str(payload.count)
                 response.headers["X-Generated-Count"] = str(len(cards))
-                response.headers["X-Generation-Status"] = "completed"
+                response.headers["X-Generation-Status"] = "partial" if fresh_res.partial_warning else "completed"
+                if fresh_res.partial_warning:
+                    response.headers["X-Partial-Warning"] = fresh_res.partial_warning
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
-        db.save_flashcards(ws, cards)
-        db.record_event(
-            event_id=f"evt_{uuid.uuid4().hex[:10]}",
-            workspace_id=ws,
-            event_type="flashcards_generated",
-            topic=payload.topic,
-        )
+        if cards:
+            db.save_flashcards(ws, cards)
+            db.record_event(
+                event_id=f"evt_{uuid.uuid4().hex[:10]}",
+                workspace_id=ws,
+                event_type="flashcards_generated",
+                topic=payload.topic,
+            )
         return cards
 
     @app.get("/api/flashcards", response_model=list[FlashcardItem])
@@ -1217,30 +1356,80 @@ def create_app(
     ) -> MindMapResponse | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=8)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
 
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "mindmap", doc_ids=used_doc_ids)
+        hist_entries = fresh_service._prepare_history_entries(hist_stems)
+
         try:
-            if payload.concept_count != 10 or payload.depth != "overview":
-                return generate_custom_mind_map(
-                    settings=cfg,
-                    topic=payload.topic,
-                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
-                    retrieved=hits,
-                    concept_count=payload.concept_count,
-                    depth=payload.depth,
-                    model=payload.model,
-                    http_client=groq_http_client,
+            best_map = None
+            temps = (0.28, 0.52)
+            for round_idx, temp in enumerate(temps):
+                diverse_hits = fresh_service.select_diverse_passages(
+                    hits,
+                    used_passage_counts=p_counts,
+                    seed_text=f"{ws}:mindmap:{payload.topic}:{len(hist_stems)}:{round_idx}",
+                    keep_count=10,
                 )
-            return generate_mind_map(
-                settings=cfg,
-                topic=payload.topic,
-                doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
-                retrieved=hits,
-                model=payload.model,
-                http_client=groq_http_client,
-            )
+                fresh_dir = fresh_service.build_fresh_directive(
+                    module="mindmap",
+                    excluded_stems=hist_stems,
+                    recommended_angles=fresh_service.suggest_next_angles(hist_entries, count=3),
+                    underused_sections=[p.location_label for p, _ in diverse_hits[:5]],
+                    round_idx=round_idx,
+                )
+                if payload.concept_count != 10 or payload.depth != "overview":
+                    cand_map = generate_custom_mind_map(
+                        settings=cfg,
+                        topic=payload.topic,
+                        doc_ids=used_doc_ids,
+                        retrieved=diverse_hits,
+                        concept_count=payload.concept_count,
+                        depth=payload.depth,
+                        model=payload.model,
+                        http_client=groq_http_client,
+                        fresh_directive=fresh_dir,
+                        temperature_override=temp,
+                    )
+                else:
+                    cand_map = generate_mind_map(
+                        settings=cfg,
+                        topic=payload.topic,
+                        doc_ids=used_doc_ids,
+                        retrieved=diverse_hits,
+                        model=payload.model,
+                        http_client=groq_http_client,
+                        fresh_directive=fresh_dir,
+                        temperature_override=temp,
+                    )
+                best_map = cand_map
+                if not hist_entries:
+                    break
+                unique_nodes, _ = fresh_service.filter_unique_candidates(
+                    cand_map.nodes,
+                    text_fn=lambda n: f"{n.label} {n.summary}",
+                    history_texts=hist_stems,
+                    module="mindmap",
+                    embedder=embedder,
+                )
+                if len(unique_nodes) >= max(2, len(cand_map.nodes) // 2) or len(hits) <= 1:
+                    break
+                hist_stems = hist_stems + [n.label for n in cand_map.nodes[:8]]
+
+            if best_map is not None:
+                fresh_service.record_history_event(
+                    db,
+                    ws,
+                    "mindmap",
+                    topic=payload.topic,
+                    doc_ids=used_doc_ids,
+                    stems=[n.label for n in best_map.nodes],
+                    passage_ids=[cit.passage_id for n in best_map.nodes for cit in n.citations],
+                )
+            return best_map  # type: ignore[return-value]
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
@@ -1251,9 +1440,21 @@ def create_app(
     ) -> StudyNotesResponse | JSONResponse:
         ws = _ws(x_workspace_id)
         try:
-            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=14)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
+
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "study_notes", doc_ids=used_doc_ids)
+        diverse_hits = fresh_service.select_diverse_passages(
+            hits, used_passage_counts=p_counts, seed_text=f"{ws}:notes:{payload.topic}:{len(hist_stems)}", keep_count=10
+        )
+        fresh_dir = fresh_service.build_fresh_directive(
+            module="study_notes",
+            excluded_stems=hist_stems,
+            recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=3),
+            underused_sections=[p.location_label for p, _ in diverse_hits[:5]],
+        )
 
         try:
             if (
@@ -1263,13 +1464,13 @@ def create_app(
                 or not payload.include_glossary
                 or bool(payload.focus_sections)
             ):
-                return generate_custom_study_notes(
+                notes = generate_custom_study_notes(
                     settings=cfg,
                     topic=payload.topic,
-                    doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
+                    doc_ids=used_doc_ids,
                     filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
                     language=payload.language,
-                    retrieved=hits,
+                    retrieved=diverse_hits,
                     detail_level=payload.detail_level,
                     format_style=payload.format_style,
                     include_examples=payload.include_examples,
@@ -1277,19 +1478,35 @@ def create_app(
                     focus_sections=payload.focus_sections,
                     model=payload.model,
                     http_client=groq_http_client,
+                    fresh_directive=fresh_dir,
+                    temperature_override=0.3,
                 )
-            return generate_study_notes(
-                settings=cfg,
-                topic=payload.topic,
-                doc_ids=[d.doc_id for d in valid_docs] or [primary_doc.doc_id],
-                filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
-                language=payload.language,
-                retrieved=hits,
-                model=payload.model,
-                http_client=groq_http_client,
-            )
+            else:
+                notes = generate_study_notes(
+                    settings=cfg,
+                    topic=payload.topic,
+                    doc_ids=used_doc_ids,
+                    filenames=[d.filename for d in valid_docs] or [primary_doc.filename],
+                    language=payload.language,
+                    retrieved=diverse_hits,
+                    model=payload.model,
+                    http_client=groq_http_client,
+                    fresh_directive=fresh_dir,
+                    temperature_override=0.3,
+                )
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
+
+        fresh_service.record_history_event(
+            db,
+            ws,
+            "study_notes",
+            topic=payload.topic,
+            doc_ids=used_doc_ids,
+            stems=[str(d.get("term") or "") for d in notes.definitions] + [str(f.get("question") or "") for f in notes.faqs],
+            passage_ids=[c.passage_id for c in notes.citations],
+        )
+        return notes
 
     # ---------- Learning Analytics ----------
 
@@ -1793,6 +2010,8 @@ def create_app(
                 batch_limit=MAX_FLASHCARD_BATCH,
             )
             existing_fronts = [c.front for c in db.list_flashcards(ws)] if req.append_to_deck else []
+            fc_hist_stems, _fc_p_counts = fresh_service.load_workspace_history(db, ws, "flashcards", doc_ids=req.doc_ids)
+            combined_fc_existing = list(dict.fromkeys(existing_fronts + (fc_hist_stems if req.append_to_deck else [])))
 
             def _run_fc_job() -> None:
                 try:
@@ -1810,10 +2029,11 @@ def create_app(
                         include_explanations=req.include_explanations,
                         include_citations=req.include_citations,
                         focus_sections=req.focus_sections,
-                        existing_fronts=existing_fronts,
+                        existing_fronts=combined_fc_existing,
                         model=req.model,
                         http_client=groq_http_client,
                         cancel_event=cancel_ev,
+                        fresh_service=fresh_service,
                         on_progress=lambda partial, done_b, tot_b: job_manager.update_job(
                             job_id,
                             generated_count=len(partial),
@@ -1824,6 +2044,15 @@ def create_app(
                     )
                     if cards:
                         db.save_flashcards(ws, cards)
+                        fresh_service.record_history_event(
+                            db,
+                            ws,
+                            "flashcards",
+                            topic=req.topic,
+                            doc_ids=[primary_doc.doc_id],
+                            stems=[c.front for c in cards],
+                            passage_ids=[cit.passage_id for c in cards for cit in c.citations],
+                        )
                         db.record_event(
                             event_id=f"evt_{uuid.uuid4().hex[:10]}",
                             workspace_id=ws,
@@ -1868,6 +2097,7 @@ def create_app(
             batch_limit=MAX_QUIZ_BATCH,
         )
         used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        quiz_hist_prompts, _ = fresh_service.load_workspace_history(db, ws, "quiz", doc_ids=used_doc_ids)
 
         def _run_quiz_job() -> None:
             try:
@@ -1883,9 +2113,11 @@ def create_app(
                     include_explanations=req_q.include_explanations,
                     include_citations=req_q.include_citations,
                     focus_sections=req_q.focus_sections,
+                    existing_prompts=quiz_hist_prompts,
                     model=req_q.model,
                     http_client=groq_http_client,
                     cancel_event=cancel_ev,
+                    fresh_service=fresh_service,
                     on_progress=lambda partial_full, done_b, tot_b: job_manager.update_job(
                         job_id,
                         generated_count=len(partial_full),
@@ -1901,6 +2133,15 @@ def create_app(
                         difficulty=req_q.difficulty,
                         doc_ids=used_doc_ids,
                         questions=[q.model_dump() for q in full_qs],
+                    )
+                    fresh_service.record_history_event(
+                        db,
+                        ws,
+                        "quiz",
+                        topic=req_q.topic,
+                        doc_ids=used_doc_ids,
+                        stems=[q.prompt for q in full_qs],
+                        passage_ids=[pid for q in full_qs for pid in q.cited_passage_ids],
                     )
                 job_manager.update_job(
                     job_id,
@@ -1967,16 +2208,38 @@ def create_app(
             hits = []
             primary_doc = None
         filenames = [d.filename for d in valid_docs] or ([primary_doc.filename] if primary_doc else [])
+        used_doc_ids = [d.doc_id for d in valid_docs] or ([primary_doc.doc_id] if primary_doc else [])
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "lesson", doc_ids=used_doc_ids)
+        diverse_hits = fresh_service.select_diverse_passages(
+            hits, used_passage_counts=p_counts, seed_text=f"{ws}:lesson:{payload.topic}:{len(hist_stems)}", keep_count=10
+        )
+        fresh_dir = fresh_service.build_fresh_directive(
+            module="lesson",
+            excluded_stems=hist_stems,
+            recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=3),
+            underused_sections=[p.location_label for p, _ in diverse_hits[:5]],
+        )
         lesson = generate_structured_lesson(
             settings=cfg,
             topic=payload.topic,
             visual_hint=payload.visual_hint,
             language=payload.language,
             difficulty=payload.difficulty,
-            retrieved=hits,
+            retrieved=diverse_hits,
             filenames=filenames,
             model=payload.model,
             http_client=groq_http_client,
+            fresh_directive=fresh_dir,
+            temperature_override=0.28,
+        )
+        fresh_service.record_history_event(
+            db,
+            ws,
+            "lesson",
+            topic=payload.topic,
+            doc_ids=used_doc_ids,
+            stems=[lesson.title] + [s.title for s in lesson.steps] + [str(q.get("question") or "") for q in lesson.interactive_questions],
+            passage_ids=[c.passage_id for c in lesson.citations],
         )
         db.record_event(
             event_id=f"evt_{uuid.uuid4().hex[:10]}",
@@ -2023,21 +2286,43 @@ def create_app(
             return rl
         ws = _ws(x_workspace_id)
         try:
-            _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "exam_coach", doc_ids=used_doc_ids)
+        diverse_hits = fresh_service.select_diverse_passages(
+            hits, used_passage_counts=p_counts, seed_text=f"{ws}:exam:{payload.topic}:{len(hist_stems)}", keep_count=10
+        )
+        fresh_dir = fresh_service.build_fresh_directive(
+            module="exam_coach",
+            excluded_stems=hist_stems,
+            recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=3),
+        )
         try:
-            return generate_exam_coach(
+            exam_res = generate_exam_coach(
                 settings=cfg,
                 topic=payload.topic,
                 coach_mode=payload.coach_mode,
                 question_prompt=payload.question_prompt,
                 student_answer=payload.student_answer,
                 language=payload.language,
-                retrieved=hits,
+                retrieved=diverse_hits,
                 model=payload.model,
                 http_client=groq_http_client,
+                fresh_directive=fresh_dir,
+                temperature_override=0.28,
             )
+            fresh_service.record_history_event(
+                db,
+                ws,
+                "exam_coach",
+                topic=payload.topic,
+                doc_ids=used_doc_ids,
+                stems=[str(it.get("question") or "") for it in exam_res.items],
+                passage_ids=[c.passage_id for c in exam_res.citations],
+            )
+            return exam_res
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 
@@ -2052,20 +2337,42 @@ def create_app(
             return rl
         ws = _ws(x_workspace_id)
         try:
-            _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=10)
+            primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
         except NoActiveDocumentError as exc:
             return _error_response(400, "no_document", str(exc))
+        used_doc_ids = [d.doc_id for d in valid_docs] or [primary_doc.doc_id]
+        hist_stems, p_counts = fresh_service.load_workspace_history(db, ws, "podcast", doc_ids=used_doc_ids)
+        diverse_hits = fresh_service.select_diverse_passages(
+            hits, used_passage_counts=p_counts, seed_text=f"{ws}:pod:{payload.topic}:{len(hist_stems)}", keep_count=10
+        )
+        fresh_dir = fresh_service.build_fresh_directive(
+            module="podcast",
+            excluded_stems=hist_stems,
+            recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=2),
+        )
         try:
-            return generate_podcast_script(
+            pod = generate_podcast_script(
                 settings=cfg,
                 topic=payload.topic,
                 style=payload.style,
                 duration_minutes=payload.duration_minutes,
                 language=payload.language,
-                retrieved=hits,
+                retrieved=diverse_hits,
                 model=payload.model,
                 http_client=groq_http_client,
+                fresh_directive=fresh_dir,
+                temperature_override=0.3,
             )
+            fresh_service.record_history_event(
+                db,
+                ws,
+                "podcast",
+                topic=payload.topic,
+                doc_ids=used_doc_ids,
+                stems=[pod.title] + [ch.title for ch in pod.chapters],
+                passage_ids=[c.passage_id for c in pod.citations],
+            )
+            return pod
         except GroqServiceError as exc:
             return _error_response(exc.status_code, exc.error_type, exc.message)
 

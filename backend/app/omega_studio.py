@@ -499,6 +499,8 @@ def generate_structured_lesson(
     filenames: list[str],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> StructuredLessonResponse:
     """Generate a step-synchronized audio-visual interactive lesson anchored to workshop notes."""
     visual_type = detect_visual_type(topic, preferred=visual_hint)
@@ -527,10 +529,11 @@ def generate_structured_lesson(
         '  "practice_exercise": string\n'
         "}"
     )
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     user_prompt = (
         f"Topic: {topic}\n"
         f"Difficulty: {difficulty}\n"
-        f"Visual hint: {visual_type}\n"
+        f"Visual hint: {visual_type}{extra_dir}\n"
         f"Notes:\n{passages_block or 'General study framing (notes have limited direct coverage).'}"
     )
 
@@ -546,7 +549,7 @@ def generate_structured_lesson(
             model=model,
             http_client=http_client,
             operation="omega_lesson",
-            temperature=0.15,
+            temperature=temperature_override if temperature_override is not None else 0.15,
             json_mode=True,
         )
         parsed = _extract_json_payload(raw)
@@ -647,6 +650,8 @@ def generate_exam_coach(
     retrieved: list[tuple[Passage, float]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> ExamCoachResponse:
     """Exam Coach: 5-mark/10-mark model answers, important questions, viva prep, and answer evaluation."""
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
@@ -697,16 +702,17 @@ def generate_exam_coach(
         f"You are Workshop AI's Exam Coach generating {mode_desc} in {lang_label} grounded strictly in the provided notes.\n"
         'Return ONLY valid JSON: {"items": [{"question": string, "marks": string, "model_answer": string, "key_terms": [string], "cited_passage_ids": [string]}]}'
     )
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     raw, used_model = call_groq_chat(
         settings=settings,
         messages=[
             {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": f"Topic: {topic}\nMode: {coach_mode}\nNotes:\n{passages_block}"},
+            {"role": "user", "content": f"Topic: {topic}\nMode: {coach_mode}{extra_dir}\nNotes:\n{passages_block}"},
         ],
         model=model,
         http_client=http_client,
         operation="omega_exam_coach",
-        temperature=0.15,
+        temperature=temperature_override if temperature_override is not None else 0.15,
         json_mode=True,
     )
     parsed = _extract_json_payload(raw) or {}
@@ -740,6 +746,8 @@ def generate_podcast_script(
     retrieved: list[tuple[Passage, float]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> PodcastResponse:
     """Generate chaptered audio summary scripts strictly from notes with single-voice honesty."""
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
@@ -753,16 +761,17 @@ def generate_podcast_script(
         "Use natural spoken sentences suitable for text-to-speech playback.\n"
         'Return ONLY valid JSON: {"title": string, "chapters": [{"chapter_id": string, "title": string, "speaker": string, "narration": string, "cited_passage_ids": [string]}]}'
     )
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     raw, used_model = call_groq_chat(
         settings=settings,
         messages=[
             {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": f"Topic: {topic}\nStyle: {style}\nTarget duration: ~{duration_minutes} minutes\nNotes:\n{passages_block}"},
+            {"role": "user", "content": f"Topic: {topic}\nStyle: {style}\nTarget duration: ~{duration_minutes} minutes{extra_dir}\nNotes:\n{passages_block}"},
         ],
         model=model,
         http_client=http_client,
         operation="omega_podcast",
-        temperature=0.2,
+        temperature=temperature_override if temperature_override is not None else 0.2,
         json_mode=True,
     )
     parsed = _extract_json_payload(raw) or {}

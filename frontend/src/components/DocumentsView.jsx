@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight,
   BrainCircuit,
   CheckCircle2,
   ClipboardPaste,
@@ -13,6 +12,7 @@ import {
   LayoutGrid,
   List,
   MessageSquareText,
+  MoreHorizontal,
   Search,
   Trash2,
   X,
@@ -23,6 +23,7 @@ import {
   fetchDocumentById,
   renameDocument,
 } from '../api';
+import { EmptyLibraryIllustration } from './bento/Illustrations';
 import LayeredIllustration from './retro/LayeredIllustration';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LiquidWaveButton from './retro/LiquidWaveButton';
@@ -66,6 +67,7 @@ export default function DocumentsView({
   const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
   const [renamingId, setRenamingId] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [openMenuDocId, setOpenMenuDocId] = useState(null);
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
   const [busyDocId, setBusyDocId] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -181,55 +183,9 @@ export default function DocumentsView({
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <StudioEditorialBanner
-          titlePrimary="Document"
-          titleAccent="Library"
-          description="Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and select handouts for chat."
-          illustration="default"
-          compact={documents.length > 0}
-          action={
-            <div className="page-head-actions">
-              <span className="pill-subtle mono-num" title="Indexed documents">{documents.length}</span>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".pdf,.txt,application/pdf,text/plain"
-                aria-label="Add PDF or TXT workshop handout"
-                className="visually-hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onUploadFile(file);
-                  e.target.value = '';
-                }}
-              />
-              <LiquidWaveButton
-                size="sm"
-                initialLabel="Add Handout"
-                hoverLabel="Upload File"
-                loadingLabel="Indexing…"
-                loading={isUploading}
-                disabled={isUploading}
-                icon={<FileUp size={15} />}
-                onClick={() => fileRef.current?.click()}
-              />
-              {onOpenPasteModal && (
-                <GlassButton
-                  type="button"
-                  size="sm"
-                  onClick={onOpenPasteModal}
-                  disabled={isUploading}
-                >
-                  <ClipboardPaste size={15} />
-                  <span>Paste Notes</span>
-                </GlassButton>
-              )}
-            </div>
-          }
-        />
-
-        {/* Optical Glass Dropzone Strip */}
-        <div
-          className={`docs-drop-bento retro-glass retro-glass--card ${isDragging ? 'dragging' : ''}`}
+        {/* Compact Unified Header Toolbar + Expand-on-Drag Dropzone */}
+        <header
+          className={`docs-compact-header pg-hybrid-card ${isDragging ? 'is-drag-active' : ''}`}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
@@ -237,15 +193,55 @@ export default function DocumentsView({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
         >
-          <span className="retro-glass-bevel" aria-hidden="true" />
-          <div className="docs-drop-art">
-            <LayeredIllustration variant="notes" compact />
+          <div className="docs-header-title-block">
+            <div className="docs-header-title-row">
+              <h1>Document Library</h1>
+              <span className="pill-subtle mono-num" title="Indexed documents">
+                {documents.length} {documents.length === 1 ? 'handout' : 'handouts'}
+              </span>
+            </div>
+            <p className="muted-sm">
+              {isDragging
+                ? 'Release your PDF or TXT file to index it into your workspace.'
+                : 'Drag and drop a PDF/TXT file here, inspect indexed passages, or choose handouts for chat.'}
+            </p>
           </div>
-          <div className="docs-drop-copy">
-            <strong>Drop a workshop handout here to index or add to library</strong>
-            <span>Supports text-based .pdf and .txt files with automatic SHA-256 deduplication and passage mapping.</span>
+          <div className="page-head-actions">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.txt,application/pdf,text/plain"
+              aria-label="Add PDF or TXT workshop handout"
+              className="visually-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUploadFile(file);
+                e.target.value = '';
+              }}
+            />
+            <LiquidWaveButton
+              size="sm"
+              initialLabel="Add Handout"
+              hoverLabel="Upload"
+              loadingLabel="Indexing…"
+              loading={isUploading}
+              disabled={isUploading}
+              icon={<FileUp size={15} />}
+              onClick={() => fileRef.current?.click()}
+            />
+            {onOpenPasteModal && (
+              <GlassButton
+                type="button"
+                size="sm"
+                onClick={onOpenPasteModal}
+                disabled={isUploading}
+              >
+                <ClipboardPaste size={15} />
+                <span>Paste Notes</span>
+              </GlassButton>
+            )}
           </div>
-        </div>
+        </header>
 
         {isUploading && (
           <div className="progress-banner">
@@ -308,7 +304,11 @@ export default function DocumentsView({
         </div>
 
         <div className={`docs-split ${inspectedDoc ? 'has-inspector' : ''}`}>
-          <div className={`docs-list-col ${layoutMode === 'grid' ? 'docs-grid-layout' : ''}`}>
+          <div
+            className={`docs-list-col ${
+              layoutMode === 'grid' && !inspectedDoc && filtered.length > 1 ? 'docs-grid-layout' : ''
+            }`}
+          >
             {filtered.length === 0 ? (
               <div className="empty-bento-card">
                 <EmptyLibraryIllustration className="empty-art-lg" />
@@ -335,20 +335,13 @@ export default function DocumentsView({
                   <div
                     key={doc.doc_id}
                     style={{ '--motion-stagger-i': Math.min(docIdx, 6) }}
-                    className={`doc-card motion-card-pop ${layoutMode === 'grid' ? 'doc-cover-card' : ''} ${isActive ? 'doc-active doc-card-ember-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
+                    className={`doc-card motion-card-pop ${isActive ? 'doc-active doc-card-ember-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
                   >
-                    {layoutMode === 'grid' && (
-                      <div className={`doc-cover-spine spine-${doc.source_type || 'pdf'}`} aria-hidden="true">
-                        <FloatingDocumentStack compact countLabel={doc.source_type?.toUpperCase() || 'PDF'} />
-                        <div className="doc-cover-spine-meta">
-                          <span>v{doc.version || 1}</span>
-                          <strong>{doc.passage_count} passages</strong>
-                        </div>
-                      </div>
-                    )}
                     <div className="doc-card-top">
                       <div className="doc-title-row">
-                        <FileText size={17} />
+                        <span className={`doc-ext-badge ext-${doc.source_type || 'txt'}`}>
+                          {doc.source_type.toUpperCase()}
+                        </span>
                         {renamingId === doc.doc_id ? (
                           <div className="rename-row">
                             <input
@@ -384,7 +377,6 @@ export default function DocumentsView({
                           <strong>{doc.filename}</strong>
                         )}
                         <span className="pill-subtle mono-num">v{doc.version || 1}</span>
-                        <span className="pill-subtle">{doc.source_type.toUpperCase()}</span>
                         {isActive && (
                           <span className="verified-pill">
                             <CheckCircle2 size={12} />
@@ -437,25 +429,49 @@ export default function DocumentsView({
                           <Eye size={14} />
                           <span>Preview</span>
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            setRenamingId(doc.doc_id);
-                            setRenameDraft(doc.filename);
-                          }}
-                        >
-                          <Edit3 size={14} />
-                          <span>Rename</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm btn-danger-ghost"
-                          onClick={() => setConfirmDeleteDoc(doc)}
-                        >
-                          <Trash2 size={14} />
-                          <span>Delete</span>
-                        </button>
+                        <div className="doc-more-menu-wrap">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm doc-more-trigger"
+                            aria-haspopup="menu"
+                            aria-expanded={openMenuDocId === doc.doc_id}
+                            aria-label={`More actions for ${doc.filename}`}
+                            onClick={() =>
+                              setOpenMenuDocId((cur) => (cur === doc.doc_id ? null : doc.doc_id))
+                            }
+                          >
+                            <MoreHorizontal size={15} />
+                          </button>
+                          {openMenuDocId === doc.doc_id && (
+                            <div className="doc-more-popover retro-glass retro-glass--menu" role="menu">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="dropdown-item-btn"
+                                onClick={() => {
+                                  setOpenMenuDocId(null);
+                                  setRenamingId(doc.doc_id);
+                                  setRenameDraft(doc.filename);
+                                }}
+                              >
+                                <Edit3 size={13} />
+                                <span>Rename</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="dropdown-item-btn btn-danger-ghost"
+                                onClick={() => {
+                                  setOpenMenuDocId(null);
+                                  setConfirmDeleteDoc(doc);
+                                }}
+                              >
+                                <Trash2 size={13} />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -487,27 +503,30 @@ export default function DocumentsView({
                 )}
               </div>
 
-              <div className="diag-kv-list">
-                <div className="diag-kv-row">
-                  <span>Source format &amp; version</span>
-                  <span className="mono-num">
-                    {inspectedDoc.source_type?.toUpperCase()} · v{inspectedDoc.version || 1}
-                  </span>
-                </div>
-                <div className="diag-kv-row">
-                  <span>Indexed structure</span>
-                  <span className="mono-num">
-                    {inspectedDoc.page_count ? `${inspectedDoc.page_count} pages · ` : ''}
-                    {inspectedDoc.passage_count} passages · {formatBytes(inspectedDoc.size_bytes)}
-                  </span>
-                </div>
-                {inspectedDoc.content_hash && (
-                  <div className="diag-kv-row">
-                    <span>Content hash (SHA-256)</span>
-                    <span><code>{inspectedDoc.content_hash.slice(0, 14)}…</code></span>
-                  </div>
-                )}
+              <div className="doc-inspector-meta-compact mono-num">
+                <span>{inspectedDoc.source_type?.toUpperCase()} · v{inspectedDoc.version || 1}</span>
+                <span>·</span>
+                <span>
+                  {inspectedDoc.page_count ? `${inspectedDoc.page_count} pages · ` : ''}
+                  {inspectedDoc.passage_count} passages · {formatBytes(inspectedDoc.size_bytes)}
+                </span>
               </div>
+
+              {inspectedDoc.content_hash && (
+                <details className="inspector-tech-details">
+                  <summary>Technical details</summary>
+                  <div className="diag-kv-list" style={{ marginTop: 8 }}>
+                    <div className="diag-kv-row">
+                      <span>Document ID</span>
+                      <span><code>{inspectedDoc.doc_id}</code></span>
+                    </div>
+                    <div className="diag-kv-row">
+                      <span>Content hash (SHA-256)</span>
+                      <span><code>{inspectedDoc.content_hash.slice(0, 18)}…</code></span>
+                    </div>
+                  </div>
+                </details>
+              )}
 
               <div className="doc-inspector-launchers">
                 <LiquidWaveButton

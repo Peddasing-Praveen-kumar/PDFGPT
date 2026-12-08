@@ -38,15 +38,35 @@ import {
 import WorkshopLogo from './WorkshopLogo';
 import LiquidWaveButton from '../retro/LiquidWaveButton';
 import { cn } from '../../lib/utils';
-import { DoodleButton, PaperGlassButton, PaperGlassSearch, Sticker } from '../ui/PaperGlass';
-import {
-  GRAPHICS_MODES,
-  MotionIcon,
-  MotionModal,
-  MotionNavIndicator,
-  OMEGA_QUALITY_TIERS,
-  useMotionPreferences,
-} from '../motion/MotionEngine';
+import { DoodleButton, PaperGlassButton, PaperGlassSearch } from '../ui/PaperGlass';
+import { MotionIcon } from '../motion/MotionEngine';
+
+const STUDIO_GROUPS = [
+  {
+    group: 'Learn',
+    items: [
+      { id: 'voice_tutor', label: 'Live Voice Tutor', icon: AudioLines, accent: 'sage' },
+      { id: 'lessons', label: 'Visual Lessons', icon: Sparkles, accent: 'lavender' },
+      { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor & Exam Coach', icon: BookOpen, accent: 'sage' },
+      { id: 'studio-notes', view: 'studio', studioTab: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'sand' },
+    ],
+  },
+  {
+    group: 'Practice',
+    items: [
+      { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'peach' },
+      { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'rose' },
+      { id: 'labs', label: 'Concept Labs', icon: FlaskConical, accent: 'blue', featureFlag: 'concept_labs' },
+    ],
+  },
+  {
+    group: 'Recover & Connect',
+    items: [
+      { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'sand' },
+      { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'blue' },
+    ],
+  },
+];
 
 const BASE_STUDIO_ITEMS = [
   { id: 'studio_hub', label: 'All Learning Studio', icon: Sparkles, accent: 'sage' },
@@ -110,48 +130,27 @@ export default function FloatingNav({
       : BASE_INSIGHTS_ITEMS;
 
   const fileInputRef = useRef(null);
-  const modelWrapperRef = useRef(null);
   const studioWrapperRef = useRef(null);
   const insightsWrapperRef = useRef(null);
-  const graphicsWrapperRef = useRef(null);
   const mobileToggleRef = useRef(null);
 
   const [railExpanded, setRailExpanded] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
-  const [modelEditorOpen, setModelEditorOpen] = useState(false);
-  const [graphicsOpen, setGraphicsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [draftModel, setDraftModel] = useState(modelId);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchIdx, setSearchIdx] = useState(0);
   const searchWrapRef = useRef(null);
 
-  const {
-    graphicsMode,
-    effectiveMode,
-    qualityTier,
-    measuredFps,
-    reducedMotion,
-    setGraphicsMode,
-    setQualityTier,
-  } = useMotionPreferences();
-
   useEffect(() => {
-    setDraftModel(modelId);
-  }, [modelId]);
-
-  useEffect(() => {
-    const anyOpen = studioOpen || insightsOpen || modelEditorOpen || graphicsOpen || mobileMenuOpen || searchOpen;
+    const anyOpen = studioOpen || insightsOpen || mobileMenuOpen || searchOpen;
     if (!anyOpen) return undefined;
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setStudioOpen(false);
         setInsightsOpen(false);
-        setModelEditorOpen(false);
-        setGraphicsOpen(false);
         setSearchOpen(false);
         if (mobileMenuOpen) {
           setMobileMenuOpen(false);
@@ -166,12 +165,6 @@ export default function FloatingNav({
       if (insightsOpen && insightsWrapperRef.current && !insightsWrapperRef.current.contains(e.target)) {
         setInsightsOpen(false);
       }
-      if (modelEditorOpen && modelWrapperRef.current && !modelWrapperRef.current.contains(e.target)) {
-        setModelEditorOpen(false);
-      }
-      if (graphicsOpen && graphicsWrapperRef.current && !graphicsWrapperRef.current.contains(e.target)) {
-        setGraphicsOpen(false);
-      }
       if (searchOpen && searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
         setSearchOpen(false);
       }
@@ -183,19 +176,12 @@ export default function FloatingNav({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleOutside);
     };
-  }, [studioOpen, insightsOpen, modelEditorOpen, graphicsOpen, mobileMenuOpen, searchOpen]);
+  }, [studioOpen, insightsOpen, mobileMenuOpen, searchOpen]);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
     if (file) onUploadFile(file);
     event.target.value = '';
-  };
-
-  const handleSaveModel = (e) => {
-    e.preventDefault();
-    const trimmed = draftModel.trim();
-    onModelChange(trimmed || defaultModelId);
-    setModelEditorOpen(false);
   };
 
   const isStudioActive = [
@@ -253,12 +239,6 @@ export default function FloatingNav({
               </span>
             )}
           </button>
-
-          {railExpanded && (
-            <Sticker className="h-5 px-2 -top-2 right-8 bg-[#F472B6] text-[10px] font-bold text-black rotate-6" rotate={6}>
-              NOTES
-            </Sticker>
-          )}
 
           <button
             type="button"
@@ -376,28 +356,47 @@ export default function FloatingNav({
             </DoodleButton>
 
             {studioOpen && (
-              <div className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
-                <div className="haven-menu-caption font-sketch text-sm">Learning Studio</div>
-                {studioItems.map((item, sIdx) => {
-                  const Icon = item.icon;
-                  const active =
-                    item.view === 'studio'
-                      ? activeView === 'studio' && studioSubTab === item.studioTab
-                      : activeView === item.id;
+              <div className="haven-rail-menu studio-grouped-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`dropdown-item-btn studio-hub-lead ${activeView === 'studio_hub' ? 'active' : ''}`}
+                  onClick={() => handleSelectNav('studio_hub')}
+                >
+                  <Sparkles size={15} />
+                  <span>All Learning Studio</span>
+                </button>
+                <div className="popover-divider" />
+                {STUDIO_GROUPS.map((grp) => {
+                  const visible = grp.items.filter(
+                    (it) => !it.featureFlag || features[it.featureFlag] !== false,
+                  );
+                  if (visible.length === 0) return null;
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="menuitem"
-                      style={{ '--i': sIdx }}
-                      className={`dropdown-item-btn studio-stagger-item ${active ? 'active' : ''}`}
-                      onClick={() => navigateStudioItem(item)}
-                    >
-                      <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
-                        <Icon size={14} strokeWidth={2} />
-                      </span>
-                      <span>{item.label}</span>
-                    </button>
+                    <div key={grp.group} className="studio-menu-section">
+                      <div className="studio-menu-group-label">{grp.group}</div>
+                      {visible.map((item) => {
+                        const Icon = item.icon;
+                        const active =
+                          item.view === 'studio'
+                            ? activeView === 'studio' && studioSubTab === item.studioTab
+                            : activeView === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            className={`dropdown-item-btn ${active ? 'active' : ''}`}
+                            onClick={() => navigateStudioItem(item)}
+                          >
+                            <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
+                              <Icon size={14} strokeWidth={2} />
+                            </span>
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   );
                 })}
               </div>
@@ -454,146 +453,15 @@ export default function FloatingNav({
           </div>
         </nav>
 
-        {/* Bottom Settings & Student Account Dock */}
+        {/* Bottom Appearance Theme, Settings View & Account Dock */}
         <div className="haven-rail-footer">
-          <div className="haven-rail-popover-wrap" ref={graphicsWrapperRef}>
-            <button
-              type="button"
-              className="haven-rail-item haven-rail-utility-btn"
-              onClick={() => {
-                setModelEditorOpen(false);
-                setGraphicsOpen((o) => !o);
-              }}
-              aria-label={`Settings & Graphics quality: ${effectiveMode}`}
-              title={`Graphics & Motion (${graphicsMode})`}
-              data-testid="graphics-mode-trigger"
-            >
-              <span className="haven-rail-icon-box">
-                <Settings2 size={17} strokeWidth={1.65} />
-              </span>
-              {railExpanded && <span className="haven-rail-label">Settings</span>}
-            </button>
-
-            {graphicsOpen && (
-              <MotionModal className="haven-rail-menu haven-settings-popover retro-glass retro-glass--menu" role="menu" aria-label="Graphics quality mode">
-                <span className="retro-glass-bevel" aria-hidden="true" />
-                <span className="popover-label">Spatial Graphics Quality</span>
-                {reducedMotion && (
-                  <p className="muted-sm" style={{ margin: '2px 0 6px', fontSize: '0.76rem' }}>
-                    OS reduced-motion is enabled; continuous effects paused.
-                  </p>
-                )}
-                {GRAPHICS_MODES.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={graphicsMode === m}
-                    className={`dropdown-item-btn ${graphicsMode === m ? 'active' : ''}`}
-                    onClick={() => {
-                      setGraphicsMode(m);
-                      setGraphicsOpen(false);
-                    }}
-                    data-testid={`graphics-mode-${m}`}
-                  >
-                    <span style={{ textTransform: 'capitalize' }}>
-                      {m === 'immersive' ? 'Cinematic MAX' : m}
-                    </span>
-                    <small className="muted-sm" style={{ marginLeft: 'auto' }}>
-                      {m === 'essential' ? 'Static' : m === 'balanced' ? 'Balanced 3D' : 'Full Optical'}
-                    </small>
-                  </button>
-                ))}
-                <div className="popover-divider" />
-                <span className="popover-label">3D Tier ({measuredFps} FPS)</span>
-                <div className="quality-tiers-row">
-                  {OMEGA_QUALITY_TIERS.map((tier) => (
-                    <button
-                      key={tier}
-                      type="button"
-                      className={`quality-tier-btn ${qualityTier === tier ? 'active' : ''}`}
-                      onClick={() => {
-                        setQualityTier(tier);
-                        setGraphicsOpen(false);
-                      }}
-                      data-testid={`quality-tier-${tier}`}
-                    >
-                      {tier.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </MotionModal>
-            )}
-          </div>
-
-          <div className="haven-rail-popover-wrap" ref={modelWrapperRef}>
-            <button
-              type="button"
-              className="haven-rail-item haven-rail-utility-btn"
-              onClick={() => {
-                setGraphicsOpen(false);
-                setDraftModel(modelId);
-                setModelEditorOpen((open) => !open);
-              }}
-              title="Configure Groq model ID"
-              aria-label={`Active model ${modelId}`}
-            >
-              <span className="haven-rail-icon-box">
-                <Cpu size={17} strokeWidth={1.65} />
-              </span>
-              {railExpanded && <span className="haven-rail-label">{modelId.split('/').pop()}</span>}
-            </button>
-
-            {modelEditorOpen && (
-              <form className="haven-rail-menu haven-model-popover retro-glass retro-glass--menu motion-modal-pop" onSubmit={handleSaveModel}>
-                <span className="retro-glass-bevel" aria-hidden="true" />
-                <label htmlFor="model-id-input" className="popover-label">
-                  Groq Model ID
-                </label>
-                <input
-                  id="model-id-input"
-                  type="text"
-                  list="groq-model-suggestions"
-                  value={draftModel}
-                  onChange={(e) => setDraftModel(e.target.value)}
-                  placeholder={defaultModelId}
-                  className="text-input"
-                />
-                <datalist id="groq-model-suggestions">
-                  <option value={defaultModelId} />
-                  {availableModels.map((m) => {
-                    const modelVal = typeof m === 'string' ? m : m?.id;
-                    const modelLabel = typeof m === 'string' ? m : (m?.label || m?.id);
-                    if (!modelVal || modelVal === defaultModelId) return null;
-                    return (
-                      <option key={modelVal} value={modelVal}>
-                        {modelLabel}
-                      </option>
-                    );
-                  })}
-                </datalist>
-                <div className="popover-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setDraftModel(defaultModelId)}
-                  >
-                    Default
-                  </button>
-                  <PaperGlassButton type="submit" variant="primary" size="sm">
-                    Apply
-                  </PaperGlassButton>
-                </div>
-              </form>
-            )}
-          </div>
-
           <button
             type="button"
             className="haven-rail-item haven-rail-utility-btn"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            data-testid="nav-theme-toggle-btn"
           >
             <span className="haven-rail-icon-box">
               <MotionIcon iconKey={theme === 'dark' ? 'sun' : 'moon'}>
@@ -603,6 +471,21 @@ export default function FloatingNav({
             {railExpanded && (
               <span className="haven-rail-label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
             )}
+          </button>
+
+          <button
+            type="button"
+            className={`haven-rail-item haven-rail-utility-btn ${activeView === 'settings' ? 'active' : ''}`}
+            onClick={() => handleSelectNav('settings')}
+            aria-label="Workspace Settings"
+            aria-current={activeView === 'settings' ? 'page' : undefined}
+            title="Workspace Settings (Graphics, 3D Tier & AI Model)"
+            data-testid="graphics-mode-trigger"
+          >
+            <span className="haven-rail-icon-box">
+              <Settings2 size={17} strokeWidth={1.65} />
+            </span>
+            {railExpanded && <span className="haven-rail-label">Settings</span>}
           </button>
 
           {authUser ? (
@@ -869,7 +752,7 @@ export default function FloatingNav({
             loading={isUploading}
             icon={<Upload size={14} />}
             initialLabel={activeDoc ? 'Replace' : 'Upload'}
-            hoverLabel={activeDoc ? 'Replace File' : 'Upload File'}
+            hoverLabel={activeDoc ? 'Replace' : 'Upload'}
             loadingLabel="Uploading..."
             onClick={() => fileInputRef.current?.click()}
             aria-label={activeDoc ? 'Replace active handout' : 'Upload PDF or TXT handout'}
@@ -1013,6 +896,9 @@ export default function FloatingNav({
                   </button>
                 );
               })}
+              <button type="button" className={`drawer-item ${activeView === 'settings' ? 'active' : ''}`} onClick={() => handleSelectNav('settings')}>
+                <Settings2 size={16} /> Settings
+              </button>
               <button type="button" className="drawer-item" onClick={onToggleTheme}>
                 {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
                 {theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}

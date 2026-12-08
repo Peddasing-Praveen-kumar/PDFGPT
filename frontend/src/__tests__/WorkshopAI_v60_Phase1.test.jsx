@@ -244,7 +244,8 @@ describe('Workshop AI v6.0 Phase 1: Diagnostics Telemetry, Verified Models & Par
       expect(screen.getByTestId('question-input')).toBeEnabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Stream$/i }));
+    fireEvent.click(screen.getByTestId('chat-options-trigger'));
+    fireEvent.click(screen.getByRole('button', { name: /^Stream/i }));
     const input = screen.getByTestId('question-input');
     fireEvent.change(input, { target: { value: 'Explain missing horsepower step' } });
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: false });

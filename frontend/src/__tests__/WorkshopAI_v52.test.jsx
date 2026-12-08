@@ -387,7 +387,8 @@ describe('Workshop AI v5.2 Regressions: Composer, Scroll, Evidence, Markdown, Vo
     fireEvent.click(screen.getByTestId('mic-button'));
     expect(mockSynth.cancel).toHaveBeenCalled();
 
-    // Switching language to Telugu with only en-US voice emits clear missing-language warning on Listen
+    // Switching language to Telugu inside Chat Options with only en-US voice emits clear missing-language warning on Listen
+    fireEvent.click(screen.getByTestId('chat-options-trigger'));
     fireEvent.change(screen.getByLabelText('Answer language'), { target: { value: 'te' } });
     fireEvent.click(screen.getByTestId('listen-btn'));
     expect(screen.getByTestId('voice-warning')).toHaveTextContent(/No Telugu system voice/i);

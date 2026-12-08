@@ -60,6 +60,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
   const [loading, setLoading] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [error, setError] = useState(null);
+  const [partialWarning, setPartialWarning] = useState(null);
   const [jobProgress, setJobProgress] = useState(null);
   const touchStartXRef = useRef(null);
   const fcTts = useSpeechSynthesis({ language });
@@ -161,6 +162,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
     const targetCount = check.value;
     setLoading(true);
     setError(null);
+    setPartialWarning(null);
     setJobProgress(null);
     activeJobIdRef.current = null;
 
@@ -212,11 +214,16 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
           },
         });
         const created = Array.isArray(jobResult?.items) ? jobResult.items : [];
+        if (jobResult?.warning_message) {
+          setPartialWarning(jobResult.warning_message);
+        }
         if (created.length > 0) {
           setCards((prev) => [...created, ...prev]);
           setIdx(0);
           setFlipped(false);
           setShowHint(false);
+        } else if (!jobResult?.warning_message) {
+          setPartialWarning('All flashcards in this topic have already been generated. Try a broader topic or new notes.');
         }
       } else {
         const isDefaultSimple =
@@ -251,11 +258,17 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               focus_sections: focusSections,
               model: modelId || undefined,
             };
-        const created = await generateFlashcards(payload);
-        setCards((prev) => [...created, ...prev]);
-        setIdx(0);
-        setFlipped(false);
-        setShowHint(false);
+        const created = await generateFlashcards(payload, (meta) => {
+          if (meta?.warning) setPartialWarning(meta.warning);
+        });
+        if (Array.isArray(created) && created.length > 0) {
+          setCards((prev) => [...created, ...prev]);
+          setIdx(0);
+          setFlipped(false);
+          setShowHint(false);
+        } else {
+          setPartialWarning((prev) => prev || 'No additional unique flashcards were found in your current notes for this topic.');
+        }
       }
     } catch (err) {
       setError(err.message || 'Could not generate flashcards.');
@@ -397,14 +410,15 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
           />
 
           {error && <div className="inline-alert-error">{error}</div>}
+          {partialWarning && <div className="gen-partial-notice" role="status">{partialWarning}</div>}
 
           <LiquidWaveButton
             type="submit"
             disabled={loading || (!activeDoc && documents.length === 0)}
             loading={loading}
-            initialLabel="Generate Flashcards"
-            hoverLabel="Create Flashcards"
-            loadingLabel="Generating Flashcards…"
+            initialLabel={cards.length > 0 ? 'Generate New Flashcards' : 'Generate Flashcards'}
+            hoverLabel="New Cards"
+            loadingLabel="Generating Fresh Flashcards…"
             icon={<Layers size={15} />}
           />
         </form>

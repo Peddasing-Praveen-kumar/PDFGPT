@@ -149,12 +149,19 @@ def generate_flashcards_batched(
     http_client: Optional[httpx.Client] = None,
     cancel_event: Optional[threading.Event] = None,
     on_progress: Optional[Callable[[list[FlashcardItem], int, int], None]] = None,
+    fresh_service: Any = None,
 ) -> tuple[list[FlashcardItem], dict[str, Any]]:
     lang_label = _LANGUAGE_NAMES.get(language, "English")
     evidence_block = _format_evidence_block(retrieved, focus_sections)
     now = _utc_now()
 
     seen_stems: set[str] = {_normalize_stem(f) for f in (existing_fronts or []) if _normalize_stem(f)}
+    history_entries = fresh_service._prepare_history_entries(existing_fronts or []) if fresh_service else []
+    history_vecs = (
+        fresh_service._encode_cached([e["text"] for e in history_entries])
+        if fresh_service and history_entries
+        else None
+    )
     cards: list[FlashcardItem] = []
     batches_total = max(1, (count + MAX_FLASHCARD_BATCH - 1) // MAX_FLASHCARD_BATCH)
     batches_completed = 0
@@ -201,6 +208,7 @@ def generate_flashcards_batched(
                 ],
                 model=model,
                 http_client=http_client,
+                temperature=0.25 if empty_batches == 0 else min(0.6, 0.25 + empty_batches * 0.16),
                 operation="flashcards_batched",
                 runtime=current_provider_runtime.get(),
             )
@@ -227,6 +235,22 @@ def generate_flashcards_batched(
             stem = _normalize_stem(front)
             if not front or not back or not stem or stem in seen_stems:
                 continue
+            if fresh_service is not None:
+                dup = fresh_service.check_duplicate(
+                    front,
+                    history_entries,
+                    module="flashcards",
+                    candidate_type=str(item.get("card_style") or card_style),
+                    history_vectors=history_vecs,
+                )
+                if dup.is_duplicate:
+                    continue
+                new_e = fresh_service._prepare_history_entries([front], [str(item.get("card_style") or card_style)])[0]
+                history_entries.append(new_e)
+                nv = fresh_service._encode_cached([front])
+                if nv is not None:
+                    import numpy as np
+                    history_vecs = nv if history_vecs is None else np.vstack([history_vecs, nv])
             seen_stems.add(stem)
 
             raw_cites = item.get("cited_passage_ids")
@@ -316,17 +340,25 @@ def generate_quiz_batched(
     include_explanations: bool = True,
     include_citations: bool = True,
     focus_sections: list[str] | None = None,
+    existing_prompts: list[str] | None = None,
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
     cancel_event: Optional[threading.Event] = None,
     on_progress: Optional[Callable[[list[QuizQuestion], int, int], None]] = None,
+    fresh_service: Any = None,
 ) -> tuple[str, list[QuizQuestion], list[QuizPublicQuestion], dict[str, Any]]:
     lang_label = _LANGUAGE_NAMES.get(language, "English")
     evidence_block = _format_evidence_block(retrieved, focus_sections)
     concrete_types = _expand_question_types(question_types)
     quiz_id = f"quiz_{uuid.uuid4().hex[:10]}"
 
-    seen_stems: set[str] = set()
+    seen_stems: set[str] = {_normalize_stem(p) for p in (existing_prompts or []) if _normalize_stem(p)}
+    history_entries = fresh_service._prepare_history_entries(existing_prompts or []) if fresh_service else []
+    history_vecs = (
+        fresh_service._encode_cached([e["text"] for e in history_entries])
+        if fresh_service and history_entries
+        else None
+    )
     full_questions: list[QuizQuestion] = []
     public_questions: list[QuizPublicQuestion] = []
     batches_total = max(1, (question_count + MAX_QUIZ_BATCH - 1) // MAX_QUIZ_BATCH)
@@ -344,7 +376,7 @@ def generate_quiz_batched(
             break
 
         batch_need = min(MAX_QUIZ_BATCH, question_count - len(full_questions))
-        avoid_list = [q.prompt for q in full_questions[-35:]]
+        avoid_list = (list(existing_prompts or []) + [q.prompt for q in full_questions])[-35:]
         avoid_block = (
             "\nDo NOT repeat or paraphrase these already generated questions:\n- "
             + "\n- ".join(avoid_list)
@@ -379,6 +411,7 @@ def generate_quiz_batched(
                 ],
                 model=model,
                 http_client=http_client,
+                temperature=0.25 if empty_batches == 0 else min(0.6, 0.25 + empty_batches * 0.16),
                 operation="quiz_batched",
                 runtime=current_provider_runtime.get(),
             )
@@ -404,11 +437,26 @@ def generate_quiz_batched(
             stem = _normalize_stem(q_prompt)
             if not q_prompt or not stem or stem in seen_stems:
                 continue
-            seen_stems.add(stem)
-
             q_type = str(item.get("question_type") or concrete_types[0]).strip().lower()
             if q_type not in _EXPANDED_MIXED_TYPES:
                 q_type = concrete_types[0]
+            if fresh_service is not None:
+                dup = fresh_service.check_duplicate(
+                    q_prompt,
+                    history_entries,
+                    module="quiz",
+                    candidate_type=q_type,
+                    history_vectors=history_vecs,
+                )
+                if dup.is_duplicate:
+                    continue
+                new_e = fresh_service._prepare_history_entries([q_prompt], [q_type])[0]
+                history_entries.append(new_e)
+                nv = fresh_service._encode_cached([q_prompt])
+                if nv is not None:
+                    import numpy as np
+                    history_vecs = nv if history_vecs is None else np.vstack([history_vecs, nv])
+            seen_stems.add(stem)
 
             options = [str(o).strip() for o in (item.get("options") or []) if str(o).strip()]
             if q_type == "true_false" and not options:
@@ -679,15 +727,18 @@ def generate_custom_recovery_plan(
     difficulty: str = "intermediate",
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> RecoverySessionResponse:
     step_goal = target_steps or (3 if duration_minutes <= 10 else 5 if duration_minutes <= 30 else 8)
     lang_label = _LANGUAGE_NAMES.get(language, "English")
     evidence_block = _format_evidence_block(retrieved)
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     prompt = (
         f"Build a structured {duration_minutes}-minute workshop catch-up roadmap on '{topic}' in {lang_label}.\n"
         f"Knowledge level: {knowledge_level}. Depth: {depth}. Difficulty: {difficulty}. "
         f"Include ~{step_goal} progressive steps and ~{practice_count} total applied practice tasks/checkpoints.\n"
-        f"Objective: {objective}\n"
+        f"Objective: {objective}{extra_dir}\n"
         "Return strict JSON: {\"prerequisites\": [...], \"essential_topics\": [...], "
         "\"steps\": [{\"step_id\": \"s1\", \"category\": \"Concept|Worked Example|Hands-on Exercise|Checkpoint\", "
         "\"title\": \"...\", \"explanation\": \"...\", \"practical_example\": \"...\", "
@@ -703,6 +754,7 @@ def generate_custom_recovery_plan(
         ],
         model=model,
         http_client=http_client,
+        temperature=temperature_override if temperature_override is not None else 0.2,
         operation="recovery_custom",
         runtime=current_provider_runtime.get(),
     )
@@ -756,11 +808,15 @@ def generate_custom_mind_map(
     depth: str = "overview",
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> MindMapResponse:
     evidence_block = _format_evidence_block(retrieved)
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     prompt = (
         f"Build a grounded concept map on '{topic}' with approximately {concept_count} nodes ({depth} depth).\n"
         "Every node MUST map to documented workshop passage IDs or explicitly mark inferred links cleanly.\n"
+        f"{extra_dir}"
         "Return strict JSON: {\"nodes\": [{\"id\": \"n1\", \"label\": \"...\", \"summary\": \"...\", "
         "\"level\": \"core|concept|detail\", \"cited_passage_ids\": [\"P1\"]}], "
         "\"edges\": [{\"id\": \"e1\", \"source\": \"n1\", \"target\": \"n2\", \"label\": \"...\", "
@@ -775,6 +831,7 @@ def generate_custom_mind_map(
         ],
         model=model,
         http_client=http_client,
+        temperature=temperature_override if temperature_override is not None else 0.2,
         operation="mindmap_custom",
         runtime=current_provider_runtime.get(),
     )
@@ -837,12 +894,16 @@ def generate_custom_study_notes(
     focus_sections: list[str] | None = None,
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> StudyNotesResponse:
     lang_label = _LANGUAGE_NAMES.get(language, "English")
     evidence_block = _format_evidence_block(retrieved, focus_sections)
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     prompt = (
         f"Create {detail_level} {format_style} study notes on '{topic}' in {lang_label}.\n"
         f"Include examples: {include_examples}. Include definitions/glossary: {include_glossary}.\n"
+        f"{extra_dir}"
         "Return strict JSON: {\"one_page_summary\": \"...\", "
         "\"topic_explanations\": [{\"title\": \"...\", \"summary\": \"...\"}], "
         "\"definitions\": [{\"term\": \"...\", \"definition\": \"...\"}], "
@@ -860,6 +921,7 @@ def generate_custom_study_notes(
         ],
         model=model,
         http_client=http_client,
+        temperature=temperature_override if temperature_override is not None else 0.2,
         operation="study_notes_custom",
         runtime=current_provider_runtime.get(),
     )
@@ -891,15 +953,19 @@ def generate_custom_tutor_response(
     practice_count: int = 0,
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> TutorResponse:
     lang_label = _LANGUAGE_NAMES.get(language, "English")
     evidence_block = _format_evidence_block(retrieved)
     hist_lines = [f"{getattr(h, 'role', 'user')}: {getattr(h, 'content', '')}" for h in (history or [])[-6:]]
+    extra_dir = f"{fresh_directive}\n\n" if fresh_directive else ""
     prompt = (
         f"Respond in {lang_label} using teaching style '{mode}'.\n"
         f"Include {example_count} grounded example(s) and {practice_count} quick follow-up practice check(s).\n"
         "Cite passages explicitly by [P#] and separate any external intuition cleanly.\n"
         "Return strict JSON: {\"answer\": \"...\", \"cited_passage_ids\": [\"P1\"], \"supplementary_note\": \"...\"}\n\n"
+        + extra_dir
         + ("\n".join(hist_lines) + "\n\n" if hist_lines else "")
         + f"STUDENT QUESTION: {question}\n\nVERIFIED WORKSHOP PASSAGES:\n{evidence_block}"
     )
@@ -911,6 +977,7 @@ def generate_custom_tutor_response(
         ],
         model=model,
         http_client=http_client,
+        temperature=temperature_override if temperature_override is not None else 0.2,
         operation="tutor_custom",
         runtime=current_provider_runtime.get(),
     )

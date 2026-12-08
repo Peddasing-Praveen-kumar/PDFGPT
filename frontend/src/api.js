@@ -459,12 +459,27 @@ export async function askTutor(payload) {
   });
 }
 
-export async function generateFlashcards(payload) {
-  return apiJson('/api/flashcards/generate', {
+export async function generateFlashcards(payload, onMeta = null) {
+  if (typeof onMeta !== 'function') {
+    return apiJson('/api/flashcards/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }
+  const response = await fetch(buildUrl('/api/flashcards/generate'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    headers: baseHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  const warning = response.headers?.get?.('X-Partial-Warning') || null;
+  const status = response.headers?.get?.('X-Generation-Status') || 'completed';
+  onMeta({ warning, status });
+  return response.json();
 }
 
 export async function fetchFlashcards() {

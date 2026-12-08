@@ -47,6 +47,7 @@ const EvalLabView = lazy(() => import('./components/EvalLabView'));
 const DiagnosticsView = lazy(() => import('./components/DiagnosticsView'));
 const VoiceTutorView = lazy(() => import('./components/VoiceTutorView'));
 const LessonPlayer = lazy(() => import('./components/studio/LessonPlayer'));
+const SettingsView = lazy(() => import('./components/SettingsView'));
 
 const STUDIO_VIEWS = new Set([
   'voice_tutor',
@@ -1046,6 +1047,16 @@ function AppWorkspace() {
                     {activeView === 'eval' && <EvalLabView theme={theme} />}
                     {activeView === 'diagnostics' && (
                       <DiagnosticsView modelId={modelId} onSelectModel={setModelId} />
+                    )}
+                    {activeView === 'settings' && (
+                      <SettingsView
+                        theme={theme}
+                        onToggleTheme={handleToggleTheme}
+                        modelId={modelId}
+                        defaultModelId={defaultModelId}
+                        availableModels={availableModels}
+                        onModelChange={setModelId}
+                      />
                     )}
                   </Suspense>
                 </ViewErrorBoundary>

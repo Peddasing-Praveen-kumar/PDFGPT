@@ -374,12 +374,14 @@ describe('Chat with Your Workshop Notes UI', () => {
       expect(screen.getByTestId('document-status-pill')).toHaveTextContent('Pasted Handout.txt');
     });
 
-    // Change Groq model ID via header popover
-    fireEvent.click(screen.getByTitle('Configure Groq model ID'));
-    fireEvent.change(screen.getByLabelText(/Groq Model ID/i), {
+    // Change Groq model ID via Settings view, then return to AI Chat
+    fireEvent.click(screen.getByRole('button', { name: /Workspace Settings/i }));
+    const modelInput = await screen.findByLabelText(/Active Groq Model ID/i);
+    fireEvent.change(modelInput, {
       target: { value: 'openai/gpt-oss-120b' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Apply$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply Model/i }));
+    fireEvent.click(screen.getByRole('button', { name: /AI Chat/i }));
 
     // Ask question -> first attempt fails with timeout -> Retry succeeds
     fireEvent.change(screen.getByTestId('question-input'), {

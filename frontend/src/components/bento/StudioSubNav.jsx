@@ -31,18 +31,33 @@ export default function StudioSubNav({
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
-  const studioTabs = [
-    { id: 'voice_tutor', label: 'Voice Tutor', icon: AudioLines },
-    { id: 'lessons', label: 'Visual Lessons', icon: Sparkles },
-    { id: 'recovery', label: 'Recovery', icon: GraduationCap },
-    { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit },
-    { id: 'flashcards', label: 'Flashcards', icon: Layers },
-    { id: 'mindmap', label: 'Mind Maps', icon: GitBranch },
-    { id: 'tutor', label: 'AI Tutor', icon: BookOpen },
-    { id: 'notes', label: 'Study Notes', icon: BookMarked },
-    ...(conceptLabsEnabled
-      ? [{ id: 'labs', label: 'Concept Labs', icon: FlaskConical }]
-      : []),
+  const studioGroups = [
+    {
+      label: 'Learn',
+      items: [
+        { id: 'voice_tutor', label: 'Voice Tutor', icon: AudioLines },
+        { id: 'lessons', label: 'Visual Lessons', icon: Sparkles },
+        { id: 'tutor', label: 'AI Tutor & Exam Coach', icon: BookOpen },
+        { id: 'notes', label: 'Study Notes', icon: BookMarked },
+      ],
+    },
+    {
+      label: 'Practice',
+      items: [
+        { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit },
+        { id: 'flashcards', label: 'Flashcards', icon: Layers },
+        ...(conceptLabsEnabled
+          ? [{ id: 'labs', label: 'Concept Labs', icon: FlaskConical }]
+          : []),
+      ],
+    },
+    {
+      label: 'Recover & Connect',
+      items: [
+        { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap },
+        { id: 'mindmap', label: 'Mind Maps', icon: GitBranch },
+      ],
+    },
   ];
 
   return (
@@ -52,40 +67,45 @@ export default function StudioSubNav({
       data-testid="studio-sidebar-nav"
     >
       <div className="retro-studio-sidebar-list">
-        {studioTabs.map((tab) => {
-          const Icon = tab.icon;
-          const isTutor = tab.id === 'tutor';
-          const isNotes = tab.id === 'notes';
-          const active = isTutor
-            ? activeView === 'studio' && studioSubTab === 'tutor'
-            : isNotes
-              ? activeView === 'studio' && studioSubTab === 'notes'
-              : activeView === tab.id;
+        {studioGroups.map((grp) => (
+          <div key={grp.label} className="studio-nav-group">
+            {!collapsed && <span className="studio-nav-group-label">{grp.label}</span>}
+            {grp.items.map((tab) => {
+              const Icon = tab.icon;
+              const isTutor = tab.id === 'tutor';
+              const isNotes = tab.id === 'notes';
+              const active = isTutor
+                ? activeView === 'studio' && studioSubTab === 'tutor'
+                : isNotes
+                  ? activeView === 'studio' && studioSubTab === 'notes'
+                  : activeView === tab.id;
 
-          return (
-            <DoodleButton
-              key={tab.id}
-              active={active}
-              icon={Icon}
-              className={cn(
-                'studio-subpill retro-studio-nav-item',
-                active && 'active',
-                collapsed ? 'w-10 justify-center px-0' : 'w-full justify-start',
-              )}
-              onClick={() => {
-                if (isTutor || isNotes) {
-                  onSelectStudioTab?.(tab.id);
-                } else {
-                  onSelectView(tab.id);
-                }
-              }}
-              aria-current={active ? 'page' : undefined}
-              title={tab.label}
-            >
-              {!collapsed && <span className="nav-pill-content">{tab.label}</span>}
-            </DoodleButton>
-          );
-        })}
+              return (
+                <DoodleButton
+                  key={tab.id}
+                  active={active}
+                  icon={Icon}
+                  className={cn(
+                    'studio-subpill retro-studio-nav-item',
+                    active && 'active',
+                    collapsed ? 'w-10 justify-center px-0' : 'w-full justify-start',
+                  )}
+                  onClick={() => {
+                    if (isTutor || isNotes) {
+                      onSelectStudioTab?.(tab.id);
+                    } else {
+                      onSelectView(tab.id);
+                    }
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  title={tab.label}
+                >
+                  {!collapsed && <span className="nav-pill-content">{tab.label}</span>}
+                </DoodleButton>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       <button

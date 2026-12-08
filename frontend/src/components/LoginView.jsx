@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Lock, UserPlus } from 'lucide-react';
 import { StudioLearningLogo } from './retro/LiquidGlass';
-import { HybridCard, PaperGlassLogin, Sticker } from './ui/PaperGlass';
+import { HybridCard, PaperGlassLogin } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { LayeredIllustration } from './retro/LayeredIllustration';
 import { MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
@@ -9,20 +9,11 @@ import { MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEng
 const IS_TEST_ENV =
   (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') ||
   (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || ''));
-import { loginDemoStudent, loginStudent, registerStudent } from '../api';
+import { loginStudent, registerStudent } from '../api';
 
 const LazyLoginLiquidScene3D = lazy(() =>
   import('./retro/StudioHeroScene3D').then((m) => ({ default: m.LoginLiquidScene3D })),
 );
-
-const LOGIN_MINI_ITEMS = [
-  { label: 'PDF Handouts', tag: 'INDEX' },
-  { label: 'Cited Q&A', tag: 'RAG' },
-  { label: 'Quiz Lab', tag: '1–50' },
-  { label: 'Flashcards', tag: 'SM-2' },
-  { label: 'Mind Maps', tag: 'GRAPH' },
-  { label: 'Voice Tutor', tag: 'AUDIO' },
-];
 
 /**
  * Interactive CSS 3D Retro Learning Sculpture on the Login showcase panel.
@@ -112,9 +103,7 @@ function LoginRetroStage() {
 }
 
 export default function LoginView({
-  authMeta = {},
   onAuthSuccess,
-  onContinueLocal,
 }) {
   const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
@@ -125,10 +114,6 @@ export default function LoginView({
   const [error, setError] = useState(null);
   const { allowHeroWebGL, reducedMotion } = useMotionPreferences();
   const useWebGLLogin = allowHeroWebGL && !reducedMotion && !IS_TEST_ENV;
-
-  const authRequired = Boolean(authMeta?.auth_required);
-  const demoEnabled = Boolean(authMeta?.demo_login_enabled);
-  const demoAccounts = Array.isArray(authMeta?.demo_accounts) ? authMeta.demo_accounts : [];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -162,19 +147,6 @@ export default function LoginView({
     }
   };
 
-  const handleDemoClick = async (demoEmail) => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      const payload = await loginDemoStudent({ email: demoEmail });
-      onAuthSuccess?.(payload);
-    } catch (err) {
-      setError(err?.message || 'Could not open demo workspace.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <PaperGlassLogin className="min-h-screen w-full flex items-center justify-center p-4 bg-dots relative overflow-hidden">
       <div className="fixed inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
@@ -182,25 +154,21 @@ export default function LoginView({
         <div className="pg-blob pg-blob--pink pg-blob-pulse-delayed" />
       </div>
       <div className="login-spatial-shell retro-login-shell relative z-10" data-testid="login-view">
-        <Sticker className="h-9 px-3 bg-[#FACC15] text-black font-[Fredoka] text-xs font-bold -top-3 right-6" rotate={6}>
-          <Sparkles className="w-3.5 h-3.5 mr-1 text-black fill-[#FF7918]" />
-          <span>PAPER GLASS</span>
-        </Sticker>
         <div className="login-split-card retro-login-split depth-level-3">
           {/* Left Paper Glass Showcase Pane */}
-          <section className="login-visual-panel retro-login-visual bg-[#EFF6FF]/70 dark:bg-slate-900/75" aria-label="Workshop AI spatial workspace preview">
+          <section className="login-visual-panel retro-login-visual bg-[#EFF6FF]/70 dark:bg-slate-900/75" aria-label="Workshop AI workspace preview">
             <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
               <StudioLearningLogo compact />
             </div>
 
             <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
-              <h1 className="retro-login-display text-black dark:text-white">
+              <h1 className="retro-login-display">
                 <MotionText variant="mask" delayMs={180}>
                   LEARN BEYOND <span className="retro-accent-orange">THE NOTES.</span>
                 </MotionText>
               </h1>
-              <p className="login-core-assurance font-sketch text-lg text-slate-600 dark:text-slate-300 relative inline-block">
-                Your notes. Your scores. Only yours.
+              <p className="login-core-assurance">
+                Your notes, active recall, and progress in one focused workspace.
               </p>
             </div>
 
@@ -219,21 +187,9 @@ export default function LoginView({
                 <LoginRetroStage />
               )}
             </div>
-
-            <div className="login-quiet-caption mono-num rounded-2xl border-2 border-black bg-[#FEFCE8] px-3 py-1.5 shadow-[2px_2px_0px_#000] text-black" aria-label="Workspace highlights">
-              <span>PDF</span>
-              <span>·</span>
-              <span>Q&amp;A</span>
-              <span>·</span>
-              <span>Review</span>
-              <span>·</span>
-              <span>Argon2id</span>
-              <span>·</span>
-              <span>{LOGIN_MINI_ITEMS.length} Studios</span>
-            </div>
           </section>
 
-          {/* Right Uilora Paper Glass HybridCard Authentication Panel */}
+          {/* Right Paper Glass Authentication Panel */}
           <HybridCard
             as="section"
             interactive={false}
@@ -269,11 +225,11 @@ export default function LoginView({
                 <span>Create account</span>
               </button>
             </div>
-            <h2>{mode === 'register' ? 'Create student account' : 'Welcome back'}</h2>
+            <h2>{mode === 'register' ? 'Create account' : 'Welcome back'}</h2>
             <p>
               {mode === 'register'
-                ? 'Creates an isolated private workspace with Argon2id session authentication.'
-                : 'Verified Argon2id session authentication keeps every student workspace private.'}
+                ? 'Set up your personal workspace for handouts, quizzes, and study notes.'
+                : 'Sign in with your account email and password to continue.'}
             </p>
           </div>
 
@@ -377,46 +333,6 @@ export default function LoginView({
               data-testid="login-submit-btn"
             />
           </form>
-
-          {demoEnabled && demoAccounts.length > 0 && (
-            <div className="login-demo-callout" data-testid="demo-accounts-box">
-              <div className="demo-callout-head">
-                <ShieldCheck size={14} />
-                <span>
-                  Local demo quick-switch (disabled in production). Standard sign-in verifies real Argon2id passwords.
-                </span>
-              </div>
-              <div className="demo-accounts-list">
-                {demoAccounts.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    className="demo-student-btn"
-                    onClick={() => handleDemoClick(acc.email)}
-                    disabled={submitting}
-                  >
-                    <strong>{acc.display_name}</strong>
-                    <span className="mono-num">{acc.email}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!authRequired && onContinueLocal && (
-            <div className="login-local-bypass">
-              <button
-                type="button"
-                className="text-link-btn"
-                onClick={onContinueLocal}
-                disabled={submitting}
-                data-testid="continue-local-workspace"
-              >
-                <span>Open local workspace without sign-in</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          )}
           </HybridCard>
         </div>
       </div>

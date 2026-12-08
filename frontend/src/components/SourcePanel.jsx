@@ -224,13 +224,9 @@ export default function SourcePanel({
                 <SourceCard citation={citation} />
               </div>
             ) : (
-              <div className="source-empty-state">
-                <FileSearch size={24} className="empty-source-icon" />
-                <h3>Click any citation to verify</h3>
-                <p>
-                  Select any <strong>[1]</strong> pill inside the answer or click a cited passage
-                  below to inspect exact verbatim context.
-                </p>
+              <div className="source-empty-inline">
+                <FileSearch size={15} />
+                <span>Click any <strong>[1]</strong> pill in the AI answer to jump directly to its passage.</span>
               </div>
             )}
 
@@ -300,13 +296,9 @@ export default function SourcePanel({
         {currentTab === 'all' && (
           <>
             {!citation && answerCitations.length === 0 && (
-              <div className="source-empty-state">
-                <FileSearch size={26} className="empty-source-icon" />
-                <h3>Click any citation to verify</h3>
-                <p>
-                  Click any <strong>[1]</strong> source pill inside an AI answer to inspect the
-                  exact filename, page or paragraph, and verbatim quotation from your notes.
-                </p>
+              <div className="source-empty-inline">
+                <FileSearch size={15} />
+                <span>Click any <strong>[1]</strong> citation pill in an AI answer to inspect its exact verified quote.</span>
               </div>
             )}
 

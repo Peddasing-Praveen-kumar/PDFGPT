@@ -190,30 +190,51 @@ function motifArtworkPaths(motif, idx, isLight = false) {
   }
 }
 
-export function createEditorialSvgDataUrl({ motif = 'sculpture', tall = false, index = 0, theme = 'dark' }) {
+export function createEditorialSvgDataUrl({
+  title = '',
+  tag = '',
+  motif = 'sculpture',
+  tall = false,
+  index = 0,
+  theme = 'dark',
+}) {
   const isLight = theme === 'light';
   const width = tall ? 520 : 540;
   const height = tall ? 650 : 360;
-  const cy = tall ? 320 : 184;
-  const gradStops = isLight
-    ? `<stop offset="0%" stop-color="#FFFFFF"/>
-       <stop offset="58%" stop-color="#FFF7ED"/>
-       <stop offset="100%" stop-color="#FFEAD5"/>`
-    : `<stop offset="0%" stop-color="#221308"/>
-       <stop offset="56%" stop-color="#0B0B0B"/>
-       <stop offset="100%" stop-color="#040404"/>`;
-  const frameStroke = isLight ? 'rgba(28,25,23,0.12)' : 'rgba(244,242,239,0.14)';
+  const cy = tall ? 290 : 164;
+  // Crisp warm-ivory-to-slate/obsidian contrast plates so cards stand out clearly over #FAF4EC parchment
+  const useSlatePlate = index % 3 === 1;
+  const gradStops = !isLight || useSlatePlate
+    ? `<stop offset="0%" stop-color="#1E293B"/>
+       <stop offset="65%" stop-color="#0F172A"/>
+       <stop offset="100%" stop-color="#090D16"/>`
+    : `<stop offset="0%" stop-color="#FFFFFF"/>
+       <stop offset="60%" stop-color="#FFF7ED"/>
+       <stop offset="100%" stop-color="#FDE6C4"/>`;
+  const effectiveIsLight = isLight && !useSlatePlate;
+  const frameStroke = effectiveIsLight ? 'rgba(15,23,42,0.28)' : 'rgba(255,184,107,0.42)';
+  const safeTitle = escapeXml(String(title || '').slice(0, 30));
+  const safeTag = escapeXml(String(tag || '').slice(0, 34));
+  const titleFill = effectiveIsLight ? '#0F172A' : '#FFF8EE';
+  const tagFill = effectiveIsLight ? '#9A3412' : '#FDBA74';
+  const footerBg = effectiveIsLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.86)';
+  const labelFooter = safeTitle
+    ? `<rect x="18" y="${height - 86}" width="${width - 36}" height="68" rx="10" fill="${footerBg}" stroke="${frameStroke}" stroke-width="1.5"/>
+       <text x="34" y="${height - 54}" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="${tagFill}">${safeTag}</text>
+       <text x="34" y="${height - 30}" font-family="Playfair Display, Georgia, serif" font-size="22" font-weight="600" fill="${titleFill}">${safeTitle}</text>`
+    : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <defs>
-      <radialGradient id="g${index}" cx="50%" cy="46%" r="58%">
+      <radialGradient id="g${index}" cx="50%" cy="42%" r="62%">
         ${gradStops}
       </radialGradient>
     </defs>
-    <rect width="${width}" height="${height}" fill="url(#g${index})"/>
-    <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${frameStroke}"/>
+    <rect width="${width}" height="${height}" rx="10" fill="url(#g${index})"/>
+    <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="none" stroke="${frameStroke}" stroke-width="2"/>
     <g transform="translate(${width / 2 - 260} ${cy - 182})">
-      ${motifArtworkPaths(motif, index, isLight)}
+      ${motifArtworkPaths(motif, index, effectiveIsLight)}
     </g>
+    ${labelFooter}
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

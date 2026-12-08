@@ -49,14 +49,14 @@ describe('Workshop AI 7.0: Spatial Intelligence, Real Login & 3D Interactions', 
       </MotionPreferencesProvider>
     );
 
-    expect(screen.getByText('Your notes. Your scores. Only yours.')).toBeInTheDocument();
-    expect(screen.getAllByText('PDF').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('Q&A')).toBeInTheDocument();
-    expect(screen.getByText('Review')).toBeInTheDocument();
+    expect(screen.getByText('Your notes, active recall, and progress in one focused workspace.')).toBeInTheDocument();
+    expect(screen.getByText(/LEARN BEYOND/i)).toBeInTheDocument();
 
-    // Production lock hides demo switcher and local bypass
+    // Clean Sign-In hides demo switcher, local bypass, decorative sticker, and crypto jargon
     expect(screen.queryByTestId('demo-accounts-box')).not.toBeInTheDocument();
     expect(screen.queryByTestId('continue-local-workspace')).not.toBeInTheDocument();
+    expect(screen.queryByText('PAPER GLASS')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Argon2id/i)).not.toBeInTheDocument();
 
     // Show/hide password toggle works
     const pwInput = screen.getByLabelText('Password');
@@ -186,7 +186,7 @@ describe('Workshop AI 7.0: Spatial Intelligence, Real Login & 3D Interactions', 
           demo_accounts: [{ email: 'aarav@student.edu', display_name: 'Aarav' }],
         });
       }
-      if (url.endsWith('/api/auth/demo')) {
+      if (url.endsWith('/api/auth/login') || url.endsWith('/api/auth/demo')) {
         signedInUser = {
           user_id: 'usr_demo_aarav',
           email: 'aarav@student.edu',
@@ -230,17 +230,22 @@ describe('Workshop AI 7.0: Spatial Intelligence, Real Login & 3D Interactions', 
       expect(screen.getByTestId('login-view')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Aarav/i }));
+    fireEvent.change(document.getElementById('login-email'), { target: { value: 'aarav@student.edu' } });
+    fireEvent.change(document.getElementById('login-password'), { target: { value: 'StudentPass123!' } });
+    fireEvent.click(screen.getByTestId('login-submit-btn'));
 
     await waitFor(() => {
       expect(screen.getByText(/Aarav\./i)).toBeInTheDocument();
       expect(screen.getByText('Revise Deadlock')).toBeInTheDocument();
     });
 
-    // Graphics Quality Switcher toggles data-graphics on <html>
+    // Settings view holds Spatial Graphics Quality Switcher toggling data-graphics on <html>, 3D tier, and model config
     fireEvent.click(screen.getByTestId('graphics-mode-trigger'));
+    expect(await screen.findByTestId('settings-view')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('graphics-mode-immersive'));
     expect(document.documentElement.getAttribute('data-graphics')).toBe('immersive');
+    fireEvent.click(screen.getByTestId('quality-tier-medium'));
+    expect(screen.getByLabelText(/Active Groq Model ID/i)).toBeInTheDocument();
 
     // Sign out returns cleanly to LoginView
     fireEvent.click(screen.getByTestId('nav-signout-btn'));

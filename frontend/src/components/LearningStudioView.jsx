@@ -116,9 +116,10 @@ export default function LearningStudioView({
           description={
             activeDoc
               ? `Grounded in ${activeDoc.filename}${weakCount > 0 ? ` · ${weakCount} review focus areas ready` : ''}`
-              : 'Select any optical studio module below to turn handouts into interactive visual practice.'
+              : 'Select any studio module below to turn your notes into interactive active recall.'
           }
           illustration="lessons"
+          compact
         />
 
         <div className="retro-studio-hub-grid">

@@ -2438,6 +2438,16 @@ h1.retro-banner-title,
   border-color: rgba(255, 184, 107, 0.28) !important;
 }
 
+[data-theme='dark'] .login-visual-panel.retro-login-visual .retro-login-display,
+[data-theme='dark'] .retro-login-display {
+  color: #fff9ef !important;
+}
+
+[data-theme='dark'] .login-visual-panel.retro-login-visual .login-core-assurance,
+[data-theme='dark'] .login-visual-panel.retro-login-visual p {
+  color: #cbd5e1 !important;
+}
+
 /* Mobile & Tablet Responsive Polish (320px–1024px) */
 @media (max-width: 767px) {
   .retro-live-search-wrap {

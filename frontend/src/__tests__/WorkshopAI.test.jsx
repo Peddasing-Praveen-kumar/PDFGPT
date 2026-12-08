@@ -238,12 +238,13 @@ describe('Workshop AI 3.0 Platform Features', () => {
       expect(screen.getByText('Master every workshop.')).toBeInTheDocument();
     });
 
-    // Switch to Documents and verify Delete requires confirmation modal
+    // Switch to Documents and verify Delete via actions menu requires confirmation modal
     fireEvent.click(screen.getByRole('button', { name: /Documents/i }));
     await waitFor(() => {
       expect(screen.getByText('Document Library')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: /Delete/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /More actions for/i })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Delete/i }));
     expect(screen.getByText('Delete Handout?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
 
@@ -275,7 +276,7 @@ describe('Workshop AI 3.0 Platform Features', () => {
     await waitFor(() => {
       expect(screen.getByText('Quiz Result: 100%')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /New Quiz/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^New Quiz$/i })).toBeInTheDocument();
   });
 
   it('closes PasteNotesModal and Delete confirmation modal cleanly with Escape key', async () => {
@@ -322,12 +323,13 @@ describe('Workshop AI 3.0 Platform Features', () => {
       expect(screen.queryByText('Paste Workshop Notes')).not.toBeInTheDocument();
     });
 
-    // Open Documents -> Delete confirmation -> close with Escape
+    // Open Documents -> Delete confirmation via actions menu -> close with Escape
     fireEvent.click(screen.getByRole('button', { name: /Documents/i }));
     await waitFor(() => {
       expect(screen.getByText('Document Library')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: /Delete/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /More actions for/i })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Delete/i }));
     expect(screen.getByText('Delete Handout?')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
@@ -652,10 +654,11 @@ describe('Workshop AI 3.0 Platform Features', () => {
     expect(screen.getByRole('button', { name: /Replace active handout/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /View Workshop AI landing tour/i })).toBeInTheDocument();
 
-    // Update model in header and confirm Quiz Lab receives and sends the configured model
-    fireEvent.click(screen.getByRole('button', { name: /Active model/i }));
-    fireEvent.change(screen.getByLabelText(/Groq Model ID/i), { target: { value: 'openai/gpt-oss-120b' } });
-    fireEvent.click(screen.getByRole('button', { name: /Apply/i }));
+    // Update model in Settings and confirm Quiz Lab receives and sends the configured model
+    fireEvent.click(screen.getByRole('button', { name: /Workspace Settings/i }));
+    const settingsModelInput = await screen.findByLabelText(/Active Groq Model ID/i);
+    fireEvent.change(settingsModelInput, { target: { value: 'openai/gpt-oss-120b' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Model/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Learning Studio/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Quiz Lab/i }));
@@ -663,10 +666,17 @@ describe('Workshop AI 3.0 Platform Features', () => {
     fireEvent.click(screen.getByRole('button', { name: /Generate Quiz/i }));
     await waitFor(() => expect(lastQuizBody?.model).toBe('openai/gpt-oss-120b'));
 
-    // Navigate to Overview and double-click starter pills rapidly -> only 1 chat call dispatched
+    // Navigate to Overview (confirm no embedded Quick Ask clutter) then test starter-chip double-click race lock in AI Chat
     fireEvent.click(screen.getByRole('button', { name: /^Overview$/i }));
-    await waitFor(() => expect(screen.getByText(/Summarize key takeaways/i)).toBeInTheDocument());
-    const pills = screen.getAllByRole('button', { name: /Summarize key takeaways|What deliverables/i });
+    expect(screen.queryByPlaceholderText(/Ask a quick question/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^AI Chat$/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Summarize the key topics covered in/i })).toBeInTheDocument()
+    );
+    const starterContainer = screen.getByRole('button', { name: /Summarize the key topics covered in/i }).closest('.starter-chips-row');
+    const pills = Array.from(starterContainer.querySelectorAll('button'));
+    expect(pills.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(pills[0]);
     fireEvent.click(pills[1]);
     await waitFor(() => expect(screen.getByText(/Submit results.csv/i)).toBeInTheDocument());

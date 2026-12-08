@@ -451,9 +451,9 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
             type="submit"
             disabled={loading || (!activeDoc && documents.length === 0)}
             loading={loading}
-            initialLabel="Generate Quiz"
-            hoverLabel="Create Quiz"
-            loadingLabel="Generating Grounded Quiz…"
+            initialLabel={quiz ? 'Generate New Quiz' : 'Generate Quiz'}
+            hoverLabel="New Questions"
+            loadingLabel="Generating Fresh Quiz…"
             icon={<BrainCircuit size={15} />}
           />
         </form>

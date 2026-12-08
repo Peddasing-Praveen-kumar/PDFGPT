@@ -532,18 +532,50 @@ class SQLiteStorage:
 
     def upsert_conversation(self, workspace_id: str, conv_id: str, title: str, doc_ids: list[str]) -> None:
         now = _utc_now()
+        clean_title = " ".join(str(title or "Untitled Chat").split()).strip() or "Untitled Chat"
         with self._lock:
             existing = self._conn.execute(
                 "SELECT conv_id FROM conversations WHERE conv_id = ? AND workspace_id = ?",
                 (conv_id, workspace_id),
             ).fetchone()
             if existing is None:
+                # Disambiguate identical titles across separate threads so Saved Threads remain distinct
+                base_title = clean_title[:96]
+                existing_titles = {
+                    str(r["title"]).strip().lower()
+                    for r in self._conn.execute(
+                        "SELECT title FROM conversations WHERE workspace_id = ?",
+                        (workspace_id,),
+                    ).fetchall()
+                }
+                final_title = base_title
+                if final_title.lower() in existing_titles:
+                    doc_hint = ""
+                    if doc_ids:
+                        doc_row = self._conn.execute(
+                            "SELECT filename FROM documents WHERE workspace_id = ? AND doc_id = ? LIMIT 1",
+                            (workspace_id, doc_ids[0]),
+                        ).fetchone()
+                        if doc_row and doc_row["filename"]:
+                            stem = str(doc_row["filename"]).rsplit(".", 1)[0][:24]
+                            doc_hint = stem
+                    suffix_idx = 2
+                    while True:
+                        candidate = (
+                            f"{base_title[:76]} ({doc_hint} #{suffix_idx})"
+                            if doc_hint
+                            else f"{base_title[:84]} (#{suffix_idx})"
+                        )
+                        if candidate.lower() not in existing_titles:
+                            final_title = candidate
+                            break
+                        suffix_idx += 1
                 self._conn.execute(
                     """
                     INSERT INTO conversations (conv_id, workspace_id, title, doc_ids_json, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (conv_id, workspace_id, title[:120], json.dumps(doc_ids), now, now),
+                    (conv_id, workspace_id, final_title[:120], json.dumps(doc_ids), now, now),
                 )
             else:
                 self._conn.execute(
@@ -554,6 +586,34 @@ class SQLiteStorage:
                     (json.dumps(doc_ids), now, conv_id, workspace_id),
                 )
             self._conn.commit()
+
+    def list_recent_user_questions(
+        self,
+        workspace_id: str,
+        *,
+        doc_id: Optional[str] = None,
+        limit: int = 30,
+    ) -> list[str]:
+        with self._lock:
+            if doc_id:
+                rows = self._conn.execute(
+                    """
+                    SELECT content FROM messages
+                    WHERE workspace_id = ? AND role = 'user' AND (doc_id = ? OR doc_id IS NULL)
+                    ORDER BY created_at DESC LIMIT ?
+                    """,
+                    (workspace_id, doc_id, limit),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT content FROM messages
+                    WHERE workspace_id = ? AND role = 'user'
+                    ORDER BY created_at DESC LIMIT ?
+                    """,
+                    (workspace_id, limit),
+                ).fetchall()
+            return [str(r["content"]).strip() for r in rows if r["content"]]
 
     def save_message(
         self,

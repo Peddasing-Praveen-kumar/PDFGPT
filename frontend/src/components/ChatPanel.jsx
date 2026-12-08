@@ -34,6 +34,7 @@ import {
   ShieldAlert,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Sparkles,
   Square,
   ThumbsDown,
@@ -92,8 +93,28 @@ function deriveGroundedStarterQuestions(activeDoc) {
   if (/submit\s|results\.csv|summary\.pdf|deliverable/i.test(sampleText)) {
     pushUnique('What files or outputs are required to be submitted?');
   }
+  for (const p of passages) {
+    if (out.length >= 3) break;
+    const rawLines = String(p.text || '').split('\n');
+    for (const ln of rawLines) {
+      if (out.length >= 3) break;
+      const cleanLine = ln.replace(/^[-*•\d.)]+\s*/, '').trim();
+      if (cleanLine.length < 14 || /gmail|register|roll/i.test(cleanLine)) continue;
+      if (cleanLine.includes(':')) {
+        const term = cleanLine.split(':', 1)[0].trim();
+        if (term.length >= 4 && term.length <= 42) {
+          pushUnique(`Explain ${term} and how it applies in ${docName}.`);
+          continue;
+        }
+      }
+      const firstSentence = cleanLine.split('.')[0].trim();
+      if (firstSentence.split(/\s+/).length >= 3 && firstSentence.length <= 64) {
+        pushUnique(`What do the notes state about ${firstSentence}?`);
+      }
+    }
+  }
   if (out.length < 3 && passages[0]?.location_label) {
-    pushUnique(`What key details appear in ${passages[0].location_label}?`);
+    pushUnique(`Give an applied example from ${passages[0].location_label}.`);
   }
   return out.slice(0, 3);
 }
@@ -179,6 +200,7 @@ export default function ChatPanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [sourcesRailOpen, setSourcesRailOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [chatOptionsOpen, setChatOptionsOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [autoSendVoice, setAutoSendVoice] = useState(false);
   const [showJumpLatest, setShowJumpLatest] = useState(false);
@@ -533,17 +555,32 @@ export default function ChatPanel({
                 <span>Saved Threads ({conversations.length})</span>
               </div>
               <div className="rail-threads-list">
-                {conversations.slice(0, 6).map((c) => (
-                  <button
-                    key={c.conv_id}
-                    type="button"
-                    className="rail-thread-btn"
-                    onClick={() => onLoadConversation?.(c.conv_id)}
-                  >
-                    <span className="thread-title">{c.title}</span>
-                    <small>{c.message_count}</small>
-                  </button>
-                ))}
+                {(() => {
+                  const titleCounts = {};
+                  conversations.slice(0, 6).forEach((cv) => {
+                    const key = String(cv.title || '').trim().toLowerCase();
+                    titleCounts[key] = (titleCounts[key] || 0) + 1;
+                  });
+                  const seenIdx = {};
+                  return conversations.slice(0, 6).map((c) => {
+                    const key = String(c.title || '').trim().toLowerCase();
+                    seenIdx[key] = (seenIdx[key] || 0) + 1;
+                    const displayTitle =
+                      titleCounts[key] > 1 ? `${c.title} (#${seenIdx[key]})` : c.title;
+                    return (
+                      <button
+                        key={c.conv_id}
+                        type="button"
+                        className="rail-thread-btn"
+                        onClick={() => onLoadConversation?.(c.conv_id)}
+                        title={displayTitle}
+                      >
+                        <span className="thread-title">{displayTitle}</span>
+                        <small>{c.message_count}</small>
+                      </button>
+                    );
+                  });
+                })()}
               </div>
             </div>
           )}
@@ -608,23 +645,15 @@ export default function ChatPanel({
             <button
               type="button"
               className={`btn btn-ghost btn-sm ${historyOpen ? 'active-pill' : ''}`}
-              onClick={() => setHistoryOpen((o) => !o)}
+              onClick={() => {
+                setChatOptionsOpen(false);
+                setHistoryOpen((o) => !o);
+              }}
               aria-expanded={historyOpen}
               title="Recent conversations"
             >
               <History size={14} />
               <span>History ({conversations.length})</span>
-            </button>
-
-            <button
-              type="button"
-              className={`btn btn-ghost btn-sm ${searchOpen ? 'active-pill' : ''}`}
-              onClick={() => setSearchOpen((o) => !o)}
-              aria-expanded={searchOpen}
-              title="Filter conversation"
-            >
-              <Search size={14} />
-              <span className="hide-xs">Filter</span>
             </button>
 
             {onNewConversation && (
@@ -635,19 +664,6 @@ export default function ChatPanel({
                 title="Start new conversation thread"
               >
                 <span>New Chat</span>
-              </button>
-            )}
-
-            {messages.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={handleExportChatMarkdown}
-                title="Export conversation to Markdown"
-                data-testid="export-chat-btn"
-              >
-                <Download size={14} />
-                <span className="hide-xs">Export</span>
               </button>
             )}
           </div>
@@ -686,51 +702,125 @@ export default function ChatPanel({
                 <span className="hide-xs">Voice Tutor</span>
               </button>
             )}
-            {onChangeRetrievalMode && (
-              <select
-                aria-label="Retrieval mode"
-                className="select-compact"
-                value={retrievalMode}
-                onChange={(e) => onChangeRetrievalMode(e.target.value)}
-              >
-                <option value="hybrid_rerank">Hybrid + Rerank</option>
-                <option value="hybrid">Hybrid (FAISS+BM25)</option>
-                <option value="faiss">FAISS Baseline</option>
-              </select>
-            )}
 
-            {onChangeLanguage && (
-              <select
-                aria-label="Answer language"
-                className="select-compact"
-                value={language}
-                onChange={(e) => onChangeLanguage(e.target.value)}
+            <div className="chat-options-popover-wrap">
+              <button
+                type="button"
+                className={`btn btn-ghost btn-sm ${chatOptionsOpen ? 'active-pill' : ''}`}
+                aria-expanded={chatOptionsOpen}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setHistoryOpen(false);
+                  setChatOptionsOpen((o) => !o);
+                }}
+                title="Retrieval, Language, Length, Stream & Export options"
+                data-testid="chat-options-trigger"
               >
-                <option value="en">English</option>
-                <option value="te">Telugu</option>
-                <option value="hi">Hindi</option>
-              </select>
-            )}
+                <SlidersHorizontal size={14} />
+                <span className="hide-xs">
+                  {language.toUpperCase()} · {responseLength === 'concise' ? 'Short' : responseLength === 'detailed' ? 'Deep' : 'Balanced'}
+                </span>
+              </button>
 
-            {onChangeResponseLength && (
-              <div className="response-length-switch" role="group" aria-label="Response detail level">
-                {[
-                  { id: 'concise', label: 'Concise' },
-                  { id: 'balanced', label: 'Balanced' },
-                  { id: 'detailed', label: 'Detailed' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`chip-toggle ${responseLength === opt.id ? 'active' : ''}`}
-                    aria-pressed={responseLength === opt.id}
-                    onClick={() => onChangeResponseLength(opt.id)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
+              {chatOptionsOpen && (
+                <div className="chat-options-popover retro-glass retro-glass--menu motion-modal-pop" role="dialog" aria-label="Chat and RAG options">
+                  {onChangeRetrievalMode && (
+                    <label className="chat-opt-field">
+                      <span>Retrieval Mode</span>
+                      <select
+                        aria-label="Retrieval mode"
+                        className="select-compact"
+                        value={retrievalMode}
+                        onChange={(e) => onChangeRetrievalMode(e.target.value)}
+                      >
+                        <option value="hybrid_rerank">Hybrid + Rerank</option>
+                        <option value="hybrid">Hybrid (FAISS+BM25)</option>
+                        <option value="faiss">FAISS Baseline</option>
+                      </select>
+                    </label>
+                  )}
+
+                  {onChangeLanguage && (
+                    <label className="chat-opt-field">
+                      <span>Answer Language</span>
+                      <select
+                        aria-label="Answer language"
+                        className="select-compact"
+                        value={language}
+                        onChange={(e) => onChangeLanguage(e.target.value)}
+                      >
+                        <option value="en">English</option>
+                        <option value="te">Telugu</option>
+                        <option value="hi">Hindi</option>
+                      </select>
+                    </label>
+                  )}
+
+                  {onChangeResponseLength && (
+                    <div className="chat-opt-field">
+                      <span>Detail Level</span>
+                      <div className="response-length-switch" role="group" aria-label="Response detail level">
+                        {[
+                          { id: 'concise', label: 'Concise' },
+                          { id: 'balanced', label: 'Balanced' },
+                          { id: 'detailed', label: 'Detailed' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`chip-toggle ${responseLength === opt.id ? 'active' : ''}`}
+                            aria-pressed={responseLength === opt.id}
+                            onClick={() => onChangeResponseLength(opt.id)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="chat-opt-actions">
+                    {onToggleStreaming && (
+                      <button
+                        type="button"
+                        className={`chip-toggle ${useStreaming ? 'active' : ''}`}
+                        onClick={onToggleStreaming}
+                        title="Toggle SSE response streaming"
+                      >
+                        Stream {useStreaming ? 'On' : 'Off'}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className={`btn btn-ghost btn-sm ${searchOpen ? 'active-pill' : ''}`}
+                      onClick={() => {
+                        setSearchOpen((o) => !o);
+                        setChatOptionsOpen(false);
+                      }}
+                    >
+                      <Search size={13} />
+                      <span>Filter Messages</span>
+                    </button>
+
+                    {messages.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          handleExportChatMarkdown();
+                          setChatOptionsOpen(false);
+                        }}
+                        data-testid="export-chat-btn"
+                      >
+                        <Download size={13} />
+                        <span>Export .md</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <span
               className={`voice-orb-status state-${orbState}`}
@@ -740,17 +830,6 @@ export default function ChatPanel({
             >
               {orbState}
             </span>
-
-            {onToggleStreaming && (
-              <button
-                type="button"
-                className={`chip-toggle ${useStreaming ? 'active' : ''}`}
-                onClick={onToggleStreaming}
-                title="Toggle SSE response streaming"
-              >
-                Stream
-              </button>
-            )}
 
             {sourceCollapsed && onExpandSource && (
               <button

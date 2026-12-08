@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { fetchAnalytics } from '../api';
 import { MotionCard, MotionNumber, MotionText } from './motion/MotionEngine';
-import { HybridCard, PaperGlassButton, Sticker } from './ui/PaperGlass';
+import { HybridCard, PaperGlassButton } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import ProgressRing from './spatial/ProgressRing';
 import WeeklyActivityChart from './spatial/WeeklyActivityChart';
@@ -296,11 +296,6 @@ export default function OverviewDashboard({
           className={`haven-card haven-continue-strip ${(weakTopic || adaptiveAction || latestRecovery) ? 'ember-spotlight-card' : 'haven-continue-empty'}`}
           aria-label="Continue learning and recommended action"
         >
-          {(weakTopic || adaptiveAction || latestRecovery) && (
-            <Sticker className="h-6 px-2.5 -top-1 right-6 bg-[#FEFCE8] text-black font-[Fredoka] text-[11px] font-bold" rotate={6}>
-              NEXT STEP
-            </Sticker>
-          )}
           <div className="haven-continue-copy">
             <span className="haven-tag-quiet">
               {weakTopic || adaptiveAction

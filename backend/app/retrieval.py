@@ -228,25 +228,55 @@ def generate_document_starter_questions(
     filename: str = "",
     *,
     max_questions: int = 3,
+    asked_questions: Optional[list[str]] = None,
 ) -> list[str]:
-    """Generate concise, strictly note-grounded starter questions directly from extracted headings and terms."""
+    """Generate concise, strictly note-grounded, non-repetitive starter questions from headings and substantive sentences."""
     if not passages:
         return []
 
-    doc_label = (filename or passages[0].filename or "these notes").strip()
-    suggestions: list[str] = [f"Summarize the key topics covered in {doc_label}"]
-    seen_norm: set[str] = {re.sub(r"\W+", " ", suggestions[0].lower()).strip()}
+    asked_norm: set[str] = set()
+    for q in asked_questions or []:
+        norm = re.sub(r"\W+", " ", str(q).lower()).strip()
+        if norm:
+            asked_norm.add(norm)
 
-    def _add(cand: str) -> None:
+    doc_label = (filename or passages[0].filename or "these notes").strip()
+    suggestions: list[str] = []
+    seen_norm: set[str] = set()
+
+    def _is_similar_to_existing(norm: str) -> bool:
+        if norm in seen_norm or norm in asked_norm:
+            return True
+        cand_words = set(norm.split()) - _STOPWORDS
+        if not cand_words:
+            return True
+        for prev in asked_norm | seen_norm:
+            prev_words = set(prev.split()) - _STOPWORDS
+            if prev_words and cand_words == prev_words:
+                return True
+        return False
+
+    def _add(cand: str, *, allow_even_if_asked: bool = False) -> None:
         clean = re.sub(r"\s+", " ", cand).strip()
         if not clean or len(clean) > 96:
             return
         norm = re.sub(r"\W+", " ", clean.lower()).strip()
-        if norm and norm not in seen_norm:
+        if not norm:
+            return
+        if allow_even_if_asked:
+            if norm not in seen_norm:
+                seen_norm.add(norm)
+                suggestions.append(clean)
+        elif not _is_similar_to_existing(norm):
             seen_norm.add(norm)
             suggestions.append(clean)
 
-    # 1. Grounded section/experiment/step topics extracted from clean passages
+    # Prefer specific topics first, keeping overview summary if not already asked
+    summary_prompt = f"Summarize the key concepts covered in {doc_label}"
+    if re.sub(r"\W+", " ", summary_prompt.lower()).strip() not in asked_norm:
+        _add(summary_prompt)
+
+    # 1. Grounded section headings from clean passages
     for p in passages:
         if len(suggestions) >= max_questions:
             break
@@ -256,12 +286,32 @@ def generate_document_starter_questions(
         if sec and len(sec) >= 5 and not _LOW_SIGNAL_ACCOUNT_RE.search(sec):
             clean_sec = re.sub(r"^#{1,6}\s+", "", sec).strip()
             if not any(tok in clean_sec.lower() for tok in ("gmail", "register", "roll")):
-                _add(f"What is covered in {clean_sec}?")
+                _add(f"How are {clean_sec} explained in the notes?")
 
-    # 2. Grounded technical terms/commands present in passages (never invent unmentioned deliverables)
+    # 2. Extract concrete concept phrases directly from substantive lines/sentences (avoids generic Paragraph 1/2 prompts!)
+    for p in passages:
+        if len(suggestions) >= max_questions:
+            break
+        if _LOW_SIGNAL_ACCOUNT_RE.search(p.text or "") or _ARRAY_DUMP_RE.search(p.text or ""):
+            continue
+        for raw_line in (p.text or "").splitlines():
+            if len(suggestions) >= max_questions:
+                break
+            ln = re.sub(r"^(?:[-*•\d.)]+\s*)", "", raw_line).strip()
+            if len(ln) < 14 or _LOW_SIGNAL_ACCOUNT_RE.search(ln):
+                continue
+            head = ln.split(":", 1)[0].strip() if ":" in ln and 4 <= len(ln.split(":", 1)[0]) <= 46 else ""
+            if head and not head.lower().startswith(("http", "note", "example", "page", "section")):
+                _add(f"Explain {head} and its key rules or role in {doc_label}.")
+                continue
+            snippet = ln.split(".", 1)[0].strip()
+            words = snippet.split()
+            if 3 <= len(words) <= 10:
+                _add(f"What do the notes state about {snippet.rstrip('.')}?")
+
+    # 3. Grounded technical patterns present in passages
     combined_sample = "\n".join(p.text for p in passages[:40] if not _ARRAY_DUMP_RE.search(p.text or ""))
     lower_sample = combined_sample.lower()
-
     if len(suggestions) < max_questions and any(k in lower_sample for k in ("dropna", "linearregression", "plt.scatter", "import pandas")):
         _add("What preprocessing or Python code steps are shown in the notes?")
     if len(suggestions) < max_questions and any(k in lower_sample for k in ("ospf", "vlan", "subnet", "cidr", "wireshark", "router")):
@@ -269,7 +319,9 @@ def generate_document_starter_questions(
     if len(suggestions) < max_questions and any(k in lower_sample for k in ("submit ", "results.csv", "summary.pdf", "deliverable")):
         _add("What files or outputs are required to be submitted?")
 
-    # 3. Fallback directly tied to earliest substantive page/section content
+    # 4. Last resort if all distinct starters were already asked
+    if len(suggestions) < max_questions:
+        _add(f"Compare the core concepts introduced in {doc_label}.", allow_even_if_asked=True)
     for p in passages:
         if len(suggestions) >= max_questions:
             break
@@ -277,7 +329,7 @@ def generate_document_starter_questions(
             continue
         first_line = next((ln.strip() for ln in p.text.splitlines() if len(ln.strip()) >= 12), "")
         if first_line and not _LOW_SIGNAL_ACCOUNT_RE.search(first_line):
-            _add(f"What details are explained in {p.location_label}?")
+            _add(f"Give an applied example from {p.location_label}.", allow_even_if_asked=True)
 
     return suggestions[:max_questions]
 

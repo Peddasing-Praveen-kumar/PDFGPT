@@ -5,6 +5,7 @@ import App from '../App';
 import FlashcardsView from '../components/FlashcardsView';
 import QuizLabView from '../components/QuizLabView';
 import DocumentsView from '../components/DocumentsView';
+import SettingsView from '../components/SettingsView';
 import { MotionPreferencesProvider } from '../components/spatial/MotionPreferences';
 
 function jsonResponse(body, status = 200) {
@@ -112,6 +113,7 @@ describe('Workshop AI 8.0: Spatial OS, Flicker-Free Metrics & Custom Generation 
 
     // Open Chat -> switch response length to Concise and send query
     await waitFor(() => expect(screen.getByTestId('document-status-pill')).toHaveTextContent('WEEk-8(Linear-D4).pdf'));
+    fireEvent.click(screen.getByTestId('chat-options-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Concise$/i }));
     fireEvent.change(screen.getByTestId('question-input'), { target: { value: 'How to handle missing rows?' } });
     fireEvent.click(screen.getByTestId('ask-button'));
@@ -296,5 +298,65 @@ describe('Workshop AI 8.0: Spatial OS, Flicker-Free Metrics & Custom Generation 
     expect(gridBtn).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(listBtn);
     expect(listBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('verifies SettingsView controls and collapsible DocumentsView Technical details', () => {
+    const onModelChange = vi.fn();
+    const { unmount } = render(
+      <MotionPreferencesProvider>
+        <SettingsView
+          theme="light"
+          onToggleTheme={vi.fn()}
+          modelId="openai/gpt-oss-20b"
+          defaultModelId="openai/gpt-oss-20b"
+          availableModels={['openai/gpt-oss-20b', 'llama-3.3-70b-versatile']}
+          onModelChange={onModelChange}
+        />
+      </MotionPreferencesProvider>
+    );
+
+    expect(screen.getByTestId('settings-view')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('graphics-mode-balanced'));
+    expect(document.documentElement.getAttribute('data-graphics')).toBe('balanced');
+    fireEvent.click(screen.getByTestId('quality-tier-high'));
+    fireEvent.change(screen.getByLabelText(/Active Groq Model ID/i), {
+      target: { value: 'llama-3.3-70b-versatile' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Model/i }));
+    expect(onModelChange).toHaveBeenCalledWith('llama-3.3-70b-versatile');
+    unmount();
+
+    const doc = {
+      doc_id: 'doc_ref_1',
+      filename: 'Operating_Systems.pdf',
+      source_type: 'pdf',
+      passage_count: 1,
+      version: 1,
+      content_hash: 'abc123def4567890abcdef',
+      is_active: true,
+      passages: [{ passage_id: 'P1', location_label: 'Page 1', text: 'Mutual exclusion prevents race conditions.' }],
+    };
+    render(
+      <DocumentsView
+        documents={[doc]}
+        activeDoc={doc}
+        selectedDocIds={[]}
+        onToggleSelectedDoc={vi.fn()}
+        onUploadFile={vi.fn()}
+        onOpenPasteModal={vi.fn()}
+        isUploading={false}
+        onDocumentsChanged={vi.fn()}
+        onOpenChat={vi.fn()}
+        onNavigate={vi.fn()}
+      />
+    );
+
+    const techSummary = screen.getByText(/Technical details/i);
+    const detailsEl = techSummary.closest('details');
+    expect(detailsEl).toBeTruthy();
+    expect(detailsEl.open).toBe(false);
+    fireEvent.click(techSummary);
+    expect(screen.getByText(/doc_ref_1/)).toBeInTheDocument();
+    expect(screen.getByText(/abc123def456/)).toBeInTheDocument();
   });
 });

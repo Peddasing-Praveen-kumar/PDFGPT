@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import LayeredIllustration from './LayeredIllustration';
-import { HybridCard, Sticker } from '../ui/PaperGlass';
-import { Sparkles } from 'lucide-react';
+import { HybridCard } from '../ui/PaperGlass';
 import { useMotionPreferences } from '../motion/MotionEngine';
 
 const IS_TEST_ENV =
@@ -41,16 +40,6 @@ export default function StudioEditorialBanner({
       className={`retro-studio-banner pg-studio-hero ${compact ? 'retro-studio-banner--compact' : ''} ${className}`.trim()}
       data-testid={dataTestId}
     >
-      {!compact && (
-        <Sticker
-          className="h-9 px-3 bg-[#F472B6] text-black font-[Fredoka] text-xs font-bold -top-1 right-6"
-          rotate={8}
-        >
-          <Sparkles className="w-3.5 h-3.5 mr-1 fill-[#FACC15] text-black" />
-          <span>STUDIO</span>
-        </Sticker>
-      )}
-
       {/* Dimensional Paper Glass SVG / Optional Three.js Sculpture */}
       <div className="retro-banner-visuals" aria-hidden="true">
         {useWebGLHero ? (
@@ -86,7 +75,7 @@ export default function StudioEditorialBanner({
           {action && <div className="retro-banner-action">{action}</div>}
         </div>
         {description && (
-          <p className={`mt-2 max-w-2xl text-sm md:text-base font-medium text-slate-700 dark:text-slate-200 ${!compact ? 'font-sketch text-lg' : ''}`}>
+          <p className="mt-1.5 max-w-2xl text-sm md:text-[15px] leading-relaxed font-medium text-slate-700 dark:text-slate-200">
             {description}
           </p>
         )}

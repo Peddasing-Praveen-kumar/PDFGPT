@@ -89,6 +89,8 @@ def generate_recovery_plan(
     filenames: list[str],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> RecoverySessionResponse:
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
@@ -126,7 +128,8 @@ def generate_recovery_plan(
         f"Student missed topic: {topic}\n"
         f"Prior knowledge level: {knowledge_level}\n"
         f"Available time: {duration_minutes} minutes (produce ~{step_target} focused steps)\n"
-        f"Learning objective: {objective}\n\n"
+        f"Learning objective: {objective}\n"
+        f"{(fresh_directive + chr(10)) if fresh_directive else ''}\n"
         f"Workshop note passages:\n\n{passages_block}"
     )
 
@@ -135,7 +138,7 @@ def generate_recovery_plan(
         messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
         model=model,
         http_client=http_client,
-        temperature=0.2,
+        temperature=temperature_override if temperature_override is not None else 0.2,
     )
     parsed = _extract_json_payload(raw) or {}
 
@@ -211,6 +214,8 @@ def generate_quiz(
     retrieved: list[tuple[Passage, float]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> tuple[str, list[QuizQuestion], list[QuizPublicQuestion]]:
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
@@ -243,7 +248,8 @@ def generate_quiz(
     user_prompt = (
         f"Topic focus: {topic}\n"
         f"Difficulty: {difficulty}\n"
-        f"Allowed question types: {', '.join(question_types)}\n\n"
+        f"Allowed question types: {', '.join(question_types)}\n"
+        f"{(fresh_directive + chr(10)) if fresh_directive else ''}\n"
         f"Source passages:\n\n{passages_block}"
     )
 
@@ -252,7 +258,7 @@ def generate_quiz(
         messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
         model=model,
         http_client=http_client,
-        temperature=0.2,
+        temperature=temperature_override if temperature_override is not None else 0.2,
     )
     parsed = _extract_json_payload(raw) or {}
     raw_questions = parsed.get("questions") if isinstance(parsed.get("questions"), list) else []
@@ -260,7 +266,9 @@ def generate_quiz(
     questions: list[QuizQuestion] = []
     public_questions: list[QuizPublicQuestion] = []
 
-    for q in raw_questions[:question_count]:
+    # Retain full parsed batch when FreshGenerationService handles post-dedup clipping
+    limit_raw = raw_questions if fresh_directive else raw_questions[:question_count]
+    for q in limit_raw:
         if not isinstance(q, dict):
             continue
         q_type = str(q.get("question_type") or "mcq").strip().lower()
@@ -488,6 +496,8 @@ def generate_tutor_response(
     history: list[dict[str, str]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> TutorResponse:
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
@@ -514,14 +524,15 @@ def generate_tutor_response(
     msgs: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
     for h in history[-6:]:
         msgs.append(h)
-    msgs.append({"role": "user", "content": f"Workshop passages:\n\n{passages_block}\n\nStudent request: {question}"})
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
+    msgs.append({"role": "user", "content": f"Workshop passages:\n\n{passages_block}{extra_dir}\n\nStudent request: {question}"})
 
     raw, used_model = call_groq_chat(
         settings=settings,
         messages=msgs,
         model=model,
         http_client=http_client,
-        temperature=0.2,
+        temperature=temperature_override if temperature_override is not None else 0.2,
     )
     parsed = _extract_json_payload(raw) or {}
     cits = _verify_citations_from_ids(parsed.get("cited_passage_ids", []), ref_map)
@@ -549,6 +560,8 @@ def generate_flashcards(
     retrieved: list[tuple[Passage, float]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> list[FlashcardItem]:
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
@@ -560,15 +573,16 @@ def generate_flashcards(
         "Return ONLY valid JSON:\n"
         '{"cards": [{"topic": string, "difficulty": "easy"|"medium"|"hard", "front": string, "back": string, "cited_passage_ids": [string, ...]}]}'
     )
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     raw, _ = call_groq_chat(
         settings=settings,
         messages=[
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Topic: {topic}\n\nPassages:\n\n{passages_block}"},
+            {"role": "user", "content": f"Topic: {topic}{extra_dir}\n\nPassages:\n\n{passages_block}"},
         ],
         model=model,
         http_client=http_client,
-        temperature=0.2,
+        temperature=temperature_override if temperature_override is not None else 0.2,
     )
     parsed = _extract_json_payload(raw) or {}
     raw_cards = parsed.get("cards") if isinstance(parsed.get("cards"), list) else []
@@ -576,7 +590,8 @@ def generate_flashcards(
     out: list[FlashcardItem] = []
     seen_fronts: set[str] = set()
 
-    for c in raw_cards[:count]:
+    limit_raw_cards = raw_cards if fresh_directive else raw_cards[:count]
+    for c in limit_raw_cards:
         if not isinstance(c, dict):
             continue
         front = str(c.get("front") or "").strip()
@@ -667,6 +682,8 @@ def generate_mind_map(
     retrieved: list[tuple[Passage, float]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> MindMapResponse:
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
@@ -679,15 +696,16 @@ def generate_mind_map(
         '{"nodes": [{"id": "n1", "label": string, "category": "root"|"section"|"task"|"concept", "summary": string, "cited_passage_ids": [string]}], '
         '"edges": [{"id": "e1", "source": "n1", "target": "n2", "label": string}]}'
     )
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     raw, _ = call_groq_chat(
         settings=settings,
         messages=[
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Main topic: {topic}\n\nPassages:\n\n{passages_block}"},
+            {"role": "user", "content": f"Main topic: {topic}{extra_dir}\n\nPassages:\n\n{passages_block}"},
         ],
         model=model,
         http_client=http_client,
-        temperature=0.15,
+        temperature=temperature_override if temperature_override is not None else 0.15,
     )
     parsed = _extract_json_payload(raw) or {}
 
@@ -769,6 +787,8 @@ def generate_study_notes(
     retrieved: list[tuple[Passage, float]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    fresh_directive: str = "",
+    temperature_override: Optional[float] = None,
 ) -> StudyNotesResponse:
     ref_map, reverse_map = build_prompt_passage_map(retrieved)
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
@@ -789,15 +809,16 @@ def generate_study_notes(
         "}"
     )
 
+    extra_dir = f"\n{fresh_directive}\n" if fresh_directive else ""
     raw, _ = call_groq_chat(
         settings=settings,
         messages=[
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Study guide title: {topic}\n\nPassages:\n\n{passages_block}"},
+            {"role": "user", "content": f"Study guide title: {topic}{extra_dir}\n\nPassages:\n\n{passages_block}"},
         ],
         model=model,
         http_client=http_client,
-        temperature=0.2,
+        temperature=temperature_override if temperature_override is not None else 0.2,
     )
     parsed = _extract_json_payload(raw) or {}
     cits = _verify_citations_from_ids(parsed.get("cited_passage_ids", []), ref_map)

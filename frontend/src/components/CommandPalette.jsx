@@ -20,6 +20,7 @@ import {
   Moon,
   Radio,
   Search,
+  Settings2,
   Sparkles,
   Sun,
   Trophy,
@@ -78,6 +79,7 @@ export default function CommandPalette({
       { id: 'nav-analytics', group: 'Insights', label: 'Learning Analytics', hint: 'Topic accuracy & rule-explained recommendations', icon: BarChart3, run: () => onSelectView('analytics') },
       { id: 'nav-eval', group: 'Insights', label: 'RAG Evaluation Lab', hint: '54-case Recall@K & MRR benchmark', icon: Cpu, run: () => onSelectView('eval') },
       { id: 'nav-diag', group: 'Insights', label: 'API Diagnostics Console', hint: 'Groq auth telemetry, circuit breaker & rate limits', icon: Activity, run: () => onSelectView('diagnostics') },
+      { id: 'nav-settings', group: 'Insights', label: 'Workspace Settings & Graphics Quality', hint: 'Theme, rendering fidelity, 3D tier & Groq model ID', icon: Settings2, run: () => onSelectView('settings') },
     ];
 
     const docItems = documents.slice(0, 8).map((doc) => ({
