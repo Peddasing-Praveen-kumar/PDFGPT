@@ -1,16 +1,21 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import LayeredIllustration, { RetroStripedSunset } from './LayeredIllustration';
+import { LiquidGlassSurface, LiquidWaveEdge } from './LiquidGlass';
+import { useMotionPreferences } from '../motion/MotionEngine';
+
+const IS_TEST_ENV =
+  (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') ||
+  (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || ''));
+
+const LazyStudioHeroScene3D = lazy(() => import('./StudioHeroScene3D'));
 
 /**
- * Reusable 7-Layer Retro Editorial Banner matching the supplied studio screenshots:
- * 1. Cream paper backdrop (#F7E6CC / #FFF7EB)
- * 2. Static subtle paper grain (CSS pointer-events: none)
- * 3. Striped sunset sun (#FF7918)
- * 4. Layered Ocean Blue (#355D8C) + Deep Navy (#102344) waves
- * 5. Dimensional SVG + CSS 3D educational illustration
- * 6. Real HTML bold condensed Anton headline (Navy top + Sunset Orange emphasis lines)
- * 7. Crisp Cream functional description anchored over the dark navy wave horizon
- * Collapses smoothly to compact height when active learning results are generated.
+ * Optical Liquid Glass Max Editorial Studio Banner.
+ * Features:
+ *  - Pointer-lit translucent LiquidGlassSurface hero plane (#FFF9EF / #FDFBF7 or smoked dark glass)
+ *  - Interactive Three.js MeshPhysicalMaterial + GLSL OpticalLiquidPlane scene (with static fallback)
+ *  - Space Grotesk Variable kinetic display headline with zero distortion on text nodes
+ *  - Flowing LiquidWaveEdge optical meniscus crest + specular droplet horizon
  */
 export default function StudioEditorialBanner({
   titlePrimary,
@@ -22,28 +27,49 @@ export default function StudioEditorialBanner({
   className = '',
   'data-testid': dataTestId,
 }) {
+  const { allowHeroWebGL, reducedMotion } = useMotionPreferences();
+  const useWebGLHero = !compact && allowHeroWebGL && !reducedMotion && !IS_TEST_ENV;
+  const isDark =
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
+
+  const fallbackArtwork = (
+    <LayeredIllustration variant={illustration} compact={compact} />
+  );
+
   return (
-    <header
-      className={`retro-studio-banner ${compact ? 'retro-studio-banner--compact' : ''} ${className}`.trim()}
+    <LiquidGlassSurface
+      as="header"
+      variant="hero"
+      className={`retro-studio-banner ${compact ? 'retro-studio-banner--compact' : 'retro-hero-liquid-enter'} ${className}`.trim()}
       data-testid={dataTestId}
     >
-      {/* Layer 2: Subtle static paper grain */}
+      {/* Subtle static optical warmth mist (pointer-events: none) */}
       <div className="retro-banner-grain" aria-hidden="true" />
 
-      {/* Layer 3 & 5: Striped Orange Sunset + Dimensional Artwork */}
+      {/* Optical Sunset & Interactive 3D Liquid Glass / SVG Artwork */}
       <div className="retro-banner-visuals" aria-hidden="true">
         <RetroStripedSunset className="retro-banner-sunset" />
-        <LayeredIllustration variant={illustration} compact={compact} />
+        {useWebGLHero ? (
+          <Suspense fallback={fallbackArtwork}>
+            <LazyStudioHeroScene3D
+              variant={illustration}
+              fallback={fallbackArtwork}
+              minHeight={176}
+            />
+          </Suspense>
+        ) : (
+          fallbackArtwork
+        )}
       </div>
 
-      {/* Layer 6: Real HTML Bold Condensed Headline */}
+      {/* Sharp Display Headline (Never filtered or warped) */}
       <div className="retro-banner-content">
         <div className="retro-banner-head-row">
           <h1 className="retro-banner-title">
             <span className="visually-hidden">
               {titleAccent ? `${titlePrimary} ${titleAccent}` : titlePrimary}
             </span>
-            <span aria-hidden="true">
+            <span aria-hidden="true" className="retro-banner-title-visual">
               <span className="retro-title-navy">{titlePrimary}</span>
               {titleAccent && (
                 <>
@@ -57,30 +83,20 @@ export default function StudioEditorialBanner({
         </div>
       </div>
 
-      {/* Layer 4: Layered Ocean Blue & Deep Navy Waves */}
-      <svg
-        className="retro-banner-waves"
-        viewBox="0 0 1200 72"
-        preserveAspectRatio="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <path
-          d="M0,34 C190,6 360,54 570,26 C790,-2 980,48 1200,18 L1200,72 L0,72 Z"
-          fill="#355D8C"
-        />
-        <path
-          d="M0,48 C220,66 430,24 670,46 C890,66 1050,32 1200,48 L1200,72 L0,72 Z"
-          fill="#102344"
-        />
-      </svg>
+      {/* Optical Meniscus Wave Crest Matching Reference Liquid Horizon */}
+      <LiquidWaveEdge
+        position="bottom"
+        dark={isDark}
+        subtle={compact}
+        className="retro-banner-meniscus-edge"
+      />
 
-      {/* Layer 7: Crisp Cream Functional Summary inside Navy Horizon Band */}
+      {/* Deep Horizon Band with Crisp Optical Summary */}
       {description && (
         <div className="retro-banner-sub-bar">
           <p className="retro-banner-desc">{description}</p>
         </div>
       )}
-    </header>
+    </LiquidGlassSurface>
   );
 }

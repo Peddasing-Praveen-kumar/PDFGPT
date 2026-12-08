@@ -1435,7 +1435,8 @@ export default function ChatPanel({
               <span className="composer-shortcut-hint">Enter to send · Shift+Enter for new line</span>
             </div>
           </div>
-          <div className="composer-box retro-glass-surface">
+          <div className="composer-box retro-glass retro-glass--composer">
+            <span className="retro-glass-bevel" aria-hidden="true" />
             <input
               ref={composerFileInputRef}
               type="file"

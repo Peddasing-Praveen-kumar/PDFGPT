@@ -462,7 +462,8 @@ export default function DocumentsView({
           </div>
 
           {inspectedDoc && (
-            <aside className="doc-preview-col" aria-label="Document inspector and passage preview">
+            <aside className="doc-preview-col retro-glass retro-glass--card" aria-label="Document inspector and passage preview">
+              <span className="retro-glass-bevel" aria-hidden="true" />
               <div className="doc-preview-head">
                 <div className="docs-head-with-art">
                   <FloatingDocumentStack compact countLabel={inspectedDoc.source_type?.toUpperCase() || 'PDF'} />
@@ -506,22 +507,23 @@ export default function DocumentsView({
               </div>
 
               <div className="doc-inspector-launchers">
-                <button type="button" className="btn btn-primary btn-sm" onClick={onOpenChat}>
-                  <MessageSquareText size={14} />
-                  <span>Ask in AI Chat</span>
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate?.('recovery')}>
-                  <GraduationCap size={14} />
-                  <span>Recovery Roadmap</span>
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate?.('quiz')}>
-                  <BrainCircuit size={14} />
-                  <span>Practice Quiz</span>
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate?.('flashcards')}>
-                  <Layers size={14} />
-                  <span>Study Flashcards</span>
-                </button>
+                <LiquidWaveButton
+                  type="button"
+                  size="sm"
+                  initialLabel="Ask in AI Chat"
+                  hoverLabel="Open Chat"
+                  icon={<MessageSquareText size={14} />}
+                  onClick={onOpenChat}
+                />
+                <GlassButton size="sm" icon={<GraduationCap size={14} />} onClick={() => onNavigate?.('recovery')}>
+                  Recovery Roadmap
+                </GlassButton>
+                <GlassButton size="sm" icon={<BrainCircuit size={14} />} onClick={() => onNavigate?.('quiz')}>
+                  Practice Quiz
+                </GlassButton>
+                <GlassButton size="sm" icon={<Layers size={14} />} onClick={() => onNavigate?.('flashcards')}>
+                  Study Flashcards
+                </GlassButton>
               </div>
 
               {inspectedPassages.length > 0 ? (

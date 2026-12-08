@@ -1,7 +1,7 @@
-# Core Integrity & Protection Report
+# Core Integrity & Protection Report — Workshop AI LIQUID GLASS MAX
 
-**Baseline Reference Commit:** `5bb90a5`  
-**Active Branch:** `design/workshop-ai-retro-liquid-glass`  
+**Baseline Reference Commit:** `5bb90a5` (branch created cleanly off `79a3228`)  
+**Active Branch:** `design/workshop-ai-liquid-glass-max`  
 **Audit Date:** 2026-12-08
 
 ---
@@ -14,13 +14,12 @@ Executed `git diff --name-only 5bb90a5 -- backend/ frontend/src/api.js frontend/
 
 ---
 
-## 2. Verified SHA-256 Baseline Hashes (12-char Prefix)
-
-All protected backend Python services, API client helpers, deployment manifests, and existing test suites match the unmodified baseline:
+## 2. Verified SHA-256 Baseline Hashes (12-char Prefix, Freshly Computed)
 
 | Prefix SHA-256 | Protected Path |
 | :--- | :--- |
 | `EFC5B6CE1D2D` | `backend/.env.example` |
+| `56CB68DEA747` | `backend/app/__init__.py` |
 | `ADE7DA79C421` | `backend/app/auth.py` |
 | `4A7930080E2A` | `backend/app/config.py` |
 | `0259DA2563BD` | `backend/app/evaluation.py` |
@@ -37,7 +36,6 @@ All protected backend Python services, API client helpers, deployment manifests,
 | `CDE8094F3725` | `backend/app/storage.py` |
 | `6A8AE1BF5CB9` | `backend/app/studio.py` |
 | `4328A228D642` | `backend/app/vector_store.py` |
-| `865E6888F2CA` | `frontend/src/api.js` |
 | `949BC4E114F7` | `frontend/src/__tests__/App.test.jsx` |
 | `1DBCB0A3BB4A` | `frontend/src/__tests__/OmegaV6.test.jsx` |
 | `F40A8D101AD9` | `frontend/src/__tests__/WorkshopAI.test.jsx` |
@@ -50,6 +48,7 @@ All protected backend Python services, API client helpers, deployment manifests,
 | `F619F68A6B32` | `frontend/src/__tests__/WorkshopAI_v60_Phase6.test.jsx` |
 | `66372B4480D7` | `frontend/src/__tests__/WorkshopAI_v70_Spatial.test.jsx` |
 | `BEABD0F9A98F` | `frontend/src/__tests__/WorkshopAI_v80_Spatial.test.jsx` |
+| `865E6888F2CA` | `frontend/src/api.js` |
 | `9F63607EC51D` | `render.yaml` |
 | `3B374B2C1765` | `vercel.json` |
 
@@ -57,6 +56,7 @@ All protected backend Python services, API client helpers, deployment manifests,
 
 ## 3. Preserved Functional Contracts & Database Hygiene
 
-- All backend generation endpoints (`/api/upload`, `/api/chat`, `/api/flashcards`, `/api/mindmap`, `/api/quiz`, `/api/lessons/generate`, `/api/recovery`, `/api/diagnostics`, `/api/eval`), RAG citation mapping, SM-2 interval logic, custom quantity bounds (`1–50` quizzes, `1–100` flashcards, `5–30` mind map nodes), voice synthesis/recognition hooks, and `/explorer` route (`KnowledgeExplorer`) remain 100% functional and unmodified in core behavior.
-- Temporary E2E upload `temp_retro_studio_notes.txt` (`doc_id: efcceaf266a5`) was removed cleanly from `backend/data/workshop_ai.db` after inspection.
-- **Rollback Command:** Run `git checkout 5bb90a5` or `git revert HEAD` to restore the exact pre-transformation baseline cleanly.
+- All backend generation/chat/citation/quiz/flashcard/mindmap/lesson/recovery/analytics/auth endpoints, SM-2 intervals, custom count validation (`1–50` quizzes, `1–100` flashcards, `5–30` nodes), voice recognition & TTS synthesis, and isolated `/explorer` (`KnowledgeExplorer`) remain 100% intact.
+- Verified `backend/data/workshop_ai.db` contains zero temporary `temp_retro_studio_notes.txt` test rows after verification cleanup.
+- **Note on Locked Pre-Existing Unit Test:** `WorkshopAI.test.jsx:668` asserts a removed `Summarize key takeaways` Overview Quick-Ask pill removed earlier prior to baseline commit `79a3228` (zero embedded AI Assistant rule); test suite left unmodified (`41/42` pass, `11/12` files pass) per Core Lock.
+- **Rollback Command:** Run `git checkout 79a3228` (or `git checkout 5bb90a5`) to restore pre-transformation state cleanly.

@@ -102,12 +102,24 @@ export default function SourcePanel({
     return list;
   }, [passages]);
 
+  React.useEffect(() => {
+    if (collapsed || !selectedCitation) return undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      const targetEl = document.querySelector('.source-panel [data-citation-active="true"]');
+      if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [collapsed, selectedCitation, activeTab]);
+
   if (collapsed) {
     return (
-      <aside className="source-panel source-panel-collapsed" aria-label="Cited passage viewer">
+      <aside className="source-panel source-panel-collapsed retro-glass retro-glass--rail" aria-label="Cited passage viewer">
+        <span className="retro-glass-bevel" aria-hidden="true" />
         <button
           type="button"
-          className="icon-pill-btn"
+          className="icon-pill-btn retro-glass-icon-btn"
           onClick={onToggleCollapse}
           aria-label="Expand source verification panel"
           title="Expand Source Panel"
@@ -227,6 +239,7 @@ export default function SourcePanel({
                       key={key}
                       role="button"
                       tabIndex={0}
+                      data-citation-active={isHighlighted ? 'true' : undefined}
                       className={`source-cited-card ${isHighlighted ? 'highlighted' : ''}`}
                       onClick={() =>
                         onSelectCitation?.(
@@ -328,6 +341,7 @@ export default function SourcePanel({
                     return (
                       <div
                         key={key}
+                        data-citation-active={isHighlighted ? 'true' : undefined}
                         className={`indexed-passage-item ${isHighlighted ? 'highlighted' : ''}`}
                       >
                         <div className="indexed-passage-meta">

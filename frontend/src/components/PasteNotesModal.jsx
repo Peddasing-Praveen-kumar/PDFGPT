@@ -72,7 +72,8 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
         }
       }}
     >
-      <MotionModal className="modal-card retro-glass-dialog" ref={dialogRef}>
+      <MotionModal className="modal-card retro-glass retro-glass--dialog" ref={dialogRef}>
+        <span className="retro-glass-bevel" aria-hidden="true" />
         <div className="modal-header">
           <h2 id="paste-modal-title">Paste Workshop Notes</h2>
           <button

@@ -1,21 +1,100 @@
 import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import SpatialCard from './spatial/SpatialCard';
 import {
-  AudioVoiceIllustration,
-  ConceptLabIllustration,
-  ConnectedNetworkIllustration,
-  FlashcardDeckIllustration,
-  OpenNotebookIllustration,
-  QuizTrophyIllustration,
-  RecoveryJourneyIllustration,
-  VisualLessonIllustration,
-} from './bento/Illustrations';
+  ArrowRight,
+  AudioLines,
+  BookMarked,
+  BookOpen,
+  BrainCircuit,
+  FlaskConical,
+  GitBranch,
+  GraduationCap,
+  Layers,
+  Sparkles,
+} from 'lucide-react';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LayeredIllustration from './retro/LayeredIllustration';
+import { GlassButton, LiquidGlassSurface } from './retro/LiquidGlass';
 
-/**
- * Dedicated Learning Studio Gallery (Haven Listings-inspired white illustrated cards).
- * Preserves every existing learning module with calm pastel geometric artwork.
- */
+const STUDIO_MODULES = [
+  {
+    id: 'voice_tutor',
+    title: 'Live Voice Tutor',
+    description: 'Real-time voice tutoring with interactive spatial feedback and TTS playback.',
+    illustration: 'voice',
+    icon: AudioLines,
+    cta: 'Open Voice Tutor',
+  },
+  {
+    id: 'lessons',
+    title: 'Visual Lessons',
+    description: 'Explore concepts step by step with narrated visual diagrams from your notes.',
+    illustration: 'lessons',
+    icon: Sparkles,
+    cta: 'Open Visual Studio',
+  },
+  {
+    id: 'mindmap',
+    title: 'Mind Maps',
+    description: 'Explore documented connections and AI-inferred links across concepts.',
+    illustration: 'mindmap',
+    icon: GitBranch,
+    cta: 'Open Mind Maps',
+  },
+  {
+    id: 'flashcards',
+    title: 'Flashcards',
+    description: 'Generate 1 to 100 active-recall cards and schedule SM-2 review intervals.',
+    illustration: 'flashcards',
+    icon: Layers,
+    cta: 'Open Flashcards',
+  },
+  {
+    id: 'quiz',
+    title: 'Quiz Lab',
+    description: 'Custom 5 to 30 question practice quizzes with citation-grounded explanations.',
+    illustration: 'quiz',
+    icon: BrainCircuit,
+    cta: 'Open Quiz Lab',
+  },
+  {
+    id: 'recovery',
+    title: 'Workshop Recovery',
+    description: 'Structured 5 to 60 minute study roadmaps tailored to weak concepts.',
+    illustration: 'recovery',
+    icon: GraduationCap,
+    cta: 'Open Recovery',
+  },
+  {
+    id: 'studio-tutor',
+    view: 'studio',
+    studioTab: 'tutor',
+    title: 'AI Tutor & Exam Coach',
+    description: 'Beginner, Socratic, code walkthroughs, and 5-mark / 10-mark exam prep.',
+    illustration: 'tutor',
+    icon: BookOpen,
+    cta: 'Open AI Tutor',
+  },
+  {
+    id: 'studio-notes',
+    view: 'studio',
+    studioTab: 'notes',
+    title: 'Study Notes',
+    description: 'Generate clean printable one-page revision sheets directly from handouts.',
+    illustration: 'notes',
+    icon: BookMarked,
+    cta: 'Open Study Notes',
+  },
+  {
+    id: 'labs',
+    title: 'Concept Labs',
+    description: 'Interactive subnetting, linear regression, and BFS/DFS algorithm steppers.',
+    illustration: 'labs',
+    icon: FlaskConical,
+    cta: 'Open Concept Labs',
+    requiresFlag: 'conceptLabs',
+  },
+];
+
 export default function LearningStudioView({
   activeDoc,
   analyticsData,
@@ -23,136 +102,66 @@ export default function LearningStudioView({
   onNavigate,
   onSelectStudioTab,
 }) {
-  const modules = [
-    {
-      id: 'quiz',
-      title: 'Quiz Lab',
-      tag: 'Deterministic & AI-graded',
-      desc: 'Generate 1 to 50 MCQ, multi-select, fill-blank, true/false, and scenario tests.',
-      art: <QuizTrophyIllustration className="studio-card-art" />,
-      tint: 'pale-sage',
-      action: () => onNavigate('quiz'),
-    },
-    {
-      id: 'flashcards',
-      title: 'Flashcards',
-      tag: 'SM-2 Spaced Recall',
-      desc: 'Study 1 to 100 deduplicated 3D recall cards with adaptive interval scheduling.',
-      art: <FlashcardDeckIllustration className="studio-card-art" />,
-      tint: 'lavender',
-      action: () => onNavigate('flashcards'),
-    },
-    {
-      id: 'recovery',
-      title: 'Workshop Recovery',
-      tag: '5 to 120 min plans',
-      desc: 'Build citation-grounded catch-up timelines with checkpoints for missed labs.',
-      art: <RecoveryJourneyIllustration className="studio-card-art" />,
-      tint: 'sand',
-      action: () => onNavigate('recovery'),
-    },
-    {
-      id: 'mindmap',
-      title: 'Mind Maps',
-      tag: '2D Graph & 3D Explorer',
-      desc: 'Inspect interconnected handout topics, prerequisites, and linked source passages.',
-      art: <ConnectedNetworkIllustration className="studio-card-art" />,
-      tint: 'powder-blue',
-      action: () => onNavigate('mindmap'),
-    },
-    {
-      id: 'studio-tutor',
-      title: 'AI Tutor & Exam Coach',
-      tag: 'Socratic & Rubrics',
-      desc: 'Step through explanations, 5-mark and 10-mark exam prep, and whiteboard sketching.',
-      art: <OpenNotebookIllustration className="studio-card-art" />,
-      tint: 'peach',
-      action: () => onSelectStudioTab?.('tutor'),
-    },
-    {
-      id: 'studio-notes',
-      title: 'Study Notes',
-      tag: 'Printable Guides',
-      desc: 'Synthesize concise structured revision sheets and single-voice audio briefings.',
-      art: <OpenNotebookIllustration className="studio-card-art" />,
-      tint: 'rose',
-      action: () => onSelectStudioTab?.('notes'),
-    },
-    {
-      id: 'lessons',
-      title: 'Visual Lessons',
-      tag: 'Interactive Diagrams',
-      desc: 'Step through synchronized OS deadlock, TCP handshake, and normalization visuals.',
-      art: <VisualLessonIllustration className="studio-card-art" />,
-      tint: 'lavender',
-      action: () => onNavigate('lessons'),
-    },
-    {
-      id: 'voice_tutor',
-      title: 'Live Voice Tutor',
-      tag: 'Half-Duplex Voice',
-      desc: 'Speak with Push-to-Talk or Groq Whisper while grounded diagrams update alongside.',
-      art: <AudioVoiceIllustration className="studio-card-art" />,
-      tint: 'pale-sage',
-      action: () => onNavigate('voice_tutor'),
-    },
-    ...(conceptLabsEnabled
-      ? [
-          {
-            id: 'labs',
-            title: 'Concept Labs',
-            tag: 'Interactive Simulations',
-            desc: 'Experiment hands-on with IPv4 subnetting, regression cleanup, and BFS/DFS graphs.',
-            art: <ConceptLabIllustration className="studio-card-art" />,
-            tint: 'powder-blue',
-            action: () => onNavigate('labs'),
-          },
-        ]
-      : []),
-  ];
+  const modules = STUDIO_MODULES.filter((m) =>
+    m.requiresFlag === 'conceptLabs' ? conceptLabsEnabled !== false : true,
+  );
+  const weakCount = analyticsData?.weak_topics?.length || 0;
 
   return (
-    <div className="view-scroll">
+    <div className="view-scroll" data-testid="learning-studio-hub">
       <div className="page-container">
-        <header className="haven-page-header">
-          <div>
-            <h1>Learning Studio</h1>
-            <p className="muted-sm">
-              {activeDoc
-                ? `Active source: ${activeDoc.filename} (${activeDoc.passage_count} passages indexed)`
-                : 'Practice workflows grounded in your uploaded handouts and spaced recall history'}
-            </p>
-          </div>
-          {analyticsData && (
-            <div className="haven-header-meta">
-              <span className="pill-subtle mono-num">{analyticsData.documents_count} docs</span>
-              <span className="pill-subtle mono-num">{analyticsData.flashcards_total} cards</span>
-            </div>
-          )}
-        </header>
+        <StudioEditorialBanner
+          titlePrimary="Learning"
+          titleAccent="Studio"
+          description={
+            activeDoc
+              ? `Grounded in ${activeDoc.filename}${weakCount > 0 ? ` · ${weakCount} review focus areas ready` : ''}`
+              : 'Select any optical studio module below to turn handouts into interactive visual practice.'
+          }
+          illustration="lessons"
+        />
 
-        <section className="haven-studio-grid" aria-label="All learning studio modules">
-          {modules.map((mod, idx) => (
-            <SpatialCard
-              key={mod.id}
-              as="button"
-              type="button"
-              className="haven-studio-card haven-stagger"
-              style={{ '--stagger-i': idx }}
-              onClick={mod.action}
-            >
-              <div className={`haven-studio-art-stage tint-${mod.tint}`}>{mod.art}</div>
-              <div className="haven-studio-card-body">
-                <div className="haven-studio-card-top">
-                  <span className="haven-tag-quiet">{mod.tag}</span>
-                  <ArrowUpRight size={15} className="haven-card-arrow" />
+        <div className="retro-studio-hub-grid">
+          {modules.map((mod) => {
+            const Icon = mod.icon;
+            const handleOpen = () => {
+              if (mod.view === 'studio' && onSelectStudioTab) {
+                onSelectStudioTab(mod.studioTab || 'tutor');
+              } else {
+                onNavigate?.(mod.id);
+              }
+            };
+            return (
+              <LiquidGlassSurface
+                key={mod.id}
+                variant="card"
+                rippleOnClick
+                className="retro-studio-hub-card"
+              >
+                <div className="retro-hub-art-stage" aria-hidden="true">
+                  <LayeredIllustration variant={mod.illustration} compact />
                 </div>
-                <h2>{mod.title}</h2>
-                <p>{mod.desc}</p>
-              </div>
-            </SpatialCard>
-          ))}
-        </section>
+                <div className="retro-hub-card-body">
+                  <div className="retro-hub-card-head">
+                    <span className="retro-hub-icon-pill" aria-hidden="true">
+                      <Icon size={16} strokeWidth={1.75} />
+                    </span>
+                    <h2>{mod.title}</h2>
+                  </div>
+                  <p>{mod.description}</p>
+                  <GlassButton
+                    size="sm"
+                    className="retro-hub-card-cta"
+                    onClick={handleOpen}
+                  >
+                    <span>{mod.cta}</span>
+                    <ArrowRight size={14} />
+                  </GlassButton>
+                </div>
+              </LiquidGlassSurface>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -1,10 +1,18 @@
-import React, { useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
-import { StudioLearningLogo, LiquidGlassSurface } from './retro/LiquidGlass';
+import React, { Suspense, lazy, useRef, useState } from 'react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { StudioLearningLogo, LiquidGlassSurface, LiquidWaveEdge } from './retro/LiquidGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { RetroStripedSunset } from './retro/LayeredIllustration';
 import { MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
+
+const IS_TEST_ENV =
+  (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') ||
+  (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || ''));
 import { loginDemoStudent, loginStudent, registerStudent } from '../api';
+
+const LazyLoginLiquidScene3D = lazy(() =>
+  import('./retro/StudioHeroScene3D').then((m) => ({ default: m.LoginLiquidScene3D })),
+);
 
 const LOGIN_MINI_ITEMS = [
   { label: 'PDF Handouts', tag: 'INDEX' },
@@ -43,7 +51,6 @@ function LoginRetroStage() {
   return (
     <div
       className="login-3d-stage retro-login-stage"
-      data-testid="login-fibonacci-stage"
       data-spatial-fallback="true"
       onPointerDown={(e) => {
         dragRef.current = { x: e.clientX, y: e.clientY, rx: tilt.x, ry: tilt.y };
@@ -100,25 +107,7 @@ function LoginRetroStage() {
         </div>
       </div>
 
-      <div className="retro-login-wave" aria-hidden="true">
-        <svg viewBox="0 0 600 84" preserveAspectRatio="none">
-          <path d="M0 30 Q 150 6 300 28 T 600 20 L 600 84 L 0 84 Z" fill="#355D8C" />
-          <path d="M0 44 Q 160 66 320 42 T 600 46 L 600 84 L 0 84 Z" fill="#102344" />
-        </svg>
-      </div>
-
-      {/* Preserved core feature indicators for visual clarity and regression parity */}
-      <div className="login-quiet-caption mono-num" aria-label="Workspace highlights">
-        <span>PDF</span>
-        <span>·</span>
-        <span>Q&amp;A</span>
-        <span>·</span>
-        <span>Review</span>
-        <span>·</span>
-        <span>Argon2id</span>
-        <span>·</span>
-        <span>{LOGIN_MINI_ITEMS.length} Studios</span>
-      </div>
+      <LiquidWaveEdge position="bottom" className="retro-login-wave" />
     </div>
   );
 }
@@ -135,6 +124,8 @@ export default function LoginView({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const { allowHeroWebGL, reducedMotion } = useMotionPreferences();
+  const useWebGLLogin = allowHeroWebGL && !reducedMotion && !IS_TEST_ENV;
 
   const authRequired = Boolean(authMeta?.auth_required);
   const demoEnabled = Boolean(authMeta?.demo_login_enabled);
@@ -188,13 +179,10 @@ export default function LoginView({
   return (
     <div className="login-spatial-shell retro-login-shell" data-testid="login-view">
       <div className="login-split-card retro-login-split depth-level-3">
-        {/* Left Atmospheric Visual Pane */}
+        {/* Left Atmospheric Optical Glass Showcase Pane */}
         <section className="login-visual-panel retro-login-visual" aria-label="Workshop AI spatial workspace preview">
           <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
             <StudioLearningLogo compact />
-            <span className="login-edition-pill">
-              <Sparkles size={13} /> Retro 3D Studio
-            </span>
           </div>
 
           <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
@@ -206,15 +194,41 @@ export default function LoginView({
             <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
           </div>
 
-          <div className="login-three-wrap login-3d-entrance">
-            <LoginRetroStage />
+          <div
+            className="login-three-wrap login-3d-entrance"
+            data-testid="login-fibonacci-stage"
+          >
+            {useWebGLLogin ? (
+              <Suspense fallback={<LoginRetroStage />}>
+                <LazyLoginLiquidScene3D
+                  submitting={submitting}
+                  fallback={<LoginRetroStage />}
+                />
+              </Suspense>
+            ) : (
+              <LoginRetroStage />
+            )}
+            <LiquidWaveEdge position="bottom" className="login-stage-bottom-wave" />
+          </div>
+
+          <div className="login-quiet-caption mono-num" aria-label="Workspace highlights">
+            <span>PDF</span>
+            <span>·</span>
+            <span>Q&amp;A</span>
+            <span>·</span>
+            <span>Review</span>
+            <span>·</span>
+            <span>Argon2id</span>
+            <span>·</span>
+            <span>{LOGIN_MINI_ITEMS.length} Studios</span>
           </div>
         </section>
 
         {/* Right Liquid Glass Authentication Panel */}
         <LiquidGlassSurface
           as="section"
-          variant="panel"
+          variant="dialog"
+          rippleOnClick
           className="login-auth-panel retro-login-form-pane"
           aria-label="Student authentication"
         >

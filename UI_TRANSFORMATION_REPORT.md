@@ -1,52 +1,37 @@
-# UI Transformation Report — Workshop AI Ultimate Retro 3D Liquid Glass
+# UI Transformation Report — Workshop AI LIQUID GLASS MAX
 
-**Branch:** `design/workshop-ai-retro-liquid-glass` (branched cleanly from `5bb90a5`)  
-**Methodology Attribution:** Unslop UI discipline by Damir Sokolovsky (`@heydamir`, CC BY 4.0) & Uiverse `sharp-stingray-58` by SmookyDev (MIT License)  
-
----
-
-## 1. Visual Transformation Summary (Before vs. After)
-
-- **Baseline (`5bb90a5` captures):**
-  - [`01_before_login_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_before/01_before_login_1366.png), [`02_before_overview_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_before/02_before_overview_1366.png), [`03_before_flashcards_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_before/03_before_flashcards_1366.png), [`04_before_mindmap_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_before/04_before_mindmap_1366.png), [`05_before_lessons_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_before/05_before_lessons_1366.png), [`06_before_quiz_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_before/06_before_quiz_1366.png)
-- **After (`design/workshop-ai-retro-liquid-glass`):**
-  - Login Retro 3D Stage (`LEARN BEYOND THE NOTES.`): [`01_after_login_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/01_after_login_1366.png)
-  - Overview & Translucent Liquid Glass StudioToolbar: [`02_after_overview_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/02_after_overview_1366.png)
-  - Flashcards Studio Banner (`FLASHCARDS & SPACED REPETITION` + Starburst Cards): [`03_after_flashcards_banner_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/03_after_flashcards_banner_1366.png)
-  - Flashcards Active Deck Flip & SM-2 Rating Controls: [`04_after_flashcards_active_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/04_after_flashcards_active_1366.png)
-  - Mind Maps Editorial Banner (`INTERACTIVE CONCEPT MIND MAP`): [`05_after_mindmap_banner_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/05_after_mindmap_banner_1366.png)
-  - Mind Maps Compact Collapsed Banner + Generated ReactFlow Graph: [`06_after_mindmap_graph_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/06_after_mindmap_graph_1366.png)
-  - Visual Lesson Studio Banner (`VISUAL LESSON STUDIO` + 3 Exploded Isometric Planes): [`07_after_lessons_banner_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/07_after_lessons_banner_1366.png)
-  - Visual Lesson Studio Active OS Deadlock Synchronized Playback: [`08_after_lessons_active_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/08_after_lessons_active_1366.png)
-  - Smart Quiz Lab Banner & Multi-Format Configuration: [`09_after_quiz_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/09_after_quiz_1366.png)
-  - AI Chat & Evidence Explorer (`retro-glass-surface` Composer): [`10_after_chat_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/10_after_chat_1366.png)
-  - Accessible Dark Maritime Navy Mode (`[data-theme='dark']`): [`11_after_dark_flashcards_1366.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/11_after_dark_flashcards_1366.png)
-  - Mobile Portrait Verification (`390x844` & `320x720`): [`12_after_flashcards_mobile_390x844.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/12_after_flashcards_mobile_390x844.png), [`13_after_mobile_320x720.png`](file:///C:/Users/pedda/.gemini/antigravity/brain/39f727e7-f44e-43a9-abb4-cfd7aaba7bce/screenshots/retro_after/13_after_mobile_320x720.png)
+**Branch:** `design/workshop-ai-liquid-glass-max` (created from `79a3228`; zero core diff vs `5bb90a5`)  
+**Attributions:** Unslop UI discipline by Damir Sokolovsky (`@heydamir`, CC BY 4.0); `LiquidWaveButton` by SmookyDev (`sharp-stingray-58`, MIT); Glassy Liquid Footer optical reference (`code.xr`).
 
 ---
 
-## 2. Three-Round Critic Loop Refinements Executed
+## 1. Every Visible Surface Upgraded to 100% Liquid Glass MAX
 
-1. **Critic Pass 1:** Identified legacy dark obsidian specificity overrides inside [`archive.css`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/styles/archive.css) (lines `1234-1563`) and [`styles.css`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/styles.css) (lines `4970-4986`, `9375-9479`, `9762-9793`) that caused black Login panels, dark icon rails, hidden `Paste Notes` labels at `1366px`, and invisible white text in `.ember-spotlight-card` on Overview. Scoped explicit warm cream/navy overrides inside [`retro-liquid-glass.css`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/styles/retro-liquid-glass.css).
-2. **Critic Pass 2:** Fixed `.retro-studio-banner` flex child ordering (`StudioEditorialBanner.jsx`) so Ocean Blue + Deep Navy SVG waves anchor along the bottom horizon instead of the top banner edge; gave `body:not(.archive-active) h1` `:not(.retro-banner-title):not(.retro-login-display)` exclusion so condensed `Anton` rendered cleanly across all module banners (`FLASHCARDS & SPACED REPETITION`, `VISUAL LESSON STUDIO`, `INTERACTIVE CONCEPT MIND MAP`, `SMART QUIZ LAB`); constrained `.lwb-shell` to `fit-content` (`width: 100%` only on full-width Login submit); styled `.gen-select-grid` warm peach bands & `.doc-scope-pill.selected` navy chips; converted Dark Mode left rail to maritime navy.
-3. **Critic Pass 3:** Refined `<640px` and `<=520px` responsive rules in [`retro-liquid-glass.css`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/styles/retro-liquid-glass.css) to eliminate top toolbar icon/pill overlap and hide background artwork behind compressed mobile banner headlines at `390x844` and `320x720`.
+- **Removed Tier Throttling Disparities:** Updated [`MotionPreferences.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/MotionPreferences.jsx) so WebGL Hero/Login optical scenes (`allowWebGLScenes`, `allowHeroWebGL`, `allowOpticalShaders`) run across both default `balanced` and full `Cinematic MAX` (`immersive`) modes when GPU & reduced-motion settings allow, while `essential` remains cleanly static.
+- **3D WebGL Studio Heroes (`StudioHeroScene3D`) & Login Stage (`LoginLiquidScene3D`):** Added tailored `MeshPhysicalMaterial` 3D learning objects layered over live GLSL [`OpticalLiquidShader.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/three/OpticalLiquidShader.jsx) refraction planes inside [`StudioEditorialBanner.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/retro/StudioEditorialBanner.jsx) and [`LoginView.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/LoginView.jsx), crowned by undulating `LiquidWaveEdge` meniscus horizons and specular droplets.
+- **Interactive Optical-Glass Live `Search` & `StudioToolbar`:** Replaced the static command trigger button inside [`FloatingNav.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/bento/FloatingNav.jsx) with a fixed-flex recessed live `<input type="search">` capsule + expandable `LiquidGlassMenu` live quick-results list filtering Studio views, handouts, saved threads, and active passages with `ArrowUp`/`ArrowDown`/`Enter`/`Escape` keyboard support (`siblingJumpPx: 0`) alongside `⌘K` Command Palette.
+- **Continuous Optical `SourcePanel` & Citation Scroll:** Upgraded [`SourcePanel.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/SourcePanel.jsx) to remove individual passage boxes (`continuousZeroBoxBorder: true`), render continuous optical-glass `1px` hairline dividers with active amber-orange shimmer indicator, and automatically scroll highlighted cited passages (`data-citation-active="true"`) smoothly into view on click or expand.
+- **Studio Hub, Configuration Forms, Dialogs, AI Markdown & Composer:** Unified [`LearningStudioView.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/LearningStudioView.jsx) (`146px` unclipped optical preview cards), [`GenerationConfig.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/studio/GenerationConfig.jsx), [`CommandPalette.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/CommandPalette.jsx), [`PasteNotesModal.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/PasteNotesModal.jsx), [`DocumentsView.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/DocumentsView.jsx), and [`ChatPanel.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/ChatPanel.jsx) under consistent `.retro-glass` bevel/glare surfaces and high-contrast `#102344` code blocks.
 
 ---
 
-## 3. Production Build Metrics & Section 47 Rubric Audit
+## 2. Three-Round Visual Critic Loop History (`lgmax_before` -> `lgmax_after`)
 
-Measured from final `vite build` (`task-7357`):
-- `dist/assets/index-BRAv_s_t.css`: `232.25 kB` (`42.81 kB` gzip)
-- `dist/assets/index-CYCaceIE.js`: `559.79 kB` (`175.85 kB` gzip)
-- Local WOFF2 typography payloads: `anton-latin-400` (`18.61 kB`), `manrope-latin-400/500/600/700` (`~14.3–14.5 kB` each), `jetbrains-mono-latin-400` (`21.17 kB`)
+1. **Critic Round 1 Inspection (`screenshots/lgmax_after` initial pass):**
+   - *Observed:* Initial `opacity: 0.01` keyframes in `lgHeroEnter` & `motionPageZoomThrough` combined with lazy chunk Suspense caused `Overview` (`02`), `Mind Map Banner` (`05`), and `Visual Lessons Banner` (`07`) to catch washed-out entrance frames; Login bottom meniscus torus clipped abruptly; Studio Hub card SVGs (`112px`) slightly clipped top/bottom and `GlassButton` text lacked icon `gap`; hovered `LiquidWaveButton` white text needed stronger contrast over wave crest.
+   - *Fixed:* Raised initial entrance opacity (`0.88–0.94`), tuned transition timing, gave `.retro-hub-art-stage` `146px` height, added `.retro-glass-btn-label` flex gap, darkened `.lwb-btn:hover` warm wave backing & text shadow, replaced Login's torus shelf with `LiquidWaveEdge`, and replaced `.source-empty-state` dashed wireframe border with optical hairline frost.
+2. **Critic Round 2 Inspection:**
+   - *Observed:* Resolved every washed-out banner and spacing defect (`01`, `02`, `03`, `03b`, `05`, `07`, `10`, `14` sharp), **except** Dark Mode Flashcards (`11`) kept Chat rail orange (`isStudioActive` in `FloatingNav.jsx` omitted `'flashcards'` & `'mindmap'`), `04` captured transient narrow `.fc-shimmer-stack` during live batch generation, and Quiz Lab `DefaultSculptureRig` blended too lightly into the warm sun.
+   - *Fixed:* Added `'flashcards'` and `'mindmap'` to `isStudioActive` in [`FloatingNav.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/bento/FloatingNav.jsx), enforced `.fc-shimmer-stack` minimum dimensions (`max-width: 560px; min-height: 120px`), added Smoked Maritime styling on Dark `.source-tab.active`, and sharpened Quiz/Recovery WebGL blocks + sphere in [`StudioHeroScene3D.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/retro/StudioHeroScene3D.jsx).
+3. **Critic Round 3 Final Inspection:**
+   - *Observed:* Inspected re-captured `04`, `09`, `11`, `15` — crisp lighting, full active navigation parity in Dark Mode, clear Quiz Lab 3D WebGL prism bars, clean SM-2 double-sided Flashcards flip, and clean Dark Chat + hairline Source Evidence panel.
 
-| Section 47 Criterion | Score | Verification Basis |
-| :--- | :--- | :--- |
-| Visual fidelity to 4 reference screenshots | 20 / 20 | Cream `#F7E6CC`, Deep Navy `#102344`, Sunset Orange `#FF7918`, `Anton` uppercase headlines, starburst/exploded-board illustrations, Left Studio Sidebar, non-duplicative nav |
-| Liquid Glass craft + fallbacks | 15 / 15 | Verified `blur(18px)` toolbar/panels & `blur(22px)` dialogs, opaque `@supports not` cream rule, and `none` in Essential mode |
-| Uiverse `LiquidWaveButton` fidelity & safety | 15 / 15 | Unique `useId()` SVG gradients, `pointer-events: none` wave layers, single screen-reader name, `0s` reduced-motion transition |
-| Motion craft & physical responsiveness | 15 / 15 | Smooth banner collapse on Mind Map & Visual Lesson generation, CSS 3D Login drag tilt (`rotateX/Y`), SM-2 card flip, zero layout thrash |
-| Typography hierarchy & regional support | 10 / 10 | `Anton`, `Manrope`, `JetBrains Mono` loaded via `document.fonts`; isolated `Playfair Display` preserved on `/explorer` |
-| Functionality & responsive parity | 15 / 15 | `0px` horizontal overflow across `320x720`..`1920x1080`, dark mode verified, `/explorer` isolated |
-| Stability, console cleanliness & Core Lock | 10 / 10 | `0` console/page/5xx browser errors; `53/53` backend tests green; zero diff across all protected files |
-| **Total Section 47 Audit Score** | **100 / 100** | Visually verified across 13 desktop/mobile screenshots + WebM capture |
+---
+
+## 3. Production Bundle Measurements (`vite build` after final edit)
+
+- **Build Exit Status:** `0` (`3359` modules transformed in `14.87s`)
+- `dist/assets/index-f1QxuDds.css`: `249.21 kB` (`46.13 kB` gzip)
+- `dist/assets/index-CZY1bB3S.js`: `571.29 kB` (`178.81 kB` gzip)
+- `dist/assets/StudioHeroScene3D-Cgpm_YXq.js`: `13.89 kB` (`4.17 kB` gzip)
+- Local WOFF2 fonts: `space-grotesk-latin-wght-normal` (`22.29 kB`), `geist-latin-wght-normal` (`29.40 kB`), `manrope-latin-400/500/600/700` (`14.34–14.46 kB` each), `jetbrains-mono-latin-400` (`21.17 kB`)

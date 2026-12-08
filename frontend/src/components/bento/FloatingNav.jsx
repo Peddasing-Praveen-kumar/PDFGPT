@@ -79,6 +79,8 @@ export default function FloatingNav({
   modelId,
   defaultModelId,
   availableModels = [],
+  documents = [],
+  conversations = [],
   onModelChange,
   groqKeyConfigured,
   onUploadFile,
@@ -120,6 +122,10 @@ export default function FloatingNav({
   const [graphicsOpen, setGraphicsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [draftModel, setDraftModel] = useState(modelId);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchIdx, setSearchIdx] = useState(0);
+  const searchWrapRef = useRef(null);
 
   const {
     graphicsMode,
@@ -136,7 +142,7 @@ export default function FloatingNav({
   }, [modelId]);
 
   useEffect(() => {
-    const anyOpen = studioOpen || insightsOpen || modelEditorOpen || graphicsOpen || mobileMenuOpen;
+    const anyOpen = studioOpen || insightsOpen || modelEditorOpen || graphicsOpen || mobileMenuOpen || searchOpen;
     if (!anyOpen) return undefined;
 
     const handleKeyDown = (e) => {
@@ -145,6 +151,7 @@ export default function FloatingNav({
         setInsightsOpen(false);
         setModelEditorOpen(false);
         setGraphicsOpen(false);
+        setSearchOpen(false);
         if (mobileMenuOpen) {
           setMobileMenuOpen(false);
           mobileToggleRef.current?.focus();
@@ -164,6 +171,9 @@ export default function FloatingNav({
       if (graphicsOpen && graphicsWrapperRef.current && !graphicsWrapperRef.current.contains(e.target)) {
         setGraphicsOpen(false);
       }
+      if (searchOpen && searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -172,7 +182,7 @@ export default function FloatingNav({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleOutside);
     };
-  }, [studioOpen, insightsOpen, modelEditorOpen, graphicsOpen, mobileMenuOpen]);
+  }, [studioOpen, insightsOpen, modelEditorOpen, graphicsOpen, mobileMenuOpen, searchOpen]);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -191,6 +201,8 @@ export default function FloatingNav({
     'studio_hub',
     'recovery',
     'quiz',
+    'flashcards',
+    'mindmap',
     'studio',
     'labs',
     'lessons',
@@ -349,7 +361,8 @@ export default function FloatingNav({
             </button>
 
             {studioOpen && (
-              <div className="haven-rail-menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
+              <div className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
+                <span className="retro-glass-bevel" aria-hidden="true" />
                 <div className="haven-menu-caption">Learning Studio</div>
                 {studioItems.map((item, sIdx) => {
                   const Icon = item.icon;
@@ -405,7 +418,8 @@ export default function FloatingNav({
             </button>
 
             {insightsOpen && (
-              <div className="haven-rail-menu motion-modal-pop" role="menu" aria-label="Insights modules">
+              <div className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Insights modules">
+                <span className="retro-glass-bevel" aria-hidden="true" />
                 <div className="haven-menu-caption">Insights &amp; Telemetry</div>
                 {insightsItems.map((item) => {
                   const Icon = item.icon;
@@ -452,7 +466,8 @@ export default function FloatingNav({
             </button>
 
             {graphicsOpen && (
-              <MotionModal className="haven-rail-menu haven-settings-popover" role="menu" aria-label="Graphics quality mode">
+              <MotionModal className="haven-rail-menu haven-settings-popover retro-glass retro-glass--menu" role="menu" aria-label="Graphics quality mode">
+                <span className="retro-glass-bevel" aria-hidden="true" />
                 <span className="popover-label">Spatial Graphics Quality</span>
                 {reducedMotion && (
                   <p className="muted-sm" style={{ margin: '2px 0 6px', fontSize: '0.76rem' }}>
@@ -473,10 +488,10 @@ export default function FloatingNav({
                     data-testid={`graphics-mode-${m}`}
                   >
                     <span style={{ textTransform: 'capitalize' }}>
-                      {m === 'immersive' ? 'Cinematic' : m}
+                      {m === 'immersive' ? 'Cinematic MAX' : m}
                     </span>
                     <small className="muted-sm" style={{ marginLeft: 'auto' }}>
-                      {m === 'essential' ? 'Static' : m === 'balanced' ? 'CSS 3D' : 'Full 3D'}
+                      {m === 'essential' ? 'Static' : m === 'balanced' ? 'Balanced 3D' : 'Full Optical'}
                     </small>
                   </button>
                 ))}
@@ -668,20 +683,159 @@ export default function FloatingNav({
         </div>
 
         <div className="haven-utility-right">
-          <button
-            type="button"
-            className="haven-search-capsule retro-glass-search"
-            onClick={() => onOpenCommandPalette?.()}
-            aria-label="Search"
-            title="Search views, notes, or commands (Ctrl+K)"
-            data-testid="command-palette-trigger"
-          >
-            <span className="haven-search-circle-btn retro-search-icon-inline" aria-hidden="true">
-              <Search size={14} />
-            </span>
-            <span className="haven-search-placeholder">Search</span>
-            <kbd className="retro-keycap hide-compact">⌘K</kbd>
-          </button>
+          {(() => {
+            const q = searchQuery.trim().toLowerCase();
+            const searchCandidates = [
+              { id: 'v-explorer', group: 'View', label: 'Knowledge Explorer', action: () => handleSelectNav('explorer') },
+              { id: 'v-overview', group: 'View', label: 'Overview Dashboard', action: () => handleSelectNav('overview') },
+              { id: 'v-chat', group: 'View', label: 'AI Chat & Evidence', action: () => handleSelectNav('chat') },
+              { id: 'v-docs', group: 'View', label: 'Document Library', action: () => handleSelectNav('documents') },
+              ...studioItems.map((s) => ({
+                id: `st-${s.id}`,
+                group: 'Studio',
+                label: s.label,
+                action: () => navigateStudioItem(s),
+              })),
+              ...insightsItems.map((i) => ({
+                id: `in-${i.id}`,
+                group: 'Insights',
+                label: i.label,
+                action: () => handleSelectNav(i.id),
+              })),
+              ...(Array.isArray(documents) ? documents.slice(0, 6) : []).map((d) => ({
+                id: `dc-${d.doc_id}`,
+                group: 'Handout',
+                label: d.filename,
+                action: () => handleSelectNav('documents'),
+              })),
+              ...(Array.isArray(conversations) ? conversations.slice(0, 4) : []).map((c) => ({
+                id: `cv-${c.conv_id}`,
+                group: 'Thread',
+                label: c.title,
+                action: () => handleSelectNav('chat'),
+              })),
+              ...(Array.isArray(activeDoc?.passages) ? activeDoc.passages.slice(0, 24) : [])
+                .filter((p) => q && (p.excerpt || p.text || '').toLowerCase().includes(q))
+                .slice(0, 3)
+                .map((p) => ({
+                  id: `pg-${p.chunk_id || p.citation_label}`,
+                  group: `Source ${p.citation_label || 'p.'}`,
+                  label: (p.excerpt || p.text || '').slice(0, 56),
+                  action: () => handleSelectNav('chat'),
+                })),
+            ];
+            const filteredResults = q
+              ? searchCandidates
+                  .filter(
+                    (it) =>
+                      it.label.toLowerCase().includes(q) ||
+                      it.group.toLowerCase().includes(q),
+                  )
+                  .slice(0, 7)
+              : searchCandidates.slice(0, 5);
+
+            return (
+              <div className="retro-live-search-wrap" ref={searchWrapRef}>
+                <div className="haven-search-capsule retro-glass-search">
+                  <span className="haven-search-circle-btn retro-search-icon-inline" aria-hidden="true">
+                    <Search size={14} />
+                  </span>
+                  <input
+                    type="search"
+                    className="retro-search-live-input"
+                    value={searchQuery}
+                    onFocus={() => setSearchOpen(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setSearchOpen(true);
+                      setSearchIdx(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setSearchOpen(false);
+                        e.currentTarget.blur();
+                      } else if (e.key === 'ArrowDown' && filteredResults.length) {
+                        e.preventDefault();
+                        setSearchIdx((prev) => (prev + 1) % filteredResults.length);
+                      } else if (e.key === 'ArrowUp' && filteredResults.length) {
+                        e.preventDefault();
+                        setSearchIdx((prev) => (prev - 1 + filteredResults.length) % filteredResults.length);
+                      } else if (e.key === 'Enter' && filteredResults[searchIdx]) {
+                        e.preventDefault();
+                        filteredResults[searchIdx].action();
+                        setSearchOpen(false);
+                        setSearchQuery('');
+                      }
+                    }}
+                    placeholder="Search"
+                    aria-label="Search workspace"
+                    data-testid="toolbar-search-input"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="retro-search-clear-btn"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSearchIdx(0);
+                      }}
+                      aria-label="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="retro-keycap retro-keycap-btn hide-compact"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      onOpenCommandPalette?.();
+                    }}
+                    aria-label="Search"
+                    title="Open command palette (Ctrl+K)"
+                    data-testid="command-palette-trigger"
+                  >
+                    ⌘K
+                  </button>
+                </div>
+
+                {searchOpen && (
+                  <div
+                    className="retro-glass retro-glass--menu retro-live-search-panel motion-modal-pop"
+                    role="listbox"
+                    aria-label="Quick search results"
+                    data-testid="toolbar-search-results"
+                  >
+                    <span className="retro-glass-bevel" aria-hidden="true" />
+                    {filteredResults.length === 0 ? (
+                      <div className="retro-search-empty">No matches for &ldquo;{searchQuery}&rdquo;</div>
+                    ) : (
+                      filteredResults.map((res, rIdx) => (
+                        <button
+                          key={res.id}
+                          type="button"
+                          role="option"
+                          aria-selected={rIdx === searchIdx}
+                          className={`dropdown-item-btn retro-search-result-row ${
+                            rIdx === searchIdx ? 'active' : ''
+                          }`}
+                          onMouseEnter={() => setSearchIdx(rIdx)}
+                          onClick={() => {
+                            res.action();
+                            setSearchOpen(false);
+                            setSearchQuery('');
+                          }}
+                        >
+                          <span className="retro-search-result-label">{res.label}</span>
+                          <span className="retro-search-result-group">{res.group}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <input
             ref={fileInputRef}

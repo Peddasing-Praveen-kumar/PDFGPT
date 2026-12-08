@@ -186,7 +186,8 @@ export default function CommandPalette({
       }}
       data-testid="command-palette"
     >
-      <MotionModal className="cmd-palette-card retro-glass-menu" onKeyDown={handleKeyDown}>
+      <MotionModal className="cmd-palette-card retro-glass retro-glass--dialog" onKeyDown={handleKeyDown}>
+        <span className="retro-glass-bevel" aria-hidden="true" />
         <div className="cmd-search-bar">
           <Search size={16} />
           <input

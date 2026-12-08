@@ -8,7 +8,9 @@ import React, { useId } from 'react';
  */
 export function RetroStripedSunset({ className = '', size = 220 }) {
   const uid = useId();
-  const maskId = `retro-sun-stripes-${uid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const safeId = uid.replace(/[^a-zA-Z0-9_-]/g, '');
+  const maskId = `retro-sun-stripes-${safeId}`;
+  const gradId = `retro-sun-amber-${safeId}`;
   return (
     <svg
       viewBox="0 0 260 220"
@@ -19,6 +21,11 @@ export function RetroStripedSunset({ className = '', size = 220 }) {
       className={`retro-banner-sun ${className}`.trim()}
     >
       <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFB86B" />
+          <stop offset="52%" stopColor="#FF7918" />
+          <stop offset="100%" stopColor="#C84A0A" />
+        </linearGradient>
         <mask id={maskId}>
           <rect width="260" height="220" fill="#fff" />
           <rect x="0" y="122" width="260" height="6" fill="#000" />
@@ -32,7 +39,14 @@ export function RetroStripedSunset({ className = '', size = 220 }) {
         cx="130"
         cy="112"
         r="102"
-        fill="#FF7918"
+        fill={`url(#${gradId})`}
+        mask={`url(#${maskId})`}
+      />
+      <circle
+        cx="96"
+        cy="74"
+        r="34"
+        fill="rgba(255, 249, 239, 0.24)"
         mask={`url(#${maskId})`}
       />
     </svg>

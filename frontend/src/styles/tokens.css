@@ -1,29 +1,32 @@
-/* Workshop AI — Ultimate Retro 3D Liquid Glass Design System Tokens
- * Exact Cream Paper (#F7E6CC / #FFF7EB / #FFF9F1), Deep Navy (#102344 / #0B1932),
- * Ocean Blue (#355D8C), Sunset Orange (#FF7918 / #FF861F / #C84A0A),
- * Warm Glass (#FFC27D / #FFE3BF), and Anton + Manrope + JetBrains Mono typography.
+/* Workshop AI — LIQUID GLASS MAX Design System Tokens
+ * Exact Canvas (#F4EFE7), Ivory (#FFF9EF), Paper (#FDFBF7),
+ * Signature Orange (#FF7918), Amber Glass (#FFB86B), Burnt Orange (#C84A0A),
+ * Deep Navy (#102344), Dark Graphite Ink (#20252D),
+ * and Space Grotesk Variable + Geist Variable / Manrope + JetBrains Mono typography.
  * Craft attribution: Unslop methodology by Damir Sokolovsky (@heydamir, CC BY 4.0)
  * & Uiverse LiquidWaveButton by SmookyDev (MIT).
  */
 
 :root {
-  /* Core Retro 3D Color Palette */
-  --canvas: #f7e6cc;
-  --paper: #fff7eb;
-  --surface: #fff9f1;
-  --surface-warm: #faebd4;
+  /* Section 18 Core Liquid Glass Max Color Palette */
+  --canvas: #f4efe7;
+  --ivory: #fff9ef;
+  --paper: #fdfbf7;
+  --surface: #fdfbf7;
+  --surface-warm: #faefe1;
   --navy: #102344;
   --navy-deep: #0b1932;
+  --graphite-ink: #20252d;
   --ocean-blue: #355d8c;
   --orange: #ff7918;
-  --orange-bright: #ff861f;
+  --orange-bright: #ff8a2b;
   --orange-dark: #c84a0a;
-  --amber-glass: #ffc27d;
+  --amber-glass: #ffb86b;
   --peach: #ffe3bf;
-  --text-primary: #102344;
-  --text-secondary: #53647a;
-  --text-muted: #5e6f85;
-  --border: rgba(16, 35, 68, 0.22);
+  --text-primary: #20252d;
+  --text-secondary: #4c586b;
+  --text-muted: #616d80;
+  --border: rgba(16, 35, 68, 0.16);
 
   /* Brand Accent Compatibility Aliases (Zero Legacy Purple/Green) */
   --brand-orange: var(--orange);
@@ -32,45 +35,48 @@
   --brand-orange-light: var(--orange-bright);
   --brand-amber: var(--amber-glass);
   --brand-peach: var(--peach);
-  --graphite: var(--navy);
+  --graphite: var(--graphite-ink);
   --deep-black: var(--navy-deep);
 
-  /* Liquid Glass Materials */
-  --glass-surface: rgba(255, 247, 235, 0.64);
-  --glass-surface-strong: rgba(255, 249, 241, 0.84);
-  --glass-highlight: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --glass-shadow: rgba(16, 35, 68, 0.14);
+  /* Optical Liquid Glass Materials */
+  --glass-surface: rgba(255, 249, 239, 0.58);
+  --glass-surface-strong: rgba(253, 251, 247, 0.82);
+  --glass-highlight: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-rim-amber: rgba(255, 184, 107, 0.42);
+  --glass-shadow: rgba(16, 35, 68, 0.12);
+  --glass-recessed: rgba(244, 239, 231, 0.72);
+  --glass-blur: blur(18px) saturate(148%);
 
   /* App Shell Surface Tokens */
   --canvas-bg: var(--canvas);
   --shell-bg: var(--canvas);
   --surface-subtle: var(--paper);
   --surface-elevated: #fffdf8;
-  --surface-muted: #eedbb9;
+  --surface-muted: #ece3d5;
   --text: var(--text-primary);
   --text-on-subtle-muted: var(--text-secondary);
-  --border-hairline: rgba(16, 35, 68, 0.12);
-  --border-strong: rgba(16, 35, 68, 0.28);
+  --border-hairline: rgba(16, 35, 68, 0.10);
+  --border-strong: rgba(16, 35, 68, 0.24);
 
   /* Warm Supporting Tints */
-  --amber-tint: #fff4e2;
+  --amber-tint: #fff6e9;
   --peach-soft: var(--peach);
-  --peach-tint: #fff6ea;
-  --stone-tint: #f3e2c4;
-  --sand-tint: #f9ecda;
+  --peach-tint: #fff8ee;
+  --stone-tint: #eee4d4;
+  --sand-tint: #f8f1e6;
   --rose: #e3b28e;
   --rose-tint: #fcf0e4;
   --yellow: var(--amber-glass);
 
   /* Physical Material Surface Tokens */
-  --mat-ceramic-bg: var(--surface);
-  --mat-ceramic-border: rgba(16, 35, 68, 0.16);
-  --mat-ceramic-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --mat-ceramic-bg: var(--paper);
+  --mat-ceramic-border: rgba(16, 35, 68, 0.14);
+  --mat-ceramic-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
   --mat-glass-bg: var(--glass-surface);
   --mat-glass-border: var(--glass-border);
   --mat-paper-bg: var(--paper);
-  --mat-metallic-edge: rgba(16, 35, 68, 0.22);
+  --mat-metallic-edge: rgba(16, 35, 68, 0.18);
 
   /* Genuine Semantic Status States Only */
   --success: #15803d;
@@ -100,10 +106,10 @@
   --primary-ink: var(--orange-dark);
   --primary-soft: var(--peach);
 
-  /* Typography Stacks (Anton Display + Manrope UI + JetBrains Mono + Regional Script Fallbacks) */
-  --font-display: 'Anton', 'Arial Narrow', 'Noto Sans Telugu', 'Noto Sans Devanagari', sans-serif;
-  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
-  --font-heading: var(--font-sans);
+  /* Section 19 Typography Stacks (Space Grotesk Variable Display + Geist Variable / Manrope UI + JetBrains Mono) */
+  --font-display: 'Space Grotesk Variable', 'Manrope', 'Noto Sans Telugu', 'Noto Sans Devanagari', sans-serif;
+  --font-sans: 'Geist Variable', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
+  --font-heading: var(--font-display);
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Isolated Knowledge Explorer Archive Serif/Sans Compatibility */
@@ -209,34 +215,37 @@
   --focus-ring: 0 0 0 2.5px rgba(255, 121, 24, 0.65);
 }
 
-/* Accessible Deep Maritime Navy Dark Mode (Zero Purple / High Contrast) */
+/* Accessible Maritime Navy & Smoked Optical Glass Dark Mode */
 [data-theme='dark'] {
   --canvas: #091326;
-  --paper: #0f1e38;
-  --surface: #132544;
+  --ivory: #162848;
+  --paper: #0f1d36;
+  --surface: #132340;
   --surface-warm: #0d1a31;
-  --text-primary: #fff7eb;
-  --text-secondary: #b9c7da;
-  --text-muted: #93a7c2;
-  --border: rgba(255, 247, 235, 0.20);
-  --graphite: #162b4d;
+  --text-primary: #fff9ef;
+  --text-secondary: #c1cfe0;
+  --text-muted: #98abc4;
+  --border: rgba(255, 249, 239, 0.18);
+  --graphite: #182b4b;
   --deep-black: #060d1b;
 
   --canvas-bg: #091326;
   --shell-bg: #091326;
-  --surface-subtle: #0f1e38;
-  --surface-elevated: #172d52;
-  --surface-muted: #1b345e;
-  --text: #fff7eb;
-  --text-on-subtle-muted: #b9c7da;
-  --border-hairline: rgba(255, 247, 235, 0.14);
-  --border-strong: rgba(255, 247, 235, 0.30);
+  --surface-subtle: #0f1d36;
+  --surface-elevated: #172b4d;
+  --surface-muted: #1b335c;
+  --text: #fff9ef;
+  --text-on-subtle-muted: #c1cfe0;
+  --border-hairline: rgba(255, 249, 239, 0.12);
+  --border-strong: rgba(255, 249, 239, 0.28);
 
-  --glass-surface: rgba(15, 30, 56, 0.72);
-  --glass-surface-strong: rgba(19, 37, 68, 0.88);
-  --glass-highlight: rgba(255, 255, 255, 0.14);
-  --glass-border: rgba(255, 247, 235, 0.22);
+  --glass-surface: rgba(15, 29, 54, 0.68);
+  --glass-surface-strong: rgba(19, 35, 64, 0.86);
+  --glass-highlight: rgba(255, 249, 239, 0.16);
+  --glass-border: rgba(255, 249, 239, 0.22);
+  --glass-rim-amber: rgba(255, 184, 107, 0.34);
   --glass-shadow: rgba(3, 8, 18, 0.56);
+  --glass-recessed: rgba(8, 17, 34, 0.72);
 
   --amber-tint: #231915;
   --peach-soft: #2e2017;

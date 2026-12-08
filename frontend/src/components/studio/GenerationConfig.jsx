@@ -58,7 +58,8 @@ export default function GenerationConfig({
   const estSecs = estBatches <= 1 ? '~3–6s' : `~${estBatches * 4}–${estBatches * 7}s`;
 
   return (
-    <div className="generation-studio-panel" data-testid="generation-studio-panel">
+    <div className="generation-studio-panel retro-glass retro-glass--config" data-testid="generation-studio-panel">
+      <span className="retro-glass-bevel" aria-hidden="true" />
       {/* Mode / Exam Switcher */}
       {modeTabs && (
         <div className="gen-mode-row" role="group" aria-label={modeTabs.label}>

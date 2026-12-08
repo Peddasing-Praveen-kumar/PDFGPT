@@ -1,7 +1,7 @@
 /* From Uiverse.io by SmookyDev - https://uiverse.io/SmookyDev/sharp-stingray-58 */
 /* MIT License, Copyright (c) SmookyDev (SMOOKY DEV) */
 
-import React, { useId } from 'react';
+import React, { useCallback, useId, useRef } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 
 const WAVE_LAYER_PATH =
@@ -35,6 +35,37 @@ export default function LiquidWaveButton({
 }) {
   const uid = useId();
   const gradId = `sssurf-grad-${uid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const btnRef = useRef(null);
+
+  const handlePointerMove = useCallback((e) => {
+    const el = btnRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    el.style.setProperty('--gx', `${(((e.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+    el.style.setProperty('--gy', `${(((e.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+  }, []);
+
+  const handlePointerDown = useCallback((e) => {
+    const el = btnRef.current;
+    if (!el || typeof window === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.documentElement?.getAttribute('data-graphics') === 'essential') return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const r = document.createElement('span');
+    r.className = 'lg-click-ripple';
+    r.setAttribute('aria-hidden', 'true');
+    const d = Math.max(rect.width, rect.height) * 0.9;
+    r.style.width = `${d}px`;
+    r.style.height = `${d}px`;
+    r.style.left = `${e.clientX - rect.left - d / 2}px`;
+    r.style.top = `${e.clientY - rect.top - d / 2}px`;
+    el.appendChild(r);
+    window.setTimeout(() => r.remove(), 560);
+  }, []);
+
+  const { onPointerMove: userMove, onPointerDown: userDown, ...buttonRest } = rest;
 
   const primaryText = loading
     ? loadingLabel || initialLabel || (typeof children === 'string' ? children : 'Working...')
@@ -54,12 +85,22 @@ export default function LiquidWaveButton({
       } ${loading ? 'is-loading' : ''} ${success ? 'is-success' : ''} ${className}`.trim()}
     >
       <button
+        ref={btnRef}
         type={type}
         disabled={disabled || loading}
         aria-label={accessibleName}
         className="lwb-btn"
-        {...rest}
+        onPointerMove={(e) => {
+          handlePointerMove(e);
+          userMove?.(e);
+        }}
+        onPointerDown={(e) => {
+          handlePointerDown(e);
+          userDown?.(e);
+        }}
+        {...buttonRest}
       >
+        <span className="lwb-optical-glint" aria-hidden="true" />
         <span className="visually-hidden">{accessibleName}</span>
 
         <span className="lwb-label-track" aria-hidden="true">

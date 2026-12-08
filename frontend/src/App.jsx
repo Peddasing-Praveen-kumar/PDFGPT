@@ -26,6 +26,7 @@ import CommandPalette from './components/CommandPalette';
 import { LiquidTransition, MotionPage, MotionProvider } from './components/motion/MotionEngine';
 import { OrbStateProvider } from './components/spatial/OrbStateController';
 import AmbientBackground from './components/spatial/AmbientBackground';
+import { LiquidSvgFilters, LiquidThemeSweep } from './components/retro/LiquidGlass';
 
 const LoginView = lazy(() => import('./components/LoginView'));
 
@@ -192,6 +193,25 @@ function AppWorkspace() {
     concept_labs: true,
   });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [themeSweep, setThemeSweep] = useState(null);
+  const themeSweepTimerRef = useRef(null);
+
+  const handleToggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    setThemeSweep({ key: Date.now(), toTheme: nextTheme });
+    if (themeSweepTimerRef.current) window.clearTimeout(themeSweepTimerRef.current);
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const isEssential =
+      typeof document !== 'undefined' &&
+      document.documentElement?.getAttribute('data-graphics') === 'essential';
+    themeSweepTimerRef.current = window.setTimeout(
+      () => setThemeSweep(null),
+      reduced || isEssential ? 20 : 620,
+    );
+  };
 
   useEffect(() => {
     const onGlobalKeyDown = (e) => {
@@ -808,6 +828,12 @@ function AppWorkspace() {
 
   return (
     <div className="periwinkle-outer-canvas">
+      <LiquidSvgFilters />
+      <LiquidThemeSweep
+        key={themeSweep?.key || 'idle'}
+        active={Boolean(themeSweep)}
+        toTheme={themeSweep?.toTheme}
+      />
       <LiquidTransition
         active={postAuthZoom}
         mode="zoom-through"
@@ -829,12 +855,14 @@ function AppWorkspace() {
             modelId={modelId}
             defaultModelId={defaultModelId}
             availableModels={availableModels}
+            documents={documents}
+            conversations={conversations}
             onModelChange={setModelId}
             groqKeyConfigured={groqKeyConfigured}
             onUploadFile={handleUploadFile}
             onOpenPasteModal={() => setPasteModalOpen(true)}
             theme={theme}
-            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onToggleTheme={handleToggleTheme}
             authUser={authUser}
             authAvailable={Boolean(authMeta.auth_available)}
             onOpenLogin={() => setActiveView('login')}
@@ -1045,7 +1073,7 @@ function AppWorkspace() {
           onSelectView={setActiveView}
           onSelectStudioTab={handleOpenStudioTab}
           onLoadConversation={handleLoadConversation}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={handleToggleTheme}
           onTriggerUpload={triggerHeaderUpload}
           onOpenPasteModal={() => setPasteModalOpen(true)}
         />
