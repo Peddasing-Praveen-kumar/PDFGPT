@@ -2,31 +2,23 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MotionModal } from './motion/MotionEngine';
 import {
   Activity,
-  AudioLines,
   BarChart3,
-  BookMarked,
-  BookOpen,
-  BrainCircuit,
   Compass,
   Cpu,
   FileText,
-  FlaskConical,
   FolderOpen,
-  GitBranch,
   Globe2,
-  GraduationCap,
-  Layers,
   MessageSquareText,
   Moon,
   Radio,
   Search,
   Settings2,
-  Sparkles,
   Sun,
   Trophy,
   Upload,
   X,
 } from 'lucide-react';
+import { ENABLED_STUDIO_MODULES } from '../config/enabledModules';
 
 export default function CommandPalette({
   open,
@@ -55,24 +47,23 @@ export default function CommandPalette({
   }, [open]);
 
   const items = useMemo(() => {
+    const studioCommands = ENABLED_STUDIO_MODULES.map((m) => ({
+      id: `nav-${m.id}`,
+      group: 'Learning Studio',
+      label: m.label,
+      hint: m.commandHint || m.shortDesc,
+      icon: m.icon,
+      run: () => (m.view === 'studio' ? onSelectStudioTab?.(m.studioTab || 'tutor') : onSelectView(m.route || m.id)),
+    }));
+
     const navItems = [
       { id: 'nav-explorer', group: 'Navigate', label: '3D Knowledge Explorer', hint: 'Interactive Fibonacci 3D sphere & flat grid archive', icon: Compass, run: () => onSelectView('explorer') },
       { id: 'nav-overview', group: 'Navigate', label: 'Overview Dashboard', hint: 'Workspace telemetry & quick start', icon: Compass, run: () => onSelectView('overview') },
       { id: 'nav-chat', group: 'Navigate', label: 'AI Chat & Evidence Explorer', hint: 'Ask grounded questions in 10 modes', icon: MessageSquareText, run: () => onSelectView('chat') },
-      { id: 'nav-voice-tutor', group: 'Navigate', label: 'Live Voice Tutor Room', hint: 'Real-time 3D Orb + Whisper + TTS tutoring', icon: AudioLines, run: () => onSelectView('voice_tutor') },
-      { id: 'nav-lessons', group: 'Learning Studio', label: 'Audio-Visual Lessons Studio', hint: 'Synchronized diagrams + voice narration', icon: Sparkles, run: () => onSelectView('lessons') },
       { id: 'nav-docs', group: 'Navigate', label: 'Document Library', hint: 'Manage PDFs, TXT & multi-doc scope', icon: FolderOpen, run: () => onSelectView('documents') },
-      { id: 'nav-recovery', group: 'Learning Studio', label: 'Workshop Recovery', hint: '5–60 min structured catch-up plans', icon: GraduationCap, run: () => onSelectView('recovery') },
-      { id: 'nav-quiz', group: 'Learning Studio', label: 'Quiz Lab', hint: 'Deterministic & AI-graded quizzes', icon: BrainCircuit, run: () => onSelectView('quiz') },
-      { id: 'nav-flashcards', group: 'Learning Studio', label: 'Flashcards (SM-2)', hint: 'Spaced repetition active recall', icon: Layers, run: () => onSelectView('flashcards') },
-      { id: 'nav-mindmap', group: 'Learning Studio', label: 'Mind Maps', hint: 'Visual concept graph & evidence', icon: GitBranch, run: () => onSelectView('mindmap') },
-      { id: 'nav-tutor', group: 'Learning Studio', label: 'AI Tutor', hint: 'Beginner, Socratic & code tutoring', icon: BookOpen, run: () => onSelectStudioTab?.('tutor') },
+      ...studioCommands,
       { id: 'nav-exam-coach', group: 'Learning Studio', label: 'Exam Coach & Viva Prep', hint: '5-mark, 10-mark answers & rubric evaluator', icon: Trophy, run: () => onSelectStudioTab?.('exam') },
       { id: 'nav-podcast', group: 'Learning Studio', label: 'Audio Briefing Studio', hint: 'Narrated podcast script from notes', icon: Radio, run: () => onSelectStudioTab?.('podcast') },
-      { id: 'nav-notes', group: 'Learning Studio', label: 'Study Notes Generator', hint: 'One-page printable revision guide', icon: BookMarked, run: () => onSelectStudioTab?.('notes') },
-      ...(features.concept_labs !== false
-        ? [{ id: 'nav-labs', group: 'Interactive Tools', label: 'Interactive Concept Labs', hint: 'Subnetting, Linear Regression dropna & BFS/DFS stepper', icon: FlaskConical, run: () => onSelectView('labs') }]
-        : []),
       ...(features.public_research !== false
         ? [{ id: 'nav-research', group: 'Interactive Tools', label: 'Academic Research & Glossary Explorer', hint: 'Crossref, OpenAlex, arXiv & Open Library search', icon: Globe2, run: () => onSelectView('research') }]
         : []),

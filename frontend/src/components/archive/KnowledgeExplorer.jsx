@@ -269,9 +269,9 @@ export default function KnowledgeExplorer({
               onNavigate?.('overview');
             }
           }}
-          aria-label="Workshop AI Overview"
+          aria-label="PDFGPT Overview"
         >
-          Workshop<em> AI</em>
+          PDF<em>GPT</em>
         </button>
 
         <div className="archive-header-actions">
@@ -306,7 +306,7 @@ export default function KnowledgeExplorer({
 
       <div className="archive-bio archive-chrome">
         <div className="archive-who">
-          <img id="archive-avatar" src={emblemUrl} alt="Workshop AI Emblem" />
+          <img id="archive-avatar" src={emblemUrl} alt="PDFGPT Emblem" />
           <b>Knowledge Archive</b>
         </div>
         <p>

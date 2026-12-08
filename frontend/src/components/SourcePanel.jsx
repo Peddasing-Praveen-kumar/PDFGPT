@@ -4,7 +4,6 @@ import {
   BrainCircuit,
   ChevronRight,
   FileSearch,
-  GitBranch,
   GraduationCap,
   Layers,
 } from 'lucide-react';
@@ -424,14 +423,6 @@ export default function SourcePanel({
               >
                 <Layers size={13} />
                 <span>Flashcards</span>
-              </button>
-              <button
-                type="button"
-                className="studio-quick-pill"
-                onClick={() => onNavigate('mindmap')}
-              >
-                <GitBranch size={13} />
-                <span>Mind Maps</span>
               </button>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { AudioLines, FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
+import { FileUp, MessageSquareText, Mic, MicOff } from 'lucide-react';
 import { useMotionPreferences } from '../spatial/MotionPreferences';
 import { detectWebGLSupport } from '../spatial/three/webglCapability';
 import { ORB_STATE_LABELS, normalizeOrbState } from '../spatial/OrbStateController';
@@ -27,7 +27,6 @@ export default function AIOrb({
   onVoiceClick,
   onUploadClick,
   onOpenChatClick,
-  onOpenVoiceTutorClick,
 }) {
   const containerRef = useRef(null);
   const [inView, setInView] = useState(true);
@@ -58,7 +57,7 @@ export default function AIOrb({
   const omegaState = normalizeOrbState(state);
   const rawStateKey = String(state || 'idle').toLowerCase();
   const isPaused = !inView || !tabVisible || state === 'disabled' || omegaState === 'PAUSED' || !allowContinuousMotion;
-  const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick || onOpenVoiceTutorClick);
+  const showControls = Boolean(onVoiceClick || onUploadClick || onOpenChatClick);
   const useThreeOrb = allowHeroWebGL && detectWebGLSupport();
 
   const svgOrbCore = (
@@ -219,18 +218,6 @@ export default function AIOrb({
               title="Open AI Chat"
             >
               <MessageSquareText size={18} />
-            </button>
-          )}
-
-          {onOpenVoiceTutorClick && (
-            <button
-              type="button"
-              className="orb-circle-btn orb-circle-light"
-              onClick={onOpenVoiceTutorClick}
-              aria-label="Open Live Voice Tutor"
-              title="Live Voice Tutor"
-            >
-              <AudioLines size={18} />
             </button>
           )}
         </div>

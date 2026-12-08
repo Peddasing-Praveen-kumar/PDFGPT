@@ -68,6 +68,13 @@ class Settings:
     enable_public_research: bool = True
     enable_concept_labs: bool = True
     diagnostics_token: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    smtp_from: str = ""
+    smtp_security: str = "starttls"
+    app_public_origin: str = ""
 
 
 def get_groq_env_status() -> dict[str, Any]:
@@ -139,4 +146,11 @@ def get_settings() -> Settings:
         enable_public_research=_env_bool("ENABLE_PUBLIC_RESEARCH", True),
         enable_concept_labs=_env_bool("ENABLE_CONCEPT_LABS", True),
         diagnostics_token=os.getenv("DIAGNOSTICS_TOKEN", "").strip(),
+        smtp_host=os.getenv("SMTP_HOST", "").strip(),
+        smtp_port=max(1, min(65535, _env_int("SMTP_PORT", 587))),
+        smtp_user=os.getenv("SMTP_USER", "").strip(),
+        smtp_pass=os.getenv("SMTP_PASS", ""),
+        smtp_from=os.getenv("SMTP_FROM", "").strip(),
+        smtp_security=(os.getenv("SMTP_SECURITY", "starttls").strip().lower() or "starttls"),
+        app_public_origin=os.getenv("APP_PUBLIC_ORIGIN", "").strip(),
     )

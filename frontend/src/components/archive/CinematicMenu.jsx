@@ -68,12 +68,10 @@ export default function CinematicMenu({
         </nav>
 
         <div className="archive-menu-secondary" aria-label="Direct module shortcuts">
+          <button type="button" onClick={() => handleLink('lessons')}>Visual Lessons</button>
           <button type="button" onClick={() => handleLink('quiz')}>Quiz Lab</button>
           <button type="button" onClick={() => handleLink('flashcards')}>Flashcards</button>
-          <button type="button" onClick={() => handleLink('mindmap')}>Mind Maps</button>
-          <button type="button" onClick={() => handleLink('recovery')}>Recovery</button>
-          <button type="button" onClick={() => handleLink('voice_tutor')}>Voice Tutor</button>
-          <button type="button" onClick={() => handleLink('lessons')}>Visual Lessons</button>
+          <button type="button" onClick={() => handleLink('recovery')}>Workshop Recovery</button>
           {features.public_research !== false && (
             <button type="button" onClick={() => handleLink('research')}>Research</button>
           )}
@@ -82,7 +80,7 @@ export default function CinematicMenu({
       </div>
 
       <div className="archive-menu-addr">
-        Workshop AI · Knowledge In Every Dimension
+        PDFGPT · Ask Your PDFs Anything.
         <br />
         Hybrid RAG · Verbatim Citations · Active Recall
       </div>

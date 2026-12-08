@@ -643,6 +643,30 @@ export async function claimLocalWorkspace(workspaceId) {
   return res;
 }
 
+export async function requestPasswordReset({ email }) {
+  return apiJson('/api/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function validatePasswordResetToken(token) {
+  return apiJson('/api/auth/reset-password/validate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+}
+
+export async function completePasswordReset({ token, newPassword }) {
+  return apiJson('/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
 export async function startGenerationJob({ target, flashcards = null, quiz = null }) {
   return apiJson('/api/generation/jobs', {
     method: 'POST',

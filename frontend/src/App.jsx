@@ -27,6 +27,11 @@ import { LiquidTransition, MotionPage, MotionProvider } from './components/motio
 import { OrbStateProvider } from './components/spatial/OrbStateController';
 import AmbientBackground from './components/spatial/AmbientBackground';
 import { LiquidSvgFilters, LiquidThemeSweep } from './components/retro/LiquidGlass';
+import {
+  DISABLED_STUDIO_ROUTES,
+  STUDIO_ACTIVE_VIEWS,
+  normalizeEnabledRoute,
+} from './config/enabledModules';
 
 const LoginView = lazy(() => import('./components/LoginView'));
 
@@ -38,27 +43,15 @@ const DocumentsView = lazy(() => import('./components/DocumentsView'));
 const RecoveryView = lazy(() => import('./components/RecoveryView'));
 const QuizLabView = lazy(() => import('./components/QuizLabView'));
 const FlashcardsView = lazy(() => import('./components/FlashcardsView'));
-const MindMapView = lazy(() => import('./components/MindMapView'));
 const TutorNotesView = lazy(() => import('./components/TutorNotesView'));
-const ConceptLabView = lazy(() => import('./components/ConceptLabView'));
 const ResearchView = lazy(() => import('./components/ResearchView'));
 const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
 const EvalLabView = lazy(() => import('./components/EvalLabView'));
 const DiagnosticsView = lazy(() => import('./components/DiagnosticsView'));
-const VoiceTutorView = lazy(() => import('./components/VoiceTutorView'));
 const LessonPlayer = lazy(() => import('./components/studio/LessonPlayer'));
 const SettingsView = lazy(() => import('./components/SettingsView'));
 
-const STUDIO_VIEWS = new Set([
-  'voice_tutor',
-  'lessons',
-  'recovery',
-  'quiz',
-  'flashcards',
-  'mindmap',
-  'studio',
-  'labs',
-]);
+const STUDIO_VIEWS = STUDIO_ACTIVE_VIEWS;
 
 function makeId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -130,17 +123,59 @@ class ViewErrorBoundary extends Component {
 }
 
 function AppWorkspace() {
+  const [retiredModuleNotice, setRetiredModuleNotice] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const q = new URLSearchParams(window.location.search);
+        const requested = q.get('view');
+        if (requested && DISABLED_STUDIO_ROUTES.has(requested)) {
+          return 'That module has been removed from this workspace. Choose from the 6 active Learning Studio modules below.';
+        }
+      } catch {
+        // Ignore URL errors
+      }
+    }
+    return '';
+  });
+  const [resetTokenFromUrl, setResetTokenFromUrl] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const q = new URLSearchParams(window.location.search);
+        return (q.get('reset_token') || (window.location.pathname.includes('reset-password') ? q.get('token') : '') || '').trim();
+      } catch {
+        return '';
+      }
+    }
+    return '';
+  });
   const [activeView, setActiveView] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
         const q = new URLSearchParams(window.location.search);
-        if (q.get('view') === 'explorer') return 'explorer';
+        if (q.get('reset_token') || (window.location.pathname.includes('reset-password') && q.get('token'))) {
+          return 'login';
+        }
+        const requested = q.get('view');
+        if (requested === 'explorer') return 'explorer';
+        if (requested && DISABLED_STUDIO_ROUTES.has(requested)) return 'studio_hub';
       } catch {
         // Ignore URL errors
       }
     }
     return 'chat';
   });
+  const navigateView = (nextView) => {
+    const clean = String(nextView || '').trim();
+    if (DISABLED_STUDIO_ROUTES.has(clean)) {
+      setRetiredModuleNotice(
+        'That module has been removed from this workspace. Choose from the 6 active Learning Studio modules below.'
+      );
+      setActiveView(normalizeEnabledRoute(clean));
+      return;
+    }
+    setRetiredModuleNotice('');
+    setActiveView(clean);
+  };
   const [authUser, setAuthUser] = useState(null);
   const [authMeta, setAuthMeta] = useState({
     auth_available: false,
@@ -341,7 +376,7 @@ function AppWorkspace() {
     mountedRef.current = true;
     let cancelled = false;
 
-    const applyWorkspaceData = (healthData) => {
+    const applyPublicHealthMeta = (healthData) => {
       if (!healthData || cancelled) return;
       if (healthData.default_groq_model) {
         setDefaultModelId(healthData.default_groq_model);
@@ -351,6 +386,11 @@ function AppWorkspace() {
       if (healthData.features && typeof healthData.features === 'object') {
         setFeatures((prev) => ({ ...prev, ...healthData.features }));
       }
+    };
+
+    const applyWorkspaceData = (healthData) => {
+      if (!healthData || cancelled) return;
+      applyPublicHealthMeta(healthData);
       if (healthData.active_document) {
         setActiveDoc(healthData.active_document);
       }
@@ -381,14 +421,16 @@ function AppWorkspace() {
                 setWorkspaceId(me.user.default_workspace_id);
                 const refreshedHealth = await fetchHealth().catch(() => data);
                 applyWorkspaceData(refreshedHealth);
-                setActiveView((prev) => (prev === 'login' ? 'overview' : prev));
+                setActiveView((prev) => (prev === 'login' && !resetTokenFromUrl ? 'overview' : prev));
                 return;
               }
               const hasLocalGuest =
                 typeof window !== 'undefined' &&
                 window.sessionStorage?.getItem('workshop_ai_local_guest') === '1';
-              if (me.auth_required || !hasLocalGuest) {
+              if (resetTokenFromUrl || me.auth_required || !hasLocalGuest) {
                 setActiveView('login');
+                applyPublicHealthMeta(data);
+                return;
               }
             }
             applyWorkspaceData(data);
@@ -832,6 +874,23 @@ function AppWorkspace() {
           <Suspense fallback={<ViewLoader />}>
             <LoginView
               authMeta={authMeta}
+              initialResetToken={resetTokenFromUrl}
+              onClearResetToken={() => {
+                setResetTokenFromUrl('');
+                if (typeof window !== 'undefined') {
+                  try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('reset_token');
+                    url.searchParams.delete('token');
+                    if (url.pathname.includes('reset-password')) {
+                      url.pathname = '/';
+                    }
+                    window.history.replaceState({}, '', url.toString());
+                  } catch {
+                    // Ignore history errors
+                  }
+                }
+              }}
               onAuthSuccess={handleAuthSuccess}
               onContinueLocal={authMeta.auth_required ? undefined : handleContinueLocalWorkspace}
             />
@@ -847,7 +906,7 @@ function AppWorkspace() {
         <KnowledgeExplorer
           documents={documents}
           features={features}
-          onNavigate={setActiveView}
+          onNavigate={navigateView}
           onSelectStudioTab={handleOpenStudioTab}
         />
       </Suspense>
@@ -873,9 +932,9 @@ function AppWorkspace() {
             activeView={activeView}
             studioSubTab={studioSubTab}
             features={features}
-            onSelectView={setActiveView}
+            onSelectView={navigateView}
             onSelectStudioView={handleOpenStudioTab}
-            onOpenLanding={() => setActiveView('landing')}
+            onOpenLanding={() => navigateView('landing')}
             onOpenCommandPalette={() => setCommandPaletteOpen(true)}
             activeDoc={activeDoc}
             docCount={documents.length}
@@ -893,7 +952,7 @@ function AppWorkspace() {
             onToggleTheme={handleToggleTheme}
             authUser={authUser}
             authAvailable={Boolean(authMeta.auth_available)}
-            onOpenLogin={() => setActiveView('login')}
+            onOpenLogin={() => navigateView('login')}
             onSignOut={handleSignOut}
           />
 
@@ -902,8 +961,7 @@ function AppWorkspace() {
               <StudioSubNav
                 activeView={activeView}
                 studioSubTab={studioSubTab}
-                conceptLabsEnabled={features.concept_labs !== false}
-                onSelectView={setActiveView}
+                onSelectView={navigateView}
                 onSelectStudioTab={handleOpenStudioTab}
               />
             )}
@@ -931,7 +989,6 @@ function AppWorkspace() {
                   onChangeResponseLength={setResponseLength}
                   answerMode={answerMode}
                   onChangeAnswerMode={setAnswerMode}
-                  onOpenVoiceTutor={() => setActiveView('voice_tutor')}
                   conversations={conversations}
                   onLoadConversation={handleLoadConversation}
                   onNewConversation={handleNewConversation}
@@ -958,7 +1015,7 @@ function AppWorkspace() {
                   onSelectCitation={handleSelectCitation}
                   collapsed={sourceCollapsed}
                   onToggleCollapse={() => setSourceCollapsed((c) => !c)}
-                  onNavigate={setActiveView}
+                  onNavigate={navigateView}
                 />
               </main>
             ) : (
@@ -969,7 +1026,7 @@ function AppWorkspace() {
                 >
                   <ViewErrorBoundary
                   resetKey={activeView}
-                  onReturnToChat={() => setActiveView('chat')}
+                  onReturnToChat={() => navigateView('chat')}
                 >
                   <Suspense fallback={<ViewLoader />}>
                     {activeView === 'overview' && (
@@ -982,7 +1039,7 @@ function AppWorkspace() {
                         isAsking={isAsking}
                         isUploading={isUploading}
                         userName={authUser?.display_name || ''}
-                        onNavigate={setActiveView}
+                        onNavigate={navigateView}
                         onSelectStudioTab={handleOpenStudioTab}
                         onQuickAsk={handleQuickAskFromOverview}
                         onTriggerUpload={triggerHeaderUpload}
@@ -991,9 +1048,9 @@ function AppWorkspace() {
                     )}
                     {activeView === 'landing' && (
                       <LandingView
-                        onStartLearning={() => setActiveView('overview')}
-                        onOpenChat={() => setActiveView('chat')}
-                        onNavigate={setActiveView}
+                        onStartLearning={() => navigateView('overview')}
+                        onOpenChat={() => navigateView('chat')}
+                        onNavigate={navigateView}
                         onTriggerUpload={triggerHeaderUpload}
                         onOpenPasteModal={() => setPasteModalOpen(true)}
                       />
@@ -1002,9 +1059,10 @@ function AppWorkspace() {
                       <LearningStudioView
                         activeDoc={activeDoc}
                         analyticsData={analyticsCache.data}
-                        conceptLabsEnabled={features.concept_labs !== false}
-                        onNavigate={setActiveView}
+                        onNavigate={navigateView}
                         onSelectStudioTab={handleOpenStudioTab}
+                        retiredNotice={retiredModuleNotice}
+                        onDismissNotice={() => setRetiredModuleNotice('')}
                       />
                     )}
                     {activeView === 'documents' && (
@@ -1017,8 +1075,8 @@ function AppWorkspace() {
                         onOpenPasteModal={() => setPasteModalOpen(true)}
                         isUploading={isUploading}
                         onDocumentsChanged={handleDocumentsChanged}
-                        onOpenChat={() => setActiveView('chat')}
-                        onNavigate={setActiveView}
+                        onOpenChat={() => navigateView('chat')}
+                        onNavigate={navigateView}
                       />
                     )}
                     {activeView === 'recovery' && (
@@ -1030,29 +1088,12 @@ function AppWorkspace() {
                     {activeView === 'flashcards' && (
                       <FlashcardsView activeDoc={activeDoc} documents={documents} modelId={modelId} />
                     )}
-                    {activeView === 'mindmap' && (
-                      <MindMapView
-                        activeDoc={activeDoc}
-                        documents={documents}
-                        theme={theme}
-                        modelId={modelId}
-                        onNavigate={setActiveView}
-                      />
-                    )}
                     {activeView === 'studio' && (
                       <TutorNotesView
                         activeDoc={activeDoc}
                         documents={documents}
                         defaultTab={studioSubTab}
                         modelId={modelId}
-                      />
-                    )}
-                    {activeView === 'voice_tutor' && (
-                      <VoiceTutorView
-                        activeDoc={activeDoc}
-                        documents={documents}
-                        health={{ default_groq_model: modelId }}
-                        onNavigate={setActiveView}
                       />
                     )}
                     {activeView === 'lessons' && (
@@ -1062,14 +1103,11 @@ function AppWorkspace() {
                         language={language}
                       />
                     )}
-                    {activeView === 'labs' && features.concept_labs !== false && (
-                      <ConceptLabView activeDoc={activeDoc} documents={documents} modelId={modelId} />
-                    )}
                     {activeView === 'research' && features.public_research !== false && (
                       <ResearchView activeDoc={activeDoc} />
                     )}
                     {activeView === 'analytics' && (
-                      <AnalyticsView activeDoc={activeDoc} theme={theme} onNavigate={setActiveView} />
+                      <AnalyticsView activeDoc={activeDoc} theme={theme} onNavigate={navigateView} />
                     )}
                     {activeView === 'eval' && <EvalLabView theme={theme} />}
                     {activeView === 'diagnostics' && (
@@ -1108,7 +1146,7 @@ function AppWorkspace() {
           conversations={conversations}
           features={features}
           theme={theme}
-          onSelectView={setActiveView}
+          onSelectView={navigateView}
           onSelectStudioTab={handleOpenStudioTab}
           onLoadConversation={handleLoadConversation}
           onToggleTheme={handleToggleTheme}

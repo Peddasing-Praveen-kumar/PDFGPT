@@ -176,7 +176,6 @@ export default function ChatPanel({
   onChangeResponseLength,
   answerMode = 'default',
   onChangeAnswerMode,
-  onOpenVoiceTutor,
   conversations = [],
   onLoadConversation,
   onNewConversation,
@@ -714,19 +713,6 @@ export default function ChatPanel({
                 <option value="step_by_step">Step-by-Step</option>
                 <option value="interview">Interview Pitch</option>
               </select>
-            )}
-
-            {onOpenVoiceTutor && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={onOpenVoiceTutor}
-                title="Open full-screen OMEGA Voice Tutor"
-                data-testid="open-voice-tutor-btn"
-              >
-                <AudioLines size={14} />
-                <span className="hide-xs">Voice Tutor</span>
-              </button>
             )}
 
             <div className="chat-options-popover-wrap" ref={chatOptionsWrapRef}>

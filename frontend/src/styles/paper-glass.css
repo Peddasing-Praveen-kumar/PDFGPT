@@ -174,17 +174,55 @@ body:not(.archive-active) .env-relief-typography {
   overflow: visible !important;
 }
 
-/* Floating Left Paper Glass Sidebar (adapted 256-288px expanded / sleek compact mode) */
+/* Floating Left Paper Glass Sidebar (compact vertical flow, no dead space, scrollable on small viewports) */
 .haven-rail-col.ember-graphite-rail {
   width: 78px !important;
+  height: auto !important;
+  max-height: calc(100vh - 28px) !important;
+  max-height: calc(100dvh - 28px) !important;
   padding: 0 !important;
   border-right: none !important;
   gap: 12px !important;
   z-index: 90 !important;
+  overflow: visible !important;
+}
+
+@media (max-height: 620px) {
+  .haven-rail-col.ember-graphite-rail {
+    overflow-y: auto !important;
+    scrollbar-width: none;
+    padding-bottom: 6px !important;
+  }
+  .haven-rail-col.ember-graphite-rail::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .haven-rail-col.ember-graphite-rail.expanded {
   width: 268px !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-vertical-rail,
+.haven-rail-col.ember-graphite-rail .haven-rail-footer {
+  gap: 7px !important;
+  margin-top: 0 !important;
+}
+
+.haven-rail-separator {
+  width: 64%;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.22);
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+
+.haven-rail-col.expanded .haven-rail-separator {
+  width: calc(100% - 20px);
+}
+
+[data-theme='dark'] .haven-rail-separator {
+  background: rgba(248, 250, 252, 0.28);
 }
 
 .pg-sidebar-card,
@@ -1400,23 +1438,44 @@ select.compact-select {
   box-shadow: 6px 6px 0px #020617 !important;
 }
 
-/* Grouped Learning Studio Flyout & Sub-Rail */
-.haven-rail-menu.studio-grouped-menu {
-  width: 268px !important;
-  max-height: min(86vh, 680px) !important;
+/* Compact Learning Studio Flyout (1 heading + separator + 6 enabled modules) */
+.haven-rail-menu.studio-compact-menu {
+  width: 256px !important;
+  max-height: calc(100dvh - 24px) !important;
   overflow-y: auto !important;
-  padding: 10px 12px !important;
+  padding: 8px 10px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
 }
 
-.haven-rail-menu.studio-grouped-menu .haven-rail-menu-item {
-  padding: 6px 8px !important;
-  min-height: 32px !important;
+.studio-compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-@media (min-width: 768px) {
-  .haven-rail-menu.studio-grouped-menu {
-    top: -268px !important;
-  }
+.haven-rail-menu.studio-compact-menu .studio-hub-lead,
+.haven-rail-menu.studio-compact-menu .studio-compact-row {
+  min-height: 44px !important;
+  height: 44px !important;
+  padding: 0 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  border-radius: 12px !important;
+  font-size: 0.87rem !important;
+  font-weight: 700 !important;
+}
+
+.haven-rail-menu.studio-compact-menu .popover-divider {
+  margin: 3px 4px !important;
+  height: 1.5px !important;
+  background: rgba(15, 23, 42, 0.14) !important;
+}
+
+[data-theme='dark'] .haven-rail-menu.studio-compact-menu .popover-divider {
+  background: rgba(248, 250, 252, 0.2) !important;
 }
 
 .studio-menu-section {
@@ -1942,7 +2001,21 @@ select.compact-select {
 .haven-stat-ring-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.haven-stat-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.haven-stat-meta {
+  white-space: nowrap;
+  font-size: 0.75rem;
 }
 
 .overview-studio-grid {
@@ -2048,4 +2121,62 @@ select.compact-select {
     left: 0;
     right: auto;
   }
+}
+
+.login-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.login-forgot-link,
+.login-back-link {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #c2410c;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-theme='dark'] .login-forgot-link,
+[data-theme='dark'] .login-back-link {
+  color: #fb923c;
+}
+
+.login-success-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid #047857;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+[data-theme='dark'] .login-success-banner {
+  background: rgba(6, 78, 59, 0.45);
+  border-color: #34d399;
+  color: #d1fae5;
+}
+
+.login-recovery-actions,
+.login-reset-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
 }

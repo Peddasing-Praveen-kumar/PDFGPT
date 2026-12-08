@@ -14,13 +14,32 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .email_service import EmailDeliveryError, EmailDeliveryService
 from .security import RateLimitExceededError, SlidingWindowRateLimiter
 from .storage import SQLiteStorage
 
-AUTH_SCHEMA_VERSION = 1
+AUTH_BASE_SCHEMA_VERSION = 1
+AUTH_SCHEMA_VERSION = 2
+PASSWORD_RESET_TTL_MINUTES = 15
 SESSION_COOKIE_NAME = "workshop_session"
 CSRF_COOKIE_NAME = "workshop_csrf"
 CSRF_HEADER_NAME = "x-csrf-token"
+
+PASSWORD_RESET_MIGRATION_SQL = """
+CREATE TABLE IF NOT EXISTS auth_password_reset_tokens (
+    token_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    token_hash TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    FOREIGN KEY (user_id) REFERENCES auth_users (user_id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_pwd_reset_hash
+    ON auth_password_reset_tokens (token_hash);
+CREATE INDEX IF NOT EXISTS idx_auth_pwd_reset_user
+    ON auth_password_reset_tokens (user_id);
+"""
 
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,180}\.[A-Za-z]{2,24}$")
 _PASSWORD_HASHER = PasswordHasher(
@@ -111,6 +130,19 @@ class ClaimWorkspaceRequest(BaseModel):
     workspace_id: str = Field(..., min_length=2, max_length=64)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+
+
+class ValidateResetTokenRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+
+
+class CompletePasswordResetRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
 class AuthError(Exception):
     def __init__(self, status_code: int, error_type: str, message: str) -> None:
         super().__init__(message)
@@ -134,10 +166,13 @@ class AuthService:
         cookie_secure: Optional[bool] = None,
         cookie_samesite: Optional[str] = None,
         session_ttl_hours: Optional[int] = None,
+        apply_password_reset_migration: Optional[bool] = None,
     ) -> None:
         self._storage = storage
         self._conn = storage._conn
         self._lock = getattr(storage, "_lock", threading.RLock())
+        self._apply_reset_migration_flag = apply_password_reset_migration
+        self.password_reset_schema_ready: bool = False
 
         env_name = os.getenv("ENVIRONMENT", "").strip().lower()
         is_prod = env_name in ("prod", "production")
@@ -227,12 +262,57 @@ class AuthService:
             existing = cur.execute(
                 "SELECT version FROM auth_schema_version ORDER BY rowid DESC LIMIT 1"
             ).fetchone()
+            if existing is None or int(existing["version"]) < AUTH_BASE_SCHEMA_VERSION:
+                cur.execute(
+                    "INSERT INTO auth_schema_version (version, updated_at) VALUES (?, ?)",
+                    (AUTH_BASE_SCHEMA_VERSION, _utc_iso()),
+                )
+            self._conn.commit()
+
+            has_reset_tbl = (
+                cur.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_password_reset_tokens'"
+                ).fetchone()
+                is not None
+            )
+            db_path_low = str(getattr(self._storage, "db_path", ":memory:") or ":memory:").lower()
+            is_disposable = (
+                db_path_low == ":memory:"
+                or "pytest" in db_path_low
+                or "\\temp\\" in db_path_low
+                or "/tmp/" in db_path_low
+                or "\\scratch\\" in db_path_low
+                or "/scratch/" in db_path_low
+                or "_test" in db_path_low
+            )
+            explicit_apply = (
+                self._apply_reset_migration_flag
+                if self._apply_reset_migration_flag is not None
+                else _env_bool("AUTH_APPLY_RESET_MIGRATION", False)
+            )
+            if has_reset_tbl:
+                self.password_reset_schema_ready = True
+            elif explicit_apply or is_disposable:
+                self.apply_password_reset_migration()
+            else:
+                self.password_reset_schema_ready = False
+
+    def apply_password_reset_migration(self) -> None:
+        """Apply additive `auth_password_reset_tokens` table & indexes idempotently."""
+        with self._lock:
+            cur = self._conn.cursor()
+            cur.execute("PRAGMA foreign_keys = ON;")
+            cur.executescript(PASSWORD_RESET_MIGRATION_SQL)
+            existing = cur.execute(
+                "SELECT version FROM auth_schema_version ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
             if existing is None or int(existing["version"]) < AUTH_SCHEMA_VERSION:
                 cur.execute(
                     "INSERT INTO auth_schema_version (version, updated_at) VALUES (?, ?)",
                     (AUTH_SCHEMA_VERSION, _utc_iso()),
                 )
             self._conn.commit()
+            self.password_reset_schema_ready = True
 
     def get_auth_schema_version(self) -> int:
         with self._lock:
@@ -531,6 +611,214 @@ class AuthService:
             )
             self._conn.commit()
             return res.rowcount > 0
+
+    def request_password_reset(
+        self,
+        *,
+        email: str,
+        email_service: EmailDeliveryService,
+    ) -> dict[str, Any]:
+        """
+        Issue a single-use 15-minute password reset token when configured and migrated.
+        Never reveals whether an email address exists (`accepted: True` generic response).
+        """
+        if not self.password_reset_schema_ready:
+            raise AuthError(
+                503,
+                "password_reset_migration_required",
+                "Password reset is unavailable until the additive auth_password_reset_tokens database migration is approved and applied.",
+            )
+        if not email_service.is_configured():
+            raise AuthError(
+                503,
+                "email_delivery_unconfigured",
+                "Password reset email delivery is not configured (SMTP_HOST, SMTP_FROM, APP_PUBLIC_ORIGIN).",
+            )
+
+        clean_email = normalize_email(email)
+        generic_ack = {
+            "accepted": True,
+            "message": "If an account matches that email, password reset instructions have been sent.",
+        }
+        # Constant timing work on every request regardless of account existence.
+        _ = _hash_session_token(secrets.token_urlsafe(32))
+        if not clean_email or "@" not in clean_email:
+            return generic_ack
+
+        with self._lock:
+            user_row = self._conn.execute(
+                "SELECT user_id, email, display_name, is_demo FROM auth_users WHERE email = ?",
+                (clean_email,),
+            ).fetchone()
+
+            if user_row is None or (bool(user_row["is_demo"]) and not self.allow_demo_login):
+                return generic_ack
+
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = _hash_session_token(raw_token)
+            token_id = f"prt_{secrets.token_hex(8)}"
+            now = _utc_now()
+            now_iso = _utc_iso(now)
+            expires_iso = _utc_iso(now + timedelta(minutes=PASSWORD_RESET_TTL_MINUTES))
+
+            self._conn.execute("PRAGMA foreign_keys = ON;")
+            self._conn.execute(
+                "UPDATE auth_password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+                (now_iso, user_row["user_id"]),
+            )
+            self._conn.execute(
+                """
+                INSERT INTO auth_password_reset_tokens (
+                    token_id, user_id, token_hash, created_at, expires_at, used_at
+                ) VALUES (?, ?, ?, ?, ?, NULL)
+                """,
+                (token_id, user_row["user_id"], token_hash, now_iso, expires_iso),
+            )
+            self._conn.commit()
+            target_email = user_row["email"]
+            target_name = user_row["display_name"]
+
+        try:
+            email_service.send_password_reset(
+                to_email=target_email,
+                display_name=target_name,
+                raw_token=raw_token,
+                ttl_minutes=PASSWORD_RESET_TTL_MINUTES,
+            )
+        except EmailDeliveryError:
+            with self._lock:
+                self._conn.execute(
+                    "UPDATE auth_password_reset_tokens SET used_at = ? WHERE token_id = ? AND used_at IS NULL",
+                    (_utc_iso(), token_id),
+                )
+                self._conn.commit()
+            raise AuthError(
+                503,
+                "email_delivery_failed",
+                "Could not deliver password reset email. Verify SMTP configuration and retry.",
+            )
+
+        return generic_ack
+
+    def validate_password_reset_token(self, raw_token: str) -> dict[str, Any]:
+        if not self.password_reset_schema_ready:
+            raise AuthError(
+                503,
+                "password_reset_migration_required",
+                "Password reset is unavailable until the database migration is applied.",
+            )
+        tok = (raw_token or "").strip()
+        if len(tok) < 16:
+            raise AuthError(
+                400,
+                "invalid_or_expired_reset_token",
+                "This password reset link is invalid or has expired.",
+            )
+        token_hash = _hash_session_token(tok)
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT token_id, user_id, expires_at, used_at
+                FROM auth_password_reset_tokens
+                WHERE token_hash = ?
+                """,
+                (token_hash,),
+            ).fetchone()
+        if row is None or row["used_at"] is not None or _parse_iso(row["expires_at"]) <= _utc_now():
+            raise AuthError(
+                400,
+                "invalid_or_expired_reset_token",
+                "This password reset link is invalid or has expired.",
+            )
+        return {"valid": True, "expires_at": row["expires_at"]}
+
+    def complete_password_reset(self, *, raw_token: str, new_password: str) -> dict[str, Any]:
+        if not self.password_reset_schema_ready:
+            raise AuthError(
+                503,
+                "password_reset_migration_required",
+                "Password reset is unavailable until the database migration is applied.",
+            )
+        try:
+            validate_password_strength(new_password)
+        except ValueError as exc:
+            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
+
+        tok = (raw_token or "").strip()
+        if len(tok) < 16:
+            raise AuthError(
+                400,
+                "invalid_or_expired_reset_token",
+                "This password reset link is invalid or has expired.",
+            )
+
+        token_hash = _hash_session_token(tok)
+        new_pw_hash = _PASSWORD_HASHER.hash(new_password)
+        now = _utc_now()
+        now_iso = _utc_iso(now)
+
+        with self._lock:
+            self._conn.execute("PRAGMA foreign_keys = ON;")
+            row = self._conn.execute(
+                """
+                SELECT token_id, user_id, expires_at, used_at
+                FROM auth_password_reset_tokens
+                WHERE token_hash = ?
+                """,
+                (token_hash,),
+            ).fetchone()
+            if row is None or row["used_at"] is not None or _parse_iso(row["expires_at"]) <= now:
+                raise AuthError(
+                    400,
+                    "invalid_or_expired_reset_token",
+                    "This password reset link is invalid or has expired.",
+                )
+
+            cur = self._conn.execute(
+                """
+                UPDATE auth_password_reset_tokens
+                SET used_at = ?
+                WHERE token_id = ? AND used_at IS NULL
+                """,
+                (now_iso, row["token_id"]),
+            )
+            if cur.rowcount != 1:
+                self._conn.rollback()
+                raise AuthError(
+                    400,
+                    "invalid_or_expired_reset_token",
+                    "This password reset link has already been used.",
+                )
+
+            # Invalidate any other outstanding reset tokens for this account.
+            self._conn.execute(
+                """
+                UPDATE auth_password_reset_tokens
+                SET used_at = ?
+                WHERE user_id = ? AND used_at IS NULL
+                """,
+                (now_iso, row["user_id"]),
+            )
+            # Update Argon2id password hash.
+            self._conn.execute(
+                "UPDATE auth_users SET password_hash = ? WHERE user_id = ?",
+                (new_pw_hash, row["user_id"]),
+            )
+            # Invalidate all active sessions for this user across devices.
+            self._conn.execute(
+                """
+                UPDATE auth_sessions
+                SET revoked_at = ?
+                WHERE user_id = ? AND revoked_at IS NULL
+                """,
+                (now_iso, row["user_id"]),
+            )
+            self._conn.commit()
+
+        return {
+            "reset": True,
+            "message": "Your password has been reset. Please sign in with your new password.",
+        }
 
     def get_workspace_owner(self, workspace_id: str) -> Optional[str]:
         with self._lock:

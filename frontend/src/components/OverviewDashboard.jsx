@@ -2,18 +2,11 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
-  AudioLines,
-  BookMarked,
-  BookOpen,
-  BrainCircuit,
   ClipboardPaste,
   Compass,
   FileText,
-  FlaskConical,
-  GitBranch,
   GraduationCap,
   Layers,
-  Sparkles,
   Target,
   Upload,
 } from 'lucide-react';
@@ -23,6 +16,7 @@ import { HybridCard, PaperGlassButton } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import ProgressRing from './spatial/ProgressRing';
 import WeeklyActivityChart from './spatial/WeeklyActivityChart';
+import { ENABLED_STUDIO_MODULES } from '../config/enabledModules';
 
 function formatDocDate(iso) {
   if (!iso) return '';
@@ -571,116 +565,33 @@ export default function OverviewDashboard({
               </div>
 
               <div className="overview-studio-grid">
-                <button type="button" className="haven-list-row overview-studio-tile" onClick={() => onNavigate('voice_tutor')}>
-                  <span className="haven-icon-circle tone-amber">
-                    <AudioLines size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Live Voice Tutor</strong>
-                    <small>Hands-free spoken tutoring</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button
-                  type="button"
-                  className="haven-list-row overview-studio-tile"
-                  onClick={() => (onSelectStudioTab ? onSelectStudioTab('lessons') : onNavigate('studio'))}
-                >
-                  <span className="haven-icon-circle tone-peach">
-                    <Sparkles size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Visual Lessons</strong>
-                    <small>Narrated step slides</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row overview-studio-tile" onClick={() => onNavigate('recovery')}>
-                  <span className="haven-icon-circle tone-stone">
-                    <GraduationCap size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Workshop Recovery</strong>
-                    <small>Structured catch-up plans</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row overview-studio-tile" onClick={() => onNavigate('quiz')}>
-                  <span className="haven-icon-circle tone-peach">
-                    <BrainCircuit size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Quiz Lab</strong>
-                    <small>Practice &amp; Exam mode</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row overview-studio-tile" onClick={() => onNavigate('flashcards')}>
-                  <span className="haven-icon-circle tone-amber">
-                    <Layers size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Flashcards</strong>
-                    <small>SM-2 active recall decks</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row overview-studio-tile" onClick={() => onNavigate('mindmap')}>
-                  <span className="haven-icon-circle tone-stone">
-                    <GitBranch size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Mind Maps</strong>
-                    <small>Concept hierarchy graph</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button
-                  type="button"
-                  className="haven-list-row overview-studio-tile"
-                  onClick={() => (onSelectStudioTab ? onSelectStudioTab('tutor') : onNavigate('studio'))}
-                >
-                  <span className="haven-icon-circle tone-peach">
-                    <BookOpen size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>AI Tutor &amp; Exam Coach</strong>
-                    <small>Guided prep &amp; mock checks</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button
-                  type="button"
-                  className="haven-list-row overview-studio-tile"
-                  onClick={() => (onSelectStudioTab ? onSelectStudioTab('notes') : onNavigate('studio'))}
-                >
-                  <span className="haven-icon-circle tone-amber">
-                    <BookMarked size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Study Notes</strong>
-                    <small>Revision digests &amp; audio</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
-
-                <button type="button" className="haven-list-row overview-studio-tile" onClick={() => onNavigate('concept_lab')}>
-                  <span className="haven-icon-circle tone-stone">
-                    <FlaskConical size={15} strokeWidth={1.6} />
-                  </span>
-                  <span className="haven-row-copy">
-                    <strong>Concept Labs</strong>
-                    <small>Interactive simulators</small>
-                  </span>
-                  <ArrowUpRight size={14} className="haven-row-arrow" />
-                </button>
+                {ENABLED_STUDIO_MODULES.map((mod) => {
+                  const Icon = mod.icon;
+                  const handleClick = () => {
+                    if (mod.view === 'studio' && onSelectStudioTab) {
+                      onSelectStudioTab(mod.studioTab || 'tutor');
+                    } else {
+                      onNavigate(mod.route || mod.id);
+                    }
+                  };
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      className="haven-list-row overview-studio-tile"
+                      onClick={handleClick}
+                    >
+                      <span className={`haven-icon-circle tone-${mod.overviewTone || 'peach'}`}>
+                        <Icon size={15} strokeWidth={1.6} />
+                      </span>
+                      <span className="haven-row-copy">
+                        <strong>{mod.title}</strong>
+                        <small>{mod.shortDesc}</small>
+                      </span>
+                      <ArrowUpRight size={14} className="haven-row-arrow" />
+                    </button>
+                  );
+                })}
               </div>
             </section>
           </div>

@@ -8,10 +8,10 @@ import {
   CheckCircle2,
   ClipboardPaste,
   FileCheck2,
-  GitBranch,
   GraduationCap,
   Layers,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import AIOrb from './bento/AIOrb';
@@ -284,12 +284,12 @@ export default function LandingView({
 
             <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
-                <GitBranch size={18} />
-                <span>Interactive Graph</span>
+                <Sparkles size={18} />
+                <span>Visual Studio</span>
               </div>
               <ConnectedNetworkIllustration className="showcase-art-sm" />
-              <h3>Mind Maps</h3>
-              <p>Documented concept relationships with clickable nodes wired to evidence.</p>
+              <h3>Visual Lessons</h3>
+              <p>Step-by-step narrated diagrams and simulations grounded in your handouts.</p>
             </div>
 
             <div className="bento-showcase-card bento-span-2 accent-forest-deep">

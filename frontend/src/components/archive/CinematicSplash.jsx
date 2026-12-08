@@ -76,10 +76,10 @@ export default function CinematicSplash({
       id="archive-splash"
       className={fadingOut ? 'out' : ''}
       data-testid="archive-splash"
-      aria-label="Loading Workshop AI Knowledge Archive"
+      aria-label="Loading PDFGPT Knowledge Archive"
     >
       <div className="archive-splash-mark">
-        Workshop <em>AI</em>
+        PDF<em>GPT</em>
       </div>
       <div className="archive-splash-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((fadingOut ? 1 : progress) * 100)}>
         <s style={{ transform: `scaleX(${Math.min(1, fadingOut ? 1 : progress)})` }} />

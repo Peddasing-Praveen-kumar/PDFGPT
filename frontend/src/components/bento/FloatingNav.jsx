@@ -1,23 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   AlertTriangle,
-  AudioLines,
   BarChart3,
-  BookMarked,
-  BookOpen,
-  BrainCircuit,
   CheckCircle2,
   ChevronRight,
   ClipboardPaste,
   Compass,
   Cpu,
-  FlaskConical,
   FolderOpen,
-  GitBranch,
   Globe2,
   GraduationCap,
-  Layers,
   LayoutGrid,
   Loader2,
   LogIn,
@@ -38,46 +32,13 @@ import {
 import WorkshopLogo from './WorkshopLogo';
 import LiquidWaveButton from '../retro/LiquidWaveButton';
 import { cn } from '../../lib/utils';
-import { DoodleButton, PaperGlassButton, PaperGlassSearch } from '../ui/PaperGlass';
+import { DoodleButton, PaperGlassButton } from '../ui/PaperGlass';
 import { MotionIcon } from '../motion/MotionEngine';
-
-const STUDIO_GROUPS = [
-  {
-    group: 'Learn',
-    items: [
-      { id: 'voice_tutor', label: 'Live Voice Tutor', icon: AudioLines, accent: 'sage' },
-      { id: 'lessons', label: 'Visual Lessons', icon: Sparkles, accent: 'lavender' },
-      { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor & Exam Coach', icon: BookOpen, accent: 'sage' },
-      { id: 'studio-notes', view: 'studio', studioTab: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'sand' },
-    ],
-  },
-  {
-    group: 'Practice',
-    items: [
-      { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'peach' },
-      { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'rose' },
-      { id: 'labs', label: 'Concept Labs', icon: FlaskConical, accent: 'blue', featureFlag: 'concept_labs' },
-    ],
-  },
-  {
-    group: 'Recover & Connect',
-    items: [
-      { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'sand' },
-      { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'blue' },
-    ],
-  },
-];
+import { ENABLED_STUDIO_MODULES, STUDIO_ACTIVE_VIEWS } from '../../config/enabledModules';
 
 const BASE_STUDIO_ITEMS = [
   { id: 'studio_hub', label: 'All Learning Studio', icon: Sparkles, accent: 'sage' },
-  { id: 'voice_tutor', label: 'Live Voice Tutor', icon: AudioLines, accent: 'sage' },
-  { id: 'lessons', label: 'Visual Lessons', icon: Sparkles, accent: 'lavender' },
-  { id: 'recovery', label: 'Workshop Recovery', icon: GraduationCap, accent: 'sand' },
-  { id: 'quiz', label: 'Quiz Lab', icon: BrainCircuit, accent: 'peach' },
-  { id: 'flashcards', label: 'Flashcards', icon: Layers, accent: 'rose' },
-  { id: 'mindmap', label: 'Mind Maps', icon: GitBranch, accent: 'blue' },
-  { id: 'studio-tutor', view: 'studio', studioTab: 'tutor', label: 'AI Tutor & Exam Coach', icon: BookOpen, accent: 'sage' },
-  { id: 'studio-notes', view: 'studio', studioTab: 'notes', label: 'Study Notes', icon: BookMarked, accent: 'sand' },
+  ...ENABLED_STUDIO_MODULES,
 ];
 
 const BASE_INSIGHTS_ITEMS = [
@@ -97,12 +58,8 @@ export default function FloatingNav({
   activeDoc,
   docCount = 0,
   isUploading,
-  modelId,
-  defaultModelId,
-  availableModels = [],
   documents = [],
   conversations = [],
-  onModelChange,
   groqKeyConfigured,
   onUploadFile,
   onOpenPasteModal,
@@ -113,13 +70,7 @@ export default function FloatingNav({
   onOpenLogin,
   onSignOut,
 }) {
-  const studioItems =
-    features.concept_labs !== false
-      ? [
-          ...BASE_STUDIO_ITEMS,
-          { id: 'labs', label: 'Concept Labs', icon: FlaskConical, accent: 'blue' },
-        ]
-      : BASE_STUDIO_ITEMS;
+  const studioItems = BASE_STUDIO_ITEMS;
 
   const insightsItems =
     features.public_research !== false
@@ -131,17 +82,73 @@ export default function FloatingNav({
 
   const fileInputRef = useRef(null);
   const studioWrapperRef = useRef(null);
+  const studioTriggerRef = useRef(null);
+  const studioMenuRef = useRef(null);
   const insightsWrapperRef = useRef(null);
+  const insightsTriggerRef = useRef(null);
+  const insightsMenuRef = useRef(null);
   const mobileToggleRef = useRef(null);
 
   const [railExpanded, setRailExpanded] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
+  const [studioMenuStyle, setStudioMenuStyle] = useState(null);
+  const [insightsMenuStyle, setInsightsMenuStyle] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchIdx, setSearchIdx] = useState(0);
   const searchWrapRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const computeFlyoutStyle = (triggerEl, menuEl, setter) => {
+      if (!triggerEl || !menuEl || typeof window === 'undefined') {
+        setter(null);
+        return;
+      }
+      const tr = triggerEl.getBoundingClientRect();
+      const mr = menuEl.getBoundingClientRect();
+      if (tr.width === 0 && tr.height === 0) {
+        setter(null);
+        return;
+      }
+      const pad = 12;
+      const menuW = Math.max(mr.width || 248, 220);
+      const menuH = Math.min(window.innerHeight - pad * 2, Math.max(menuEl.scrollHeight || mr.height || 300, 120));
+      const left = Math.min(tr.right + 12, Math.max(pad, window.innerWidth - menuW - pad));
+      const maxTop = Math.max(pad, window.innerHeight - menuH - pad);
+      const top = Math.max(pad, Math.min(tr.top, maxTop));
+      setter({
+        position: 'fixed',
+        left: `${Math.round(left)}px`,
+        top: `${Math.round(top)}px`,
+        right: 'auto',
+        zIndex: 140,
+      });
+    };
+
+    if (studioOpen) {
+      computeFlyoutStyle(studioWrapperRef.current, studioMenuRef.current, setStudioMenuStyle);
+    } else {
+      setStudioMenuStyle(null);
+    }
+
+    if (insightsOpen) {
+      computeFlyoutStyle(insightsWrapperRef.current, insightsMenuRef.current, setInsightsMenuStyle);
+    } else {
+      setInsightsMenuStyle(null);
+    }
+  }, [studioOpen, insightsOpen, railExpanded]);
+
+  useEffect(() => {
+    if (!studioOpen && !insightsOpen) return undefined;
+    const onResize = () => {
+      setStudioOpen(false);
+      setInsightsOpen(false);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [studioOpen, insightsOpen]);
 
   useEffect(() => {
     const anyOpen = studioOpen || insightsOpen || mobileMenuOpen || searchOpen;
@@ -149,20 +156,36 @@ export default function FloatingNav({
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setStudioOpen(false);
-        setInsightsOpen(false);
+        if (studioOpen) {
+          setStudioOpen(false);
+          studioTriggerRef.current?.focus?.() || studioWrapperRef.current?.querySelector('button')?.focus?.();
+        }
+        if (insightsOpen) {
+          setInsightsOpen(false);
+          insightsTriggerRef.current?.focus?.() || insightsWrapperRef.current?.querySelector('button')?.focus?.();
+        }
         setSearchOpen(false);
         if (mobileMenuOpen) {
           setMobileMenuOpen(false);
-          mobileToggleRef.current?.focus();
+          mobileToggleRef.current?.focus?.();
         }
       }
     };
     const handleOutside = (e) => {
-      if (studioOpen && studioWrapperRef.current && !studioWrapperRef.current.contains(e.target)) {
+      if (
+        studioOpen &&
+        studioWrapperRef.current &&
+        !studioWrapperRef.current.contains(e.target) &&
+        !studioMenuRef.current?.contains(e.target)
+      ) {
         setStudioOpen(false);
       }
-      if (insightsOpen && insightsWrapperRef.current && !insightsWrapperRef.current.contains(e.target)) {
+      if (
+        insightsOpen &&
+        insightsWrapperRef.current &&
+        !insightsWrapperRef.current.contains(e.target) &&
+        !insightsMenuRef.current?.contains(e.target)
+      ) {
         setInsightsOpen(false);
       }
       if (searchOpen && searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
@@ -184,17 +207,7 @@ export default function FloatingNav({
     event.target.value = '';
   };
 
-  const isStudioActive = [
-    'studio_hub',
-    'recovery',
-    'quiz',
-    'flashcards',
-    'mindmap',
-    'studio',
-    'labs',
-    'lessons',
-    'voice_tutor',
-  ].includes(activeView);
+  const isStudioActive = STUDIO_ACTIVE_VIEWS.has(activeView);
   const isInsightsActive = ['research', 'analytics', 'eval', 'diagnostics'].includes(activeView);
 
   const navigateStudioItem = (item) => {
@@ -212,6 +225,25 @@ export default function FloatingNav({
     setInsightsOpen(false);
     setMobileMenuOpen(false);
     onSelectView(view);
+  };
+
+  const handleFlyoutKeyDown = (e, menuRef) => {
+    const items = Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]') || []);
+    if (items.length === 0) return;
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(idx + 1) % items.length]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(idx - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    }
   };
 
   return (
@@ -355,52 +387,54 @@ export default function FloatingNav({
               {railExpanded && <span className="haven-rail-label">Learning Studio</span>}
             </DoodleButton>
 
-            {studioOpen && (
-              <div className="haven-rail-menu studio-grouped-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`dropdown-item-btn studio-hub-lead ${activeView === 'studio_hub' ? 'active' : ''}`}
-                  onClick={() => handleSelectNav('studio_hub')}
-                >
-                  <Sparkles size={15} />
-                  <span>All Learning Studio</span>
-                </button>
-                <div className="popover-divider" />
-                {STUDIO_GROUPS.map((grp) => {
-                  const visible = grp.items.filter(
-                    (it) => !it.featureFlag || features[it.featureFlag] !== false,
-                  );
-                  if (visible.length === 0) return null;
-                  return (
-                    <div key={grp.group} className="studio-menu-section">
-                      <div className="studio-menu-group-label">{grp.group}</div>
-                      {visible.map((item) => {
-                        const Icon = item.icon;
-                        const active =
-                          item.view === 'studio'
-                            ? activeView === 'studio' && studioSubTab === item.studioTab
-                            : activeView === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            className={`dropdown-item-btn ${active ? 'active' : ''}`}
-                            onClick={() => navigateStudioItem(item)}
-                          >
-                            <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
-                              <Icon size={14} strokeWidth={2} />
-                            </span>
-                            <span>{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {studioOpen &&
+              (typeof document !== 'undefined'
+                ? createPortal(
+                    <div
+                      ref={studioMenuRef}
+                      style={studioMenuStyle || undefined}
+                      onKeyDown={(e) => handleFlyoutKeyDown(e, studioMenuRef)}
+                      className="haven-rail-menu studio-compact-menu retro-glass retro-glass--menu motion-modal-pop"
+                      role="menu"
+                      aria-label="Learning Studio modules"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`dropdown-item-btn studio-hub-lead ${activeView === 'studio_hub' ? 'active' : ''}`}
+                        onClick={() => handleSelectNav('studio_hub')}
+                      >
+                        <Sparkles size={15} />
+                        <span>All Learning Studio</span>
+                      </button>
+                      <div className="popover-divider" role="separator" />
+                      <div className="studio-compact-list">
+                        {ENABLED_STUDIO_MODULES.map((item) => {
+                          const Icon = item.icon;
+                          const active =
+                            item.view === 'studio'
+                              ? activeView === 'studio' && studioSubTab === item.studioTab
+                              : activeView === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              className={`dropdown-item-btn studio-compact-row ${active ? 'active' : ''}`}
+                              onClick={() => navigateStudioItem(item)}
+                            >
+                              <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
+                                <Icon size={14} strokeWidth={2} />
+                              </span>
+                              <span>{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>,
+                    document.body,
+                  )
+                : null)}
           </div>
 
           <div className="haven-rail-popover-wrap" ref={insightsWrapperRef}>
@@ -426,34 +460,47 @@ export default function FloatingNav({
               {railExpanded && <span className="haven-rail-label">Insights</span>}
             </DoodleButton>
 
-            {insightsOpen && (
-              <div className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Insights modules">
-                <div className="haven-menu-caption font-sketch text-sm">Insights &amp; Telemetry</div>
-                {insightsItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeView === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="menuitem"
-                      className={`dropdown-item-btn ${active ? 'active' : ''}`}
-                      onClick={() => {
-                        setInsightsOpen(false);
-                        onSelectView(item.id);
-                      }}
+            {insightsOpen &&
+              (typeof document !== 'undefined'
+                ? createPortal(
+                    <div
+                      ref={insightsMenuRef}
+                      style={insightsMenuStyle || undefined}
+                      onKeyDown={(e) => handleFlyoutKeyDown(e, insightsMenuRef)}
+                      className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop"
+                      role="menu"
+                      aria-label="Insights modules"
                     >
-                      <Icon size={15} strokeWidth={2} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      <div className="haven-menu-caption font-sketch text-sm">Insights &amp; Telemetry</div>
+                      {insightsItems.map((item) => {
+                        const Icon = item.icon;
+                        const active = activeView === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            className={`dropdown-item-btn ${active ? 'active' : ''}`}
+                            onClick={() => {
+                              setInsightsOpen(false);
+                              onSelectView(item.id);
+                            }}
+                          >
+                            <Icon size={15} strokeWidth={2} />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>,
+                    document.body,
+                  )
+                : null)}
           </div>
         </nav>
 
-        {/* Bottom Appearance Theme, Settings View & Account Dock */}
+        <div className="haven-rail-separator" role="separator" aria-hidden="true" />
+
+        {/* Utility Dock: Theme, Settings & Account */}
         <div className="haven-rail-footer">
           <button
             type="button"

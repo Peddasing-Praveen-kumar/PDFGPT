@@ -283,7 +283,6 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                     <span className="telemetry-chip"><strong>{data.completed_sessions_count ?? 0}</strong> completed sessions</span>
                     <span className="telemetry-chip"><strong>{data.mastered_topics_count ?? 0}</strong> mastered topics</span>
                     <span className="telemetry-chip"><strong>{data.study_streak_days ?? 0}d</strong> study streak</span>
-                    <span className="telemetry-chip"><strong>{data.voice_tutor_sessions_count ?? 0}</strong> voice sessions</span>
                   </div>
                 </div>
               </HybridCard>

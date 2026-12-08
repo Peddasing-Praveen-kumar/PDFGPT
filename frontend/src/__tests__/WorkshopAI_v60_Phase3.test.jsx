@@ -85,8 +85,10 @@ describe('Workshop AI v6.0 Phase 3: Unslop Editorial Layout & Honest Telemetry C
       expect(screen.getByTestId('source-readiness-summary')).toBeInTheDocument();
     });
     expect(screen.getByText('Active Source Summary')).toBeInTheDocument();
-    // Accessible studio shortcuts present directly on dashboard
-    expect(screen.getAllByRole('button', { name: /Mind Maps/i }).length).toBeGreaterThanOrEqual(1);
+    // Accessible 6-module studio shortcuts present directly on dashboard (removed modules excluded)
+    expect(screen.getAllByRole('button', { name: /Quiz Lab/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Flashcards/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByRole('button', { name: /Mind Maps/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Start Recovery Roadmap/i })).toBeInTheDocument();
   });
 

@@ -21,13 +21,18 @@ from .auth import (
     AuthError,
     AuthService,
     ClaimWorkspaceRequest,
+    CompletePasswordResetRequest,
     DemoLoginRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
+    ValidateResetTokenRequest,
     auth_error_response,
+    normalize_email,
 )
 
 from .config import Settings, get_groq_api_key, get_settings
+from .email_service import EmailDeliveryService
 from .evaluation import CORE_EVAL_CASES, RAG_EVAL_CASES, run_retrieval_benchmark
 from .llm import (
     MAX_AUDIO_UPLOAD_BYTES,
@@ -149,6 +154,7 @@ def create_app(
     research_http_client: Optional[httpx.Client] = None,
     storage: Optional[SQLiteStorage] = None,
     auth_service: Optional[AuthService] = None,
+    email_service: Optional[EmailDeliveryService] = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     if store is not None:
@@ -169,6 +175,15 @@ def create_app(
 
     rate_limiter = SlidingWindowRateLimiter(max_requests_per_minute=cfg.rate_limit_rpm)
     auth = auth_service or AuthService(storage=db)
+    mailer = email_service or EmailDeliveryService(
+        smtp_host=cfg.smtp_host,
+        smtp_port=cfg.smtp_port,
+        smtp_user=cfg.smtp_user,
+        smtp_pass=cfg.smtp_pass,
+        smtp_from=cfg.smtp_from,
+        smtp_security=cfg.smtp_security,
+        app_public_origin=cfg.app_public_origin,
+    )
     provider_runtime = ProviderRuntime(
         connect_timeout=cfg.groq_connect_timeout,
         read_timeout=cfg.groq_read_timeout,
@@ -218,7 +233,21 @@ def create_app(
             if request.method.upper() != "OPTIONS" and path.startswith("/api/"):
                 # Public auth & non-sensitive catalog routes handle auth softly inside their handlers.
                 is_public_path = (
-                    path in ("/api/auth/register", "/api/auth/login", "/api/auth/demo", "/api/auth/me", "/api/auth/logout", "/api/auth/claim-workspace", "/api/health", "/api/models", "/api/eval/dataset")
+                    path
+                    in (
+                        "/api/auth/register",
+                        "/api/auth/login",
+                        "/api/auth/demo",
+                        "/api/auth/me",
+                        "/api/auth/logout",
+                        "/api/auth/claim-workspace",
+                        "/api/auth/forgot-password",
+                        "/api/auth/reset-password/validate",
+                        "/api/auth/reset-password",
+                        "/api/health",
+                        "/api/models",
+                        "/api/eval/dataset",
+                    )
                 )
                 if not is_public_path:
                     raw_hdr = request.headers.get("X-Workspace-Id")
@@ -249,6 +278,7 @@ def create_app(
     app.state.storage = db
     app.state.provider_runtime = provider_runtime
     app.state.auth_service = auth
+    app.state.email_service = mailer
 
     def _ws(x_workspace_id: Optional[str]) -> str:
         scoped = _authorized_workspace_var.get()
@@ -1905,6 +1935,7 @@ def create_app(
             "auth_required": auth.auth_required,
             "demo_login_enabled": auth.allow_demo_login,
             "demo_accounts": auth.list_demo_accounts(),
+            "password_reset_available": bool(auth.password_reset_schema_ready and mailer.is_configured()),
         }
 
     @app.post("/api/auth/register", response_model=None)
@@ -1985,6 +2016,41 @@ def create_app(
                 "owner_user_id": sess["user"]["user_id"],
                 "owned_workspaces": auth.list_user_workspaces(sess["user"]["user_id"]),
             }
+        except AuthError as exc:
+            return auth_error_response(exc)
+
+    @app.post("/api/auth/forgot-password", response_model=None)
+    def auth_forgot_password(request: Request, payload: ForgotPasswordRequest) -> dict[str, Any] | JSONResponse:
+        try:
+            clean_email = normalize_email(payload.email)
+            auth.check_auth_rate_limit(_client_key(request, "forgot_ip"))
+            auth.check_auth_rate_limit(_client_key(request, f"forgot:{clean_email}"))
+            return auth.request_password_reset(email=clean_email, email_service=mailer)
+        except AuthError as exc:
+            return auth_error_response(exc)
+
+    @app.post("/api/auth/reset-password/validate", response_model=None)
+    def auth_validate_reset_token(
+        request: Request,
+        payload: ValidateResetTokenRequest,
+    ) -> dict[str, Any] | JSONResponse:
+        try:
+            auth.check_auth_rate_limit(_client_key(request, "reset_val"))
+            return auth.validate_password_reset_token(payload.token)
+        except AuthError as exc:
+            return auth_error_response(exc)
+
+    @app.post("/api/auth/reset-password", response_model=None)
+    def auth_reset_password(
+        request: Request,
+        response: Response,
+        payload: CompletePasswordResetRequest,
+    ) -> dict[str, Any] | JSONResponse:
+        try:
+            auth.check_auth_rate_limit(_client_key(request, "reset_submit"))
+            res = auth.complete_password_reset(raw_token=payload.token, new_password=payload.new_password)
+            auth.clear_session_cookies(response)
+            return res
         except AuthError as exc:
             return auth_error_response(exc)
 

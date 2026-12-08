@@ -48,10 +48,13 @@ describe('Workshop AI v6.0 Phase 5: Command Palette, Deterministic Concept Labs 
 
     const searchInput = screen.getByTestId('command-palette-input');
     fireEvent.change(searchInput, { target: { value: 'Concept Labs' } });
+    expect(screen.queryByRole('button', { name: /Interactive Concept Labs/i })).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: 'Quiz Lab' } });
     fireEvent.keyDown(searchInput, { key: 'Enter' });
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Interactive Concept Labs' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Smart Quiz Lab/i })).toBeInTheDocument();
     });
 
     // Open again via trigger button & close with Escape
