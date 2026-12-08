@@ -156,7 +156,7 @@ export default function LoginView({
       <div className="login-spatial-shell retro-login-shell relative z-10" data-testid="login-view">
         <div className="login-split-card retro-login-split depth-level-3">
           {/* Left Paper Glass Showcase Pane */}
-          <section className="login-visual-panel retro-login-visual bg-[#EFF6FF]/70 dark:bg-slate-900/75" aria-label="Workshop AI workspace preview">
+          <section className="login-visual-panel retro-login-visual bg-[#EFF6FF]/70 dark:bg-slate-900/75" aria-label="PDFGPT workspace preview">
             <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
               <StudioLearningLogo compact />
             </div>

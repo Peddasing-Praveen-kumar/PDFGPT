@@ -21,6 +21,7 @@ import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { AnimatedLine, MotionNumber, MotionText, ParticleBurst } from './motion/MotionEngine';
 import GenerationConfig, { loadStudioPrefs, saveStudioPrefs } from './studio/GenerationConfig';
+import ProgressRing from './spatial/ProgressRing';
 
 const DURATION_OPTIONS = [
   { minutes: 5, label: '5 min', sub: 'Quick recap' },
@@ -471,12 +472,14 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                     <h2>{activeSession.topic}</h2>
                     <p className="muted-sm">{activeSession.objective}</p>
                   </div>
-                  <div className="progress-circle-label">
-                    <strong>
-                      <MotionNumber value={pct} suffix="%" />
-                    </strong>
-                    <span>{doneCount}/{totalCount} steps</span>
-                  </div>
+                  <ProgressRing
+                    percentage={pct}
+                    size={76}
+                    strokeWidth={8}
+                    strokeColor="#FF7918"
+                    label="Recovery progress"
+                    sublabel={`${doneCount}/${totalCount} steps`}
+                  />
                 </div>
 
                 <div className="continue-bar-track">

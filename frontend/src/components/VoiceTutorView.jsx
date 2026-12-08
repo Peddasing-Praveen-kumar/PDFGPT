@@ -654,7 +654,7 @@ export default function VoiceTutorView({
               {messages.map((m) => (
                 <div key={m.id} className={`voice-turn-card role-${m.role}`}>
                   <div className="voice-turn-head">
-                    <strong>{m.role === 'user' ? (m.viaVoice ? 'You (Voice)' : 'You') : 'Workshop AI Tutor'}</strong>
+                    <strong>{m.role === 'user' ? (m.viaVoice ? 'You (Voice)' : 'You') : 'PDFGPT Tutor'}</strong>
                     {m.role === 'assistant' && !m.isError && (
                       <div className="turn-inline-actions">
                         {tts.supported && (

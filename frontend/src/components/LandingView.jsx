@@ -356,8 +356,8 @@ export default function LandingView({
         </section>
 
         <footer className="landing-footer-bar">
-          <span>Workshop AI 8.0 — Spatial Learning Operating System</span>
-          <span>React · Three.js · FastAPI · FAISS · Groq · Unslop (@heydamir, CC BY 4.0)</span>
+          <span>PDFGPT — Ask Your PDFs Anything.</span>
+          <span>React · Three.js · FastAPI · FAISS · Groq</span>
         </footer>
       </div>
     </div>

@@ -230,10 +230,10 @@ export default function ChatPanel({
 
   const handleExportChatMarkdown = () => {
     if (!messages.length || typeof Blob === 'undefined' || typeof URL === 'undefined') return;
-    const lines = [`# WorkshopNotes AI Chat Export (${activeDoc?.filename || 'Workspace'})\n`];
+    const lines = [`# PDFGPT Chat Export (${activeDoc?.filename || 'Workspace'})\n`];
     messages.forEach((m) => {
       if (m.kind === 'user') lines.push(`## Student\n${m.content}\n`);
-      if (m.kind === 'assistant') lines.push(`## Workshop AI\n${m.content}\n`);
+      if (m.kind === 'assistant') lines.push(`## PDFGPT\n${m.content}\n`);
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -276,6 +276,32 @@ export default function ChatPanel({
   const copyTimerRef = useRef(null);
   const nearBottomRef = useRef(true);
   const prevMsgCountRef = useRef(0);
+  const chatOptionsWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!chatOptionsOpen && !historyOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setChatOptionsOpen(false);
+        setHistoryOpen(false);
+      }
+    };
+    const onPointerDown = (e) => {
+      if (
+        chatOptionsOpen &&
+        chatOptionsWrapRef.current &&
+        !chatOptionsWrapRef.current.contains(e.target)
+      ) {
+        setChatOptionsOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [chatOptionsOpen, historyOpen]);
 
   const tts = useSpeechSynthesis({ language });
   const mic = useSpeechRecognition({
@@ -498,8 +524,8 @@ export default function ChatPanel({
             <LiquidWaveButton
               type="button"
               size="sm"
-              initialLabel={activeDoc ? 'Replace' : 'Add PDF/TXT'}
-              hoverLabel="Upload Notes"
+              initialLabel={activeDoc ? 'Replace' : 'Upload'}
+              hoverLabel="Add File"
               onClick={() => dropFileInputRef.current?.click()}
               disabled={isUploading}
               icon={<Upload size={13} />}
@@ -605,7 +631,7 @@ export default function ChatPanel({
       {/* Region 2 (Center): AI Conversation */}
       <section
         className={`chat-panel ${isDragging ? 'dragging' : ''}`}
-        aria-label="Workshop notes chat"
+        aria-label="PDFGPT notes chat"
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragging(true);
@@ -703,7 +729,7 @@ export default function ChatPanel({
               </button>
             )}
 
-            <div className="chat-options-popover-wrap">
+            <div className="chat-options-popover-wrap" ref={chatOptionsWrapRef}>
               <button
                 type="button"
                 className={`btn btn-ghost btn-sm ${chatOptionsOpen ? 'active-pill' : ''}`}
@@ -717,7 +743,7 @@ export default function ChatPanel({
                 data-testid="chat-options-trigger"
               >
                 <SlidersHorizontal size={14} />
-                <span className="hide-xs">
+                <span className="chat-options-label">
                   {language.toUpperCase()} · {responseLength === 'concise' ? 'Short' : responseLength === 'detailed' ? 'Deep' : 'Balanced'}
                 </span>
               </button>
@@ -823,9 +849,10 @@ export default function ChatPanel({
             </div>
 
             <span
-              className={`voice-orb-status state-${orbState}`}
+              className={`voice-orb-status state-${orbState} ${orbState === 'disabled' || orbState === 'idle' ? 'visually-hidden' : ''}`}
               data-testid="voice-orb-status"
               data-orb-state={orbState}
+              aria-live="polite"
               title={`Assistant status: ${orbState}`}
             >
               {orbState}
@@ -949,7 +976,7 @@ export default function ChatPanel({
 
         <div className="messages-scroll" ref={messagesScrollRef} onScroll={handleScroll}>
           {!(!activeDoc && messages.length === 0) && (
-            <h1 className="visually-hidden">Workshop AI Chat</h1>
+            <h1 className="visually-hidden">PDFGPT Chat</h1>
           )}
           {!activeDoc && messages.length === 0 ? (
             <div className="empty-upload-state">

@@ -172,10 +172,37 @@ function AppWorkspace() {
   const [isAsking, setIsAsking] = useState(false);
   const [streamingDraft, setStreamingDraft] = useState('');
   const [useStreaming, setUseStreaming] = useState(false);
-  const [retrievalMode, setRetrievalMode] = useState('hybrid_rerank');
-  const [language, setLanguage] = useState('en');
-  const [responseLength, setResponseLength] = useState('balanced');
+  const isTestMode = typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+  const [retrievalMode, setRetrievalMode] = useState(() => {
+    if (!isTestMode && typeof window !== 'undefined') {
+      return window.localStorage.getItem('pdfgpt_retrieval_mode') || 'hybrid_rerank';
+    }
+    return 'hybrid_rerank';
+  });
+  const [language, setLanguage] = useState(() => {
+    if (!isTestMode && typeof window !== 'undefined') {
+      return window.localStorage.getItem('pdfgpt_chat_language') || 'en';
+    }
+    return 'en';
+  });
+  const [responseLength, setResponseLength] = useState(() => {
+    if (!isTestMode && typeof window !== 'undefined') {
+      return window.localStorage.getItem('pdfgpt_chat_length') || 'balanced';
+    }
+    return 'balanced';
+  });
   const [answerMode, setAnswerMode] = useState('default');
+
+  useEffect(() => {
+    if (isTestMode || typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem('pdfgpt_retrieval_mode', retrievalMode);
+      window.localStorage.setItem('pdfgpt_chat_language', language);
+      window.localStorage.setItem('pdfgpt_chat_length', responseLength);
+    } catch {
+      // ignore storage write failures
+    }
+  }, [isTestMode, retrievalMode, language, responseLength]);
   const [analyticsCache, setAnalyticsCache] = useState({
     data: null,
     workspaceKey: '',

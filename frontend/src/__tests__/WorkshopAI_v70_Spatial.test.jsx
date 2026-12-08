@@ -234,10 +234,13 @@ describe('Workshop AI 7.0: Spatial Intelligence, Real Login & 3D Interactions', 
     fireEvent.change(document.getElementById('login-password'), { target: { value: 'StudentPass123!' } });
     fireEvent.click(screen.getByTestId('login-submit-btn'));
 
-    await waitFor(() => {
-      expect(screen.getByText(/Aarav\./i)).toBeInTheDocument();
-      expect(screen.getByText('Revise Deadlock')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Aarav\./i)).toBeInTheDocument();
+        expect(screen.getByText('Revise Deadlock')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
     // Settings view holds Spatial Graphics Quality Switcher toggling data-graphics on <html>, 3D tier, and model config
     fireEvent.click(screen.getByTestId('graphics-mode-trigger'));

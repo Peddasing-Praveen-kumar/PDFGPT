@@ -14,6 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { fetchAnalytics } from '../api';
+import ProgressRing from './spatial/ProgressRing';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import { HybridCard, PaperGlassButton, SketchDot, Sticker, TimeToggle } from './ui/PaperGlass';
 
@@ -204,35 +205,18 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                 <h2>Flashcard Recall Coverage &amp; Next Actions</h2>
                 {fcData.length > 0 ? (
                   <div className="analytics-donut-row">
-                    <div className="analytics-donut-box relative" role="img" aria-label={`Flashcards reviewed ${data.flashcards_reviewed} of ${data.flashcards_total}`}>
-                      <ResponsiveContainer width="100%" height={190}>
-                        <PieChart>
-                          <Pie
-                            data={fcData}
-                            dataKey="value"
-                            nameKey="name"
-                            innerRadius={48}
-                            outerRadius={74}
-                            paddingAngle={4}
-                            stroke="#000000"
-                            strokeWidth={2}
-                            isAnimationActive={false}
-                          >
-                            {fcData.map((entry) => (
-                              <Cell key={entry.name} fill={entry.fill} />
-                            ))}
-                          </Pie>
-                          <Tooltip contentStyle={paperTooltipStyle} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                        <div className="relative rounded-xl border-2 border-black bg-white px-2.5 py-0.5 shadow-[2px_2px_0px_#000]">
-                          <span className="font-sketch text-base font-bold text-black">{reviewPct}%</span>
-                          <Sticker className="h-5 w-5 -top-2 -right-3 bg-[#FDF2F8]" rotate={18}>
-                            <span className="text-[10px] font-bold text-[#F472B6]">★</span>
-                          </Sticker>
-                        </div>
-                      </div>
+                    <div className="analytics-donut-box relative flex items-center justify-center" role="img" aria-label={`Flashcards reviewed ${data.flashcards_reviewed} of ${data.flashcards_total}`}>
+                      <ProgressRing
+                        percentage={reviewPct}
+                        size={146}
+                        strokeWidth={15}
+                        label="Flashcard recall coverage"
+                        sublabel="Reviewed"
+                        segments={[
+                          { label: 'Reviewed', count: data.flashcards_reviewed, color: '#60A5FA' },
+                          { label: 'Remaining', count: Math.max(0, data.flashcards_total - data.flashcards_reviewed), color: '#FACC15' },
+                        ]}
+                      />
                     </div>
                     <div className="chart-sr-summary">
                       {fcData.map((item) => (

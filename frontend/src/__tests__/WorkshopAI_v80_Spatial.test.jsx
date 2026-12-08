@@ -5,6 +5,9 @@ import App from '../App';
 import FlashcardsView from '../components/FlashcardsView';
 import QuizLabView from '../components/QuizLabView';
 import DocumentsView from '../components/DocumentsView';
+import OverviewDashboard from '../components/OverviewDashboard';
+import ChatPanel from '../components/ChatPanel';
+import ProgressRing from '../components/spatial/ProgressRing';
 import SettingsView from '../components/SettingsView';
 import { MotionPreferencesProvider } from '../components/spatial/MotionPreferences';
 
@@ -358,5 +361,112 @@ describe('Workshop AI 8.0: Spatial OS, Flicker-Free Metrics & Custom Generation 
     fireEvent.click(techSummary);
     expect(screen.getByText(/doc_ref_1/)).toBeInTheDocument();
     expect(screen.getByText(/abc123def456/)).toBeInTheDocument();
+  });
+
+  it('verifies PDFGPT branding, EN · Balanced popover Escape/outside-click, Overview masonry, and ProgressRing edge values', () => {
+    const onNavigate = vi.fn();
+    const onTriggerUpload = vi.fn();
+    const { unmount } = render(
+      <MotionPreferencesProvider>
+        <OverviewDashboard
+          activeDoc={null}
+          documents={[]}
+          analyticsData={{
+            documents_count: 0,
+            passages_count: 0,
+            recovery_sessions_count: 0,
+            recovery_completion_pct: 0,
+            average_quiz_score_pct: null,
+            flashcards_total: 0,
+            flashcards_reviewed: 0,
+            topic_performance: [],
+            adaptive_actions: [],
+            recent_recovery: [],
+          }}
+          onNavigate={onNavigate}
+          onTriggerUpload={onTriggerUpload}
+        />
+      </MotionPreferencesProvider>
+    );
+
+    expect(screen.getByText('Ask Your PDFs Anything.')).toBeInTheDocument();
+    expect(screen.getByText('No handouts yet. Upload your first document.')).toBeInTheDocument();
+    expect(document.querySelector('.haven-masonry-columns')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Live Voice Tutor/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Visual Lessons/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Workshop Recovery/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Concept Labs/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Upload$/i }));
+    expect(onTriggerUpload).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const { rerender, unmount: unmountRing } = render(
+      <MotionPreferencesProvider>
+        <ProgressRing percentage={0} label="Zero test" />
+      </MotionPreferencesProvider>
+    );
+    expect(screen.getByRole('img', { name: 'Zero test: 0%' })).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
+
+    rerender(
+      <MotionPreferencesProvider>
+        <ProgressRing percentage={100} label="Full test" />
+      </MotionPreferencesProvider>
+    );
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    rerender(
+      <MotionPreferencesProvider>
+        <ProgressRing percentage={null} label="Missing test" />
+      </MotionPreferencesProvider>
+    );
+    expect(screen.getByText('—')).toBeInTheDocument();
+    unmountRing();
+
+    const onChangeLanguage = vi.fn();
+    const onChangeResponseLength = vi.fn();
+    render(
+      <MotionPreferencesProvider>
+        <ChatPanel
+          activeDoc={null}
+          documents={[]}
+          messages={[]}
+          isAsking={false}
+          isUploading={false}
+          language="en"
+          onChangeLanguage={onChangeLanguage}
+          responseLength="balanced"
+          onChangeResponseLength={onChangeResponseLength}
+          retrievalMode="hybrid_rerank"
+          onChangeRetrievalMode={vi.fn()}
+          useStreaming={false}
+          onToggleStreaming={vi.fn()}
+          onAskQuestion={vi.fn()}
+          onUploadFile={vi.fn()}
+        />
+      </MotionPreferencesProvider>
+    );
+
+    const orbStatus = screen.getByTestId('voice-orb-status');
+    expect(orbStatus).toHaveAttribute('data-orb-state', 'disabled');
+    expect(orbStatus).toHaveClass('visually-hidden');
+
+    const trigger = screen.getByTestId('chat-options-trigger');
+    expect(trigger).toHaveTextContent('EN · Balanced');
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: /Chat and RAG options/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Answer language'), { target: { value: 'te' } });
+    expect(onChangeLanguage).toHaveBeenCalledWith('te');
+    fireEvent.click(screen.getByRole('button', { name: 'Concise' }));
+    expect(onChangeResponseLength).toHaveBeenCalledWith('concise');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Chat and RAG options/i })).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: /Chat and RAG options/i })).toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('dialog', { name: /Chat and RAG options/i })).not.toBeInTheDocument();
   });
 });

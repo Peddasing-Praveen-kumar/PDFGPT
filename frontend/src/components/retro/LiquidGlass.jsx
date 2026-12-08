@@ -400,8 +400,9 @@ export function StudioLearningLogo({ size = 28, showWordmark = true, compact = f
         <path d="M8 25.5L22.5 21L29 27.5L14.5 32L8 25.5Z" fill="#102344" />
       </svg>
       {showWordmark && (
-        <span className="retro-studio-brand-text">
-          <strong>Learning Studio</strong>
+        <span className="retro-studio-brand-text flex flex-col leading-tight">
+          <strong>PDF<span className="text-[#FF7918]">GPT</span></strong>
+          {!compact && <small className="text-[11px] font-semibold opacity-75">Ask Your PDFs Anything.</small>}
         </span>
       )}
     </span>

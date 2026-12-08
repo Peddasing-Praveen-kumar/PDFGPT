@@ -227,15 +227,15 @@ export default function FloatingNav({
             type="button"
             className="haven-brand-btn flex items-center gap-2.5"
             onClick={onOpenLanding}
-            aria-label="View Workshop AI landing tour"
-            title="View Workshop AI landing tour"
+            aria-label="View PDFGPT landing tour"
+            title="View PDFGPT landing tour"
           >
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-black bg-[#FACC15] shadow-[2px_2px_0px_#000]">
               <Sparkles className="h-4 w-4 text-black fill-white" />
             </span>
             {railExpanded && (
               <span className="font-[Fredoka] text-xl font-bold tracking-tight text-black dark:text-white leading-none">
-                workshop<span className="text-[#FF7918]">.</span>
+                PDF<span className="text-[#FF7918]">GPT</span>
               </span>
             )}
           </button>
@@ -542,7 +542,7 @@ export default function FloatingNav({
             aria-label="Open Studio Hub"
           >
             <span aria-hidden="true" className="font-[Fredoka] text-lg font-bold tracking-tight text-black dark:text-white">
-              workshop<span className="text-[#FF7918]">.</span>
+              PDF<span className="text-[#FF7918]">GPT</span>
             </span>
           </button>
 

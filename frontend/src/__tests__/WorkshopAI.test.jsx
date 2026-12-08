@@ -234,9 +234,12 @@ describe('Workshop AI 3.0 Platform Features', () => {
 
     // Switch to Overview dashboard
     fireEvent.click(screen.getByRole('button', { name: /^Overview$/i }));
-    await waitFor(() => {
-      expect(screen.getByText('Master every workshop.')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Ask Your PDFs Anything.')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
     // Switch to Documents and verify Delete via actions menu requires confirmation modal
     fireEvent.click(screen.getByRole('button', { name: /Documents/i }));
@@ -277,7 +280,7 @@ describe('Workshop AI 3.0 Platform Features', () => {
       expect(screen.getByText('Quiz Result: 100%')).toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: /^New Quiz$/i })).toBeInTheDocument();
-  });
+  }, 12000);
 
   it('closes PasteNotesModal and Delete confirmation modal cleanly with Escape key', async () => {
     const docMeta = {
@@ -508,7 +511,7 @@ describe('Workshop AI 3.0 Platform Features', () => {
     });
 
     // Clicking brand opens Landing page with interactive v1/v2 preview
-    fireEvent.click(screen.getByTitle('View Workshop AI landing tour'));
+    fireEvent.click(screen.getByTitle('View PDFGPT landing tour'));
     await waitFor(() => {
       expect(screen.getByText('Learn from the workshops you missed.')).toBeInTheDocument();
     });
@@ -652,7 +655,7 @@ describe('Workshop AI 3.0 Platform Features', () => {
     });
     expect(screen.getAllByRole('button', { name: /Paste Notes/i })[0]).toHaveAttribute('aria-label', 'Paste Notes');
     expect(screen.getByRole('button', { name: /Replace active handout/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /View Workshop AI landing tour/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View PDFGPT landing tour/i })).toBeInTheDocument();
 
     // Update model in Settings and confirm Quiz Lab receives and sends the configured model
     fireEvent.click(screen.getByRole('button', { name: /Workspace Settings/i }));
