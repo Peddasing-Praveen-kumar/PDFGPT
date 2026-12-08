@@ -80,13 +80,13 @@ export default function CinematicIntro({
       const cy = h * 0.5;
       const baseR = Math.min(w, h) * 0.24;
 
-      ctx.fillStyle = '#000000';
+      ctx.fillStyle = '#FAF4EC';
       ctx.fillRect(0, 0, w, h);
 
       const grad = ctx.createRadialGradient(cx, cy * 0.94, baseR * 0.08, cx, cy, baseR * 2.2);
-      grad.addColorStop(0, 'rgba(249, 115, 22, 0.24)');
-      grad.addColorStop(0.42, 'rgba(194, 65, 12, 0.08)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(0, 'rgba(249, 115, 22, 0.22)');
+      grad.addColorStop(0.45, 'rgba(253, 186, 116, 0.24)');
+      grad.addColorStop(1, 'rgba(250, 244, 236, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
@@ -95,7 +95,7 @@ export default function CinematicIntro({
       for (let i = 0; i < 3; i += 1) {
         ctx.save();
         ctx.rotate(t * (0.35 + i * 0.14) * (i % 2 === 0 ? 1 : -1));
-        ctx.strokeStyle = i === 1 ? 'rgba(249, 115, 22, 0.55)' : 'rgba(244, 242, 239, 0.18)';
+        ctx.strokeStyle = i === 1 ? 'rgba(234, 88, 12, 0.65)' : 'rgba(28, 25, 23, 0.20)';
         ctx.lineWidth = Math.max(1, w / 960);
         ctx.beginPath();
         ctx.ellipse(0, 0, baseR * (0.76 + i * 0.2), baseR * (0.32 + i * 0.14), 0, 0, Math.PI * 2);

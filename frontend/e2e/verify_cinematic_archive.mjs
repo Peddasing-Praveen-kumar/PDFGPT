@@ -199,7 +199,11 @@ async function run() {
     const splashLoc = page.getByTestId('archive-splash');
     audit.splashShown = await splashLoc.waitFor({ state: 'visible', timeout: 4000 }).then(() => true).catch(() => false);
     if (audit.splashShown) {
-      await page.waitForTimeout(260);
+      await page.waitForFunction(() => {
+        const mark = document.querySelector('.archive-splash-mark');
+        const sp = document.querySelector('[data-testid="archive-splash"]');
+        return !sp || sp.classList.contains('out') || (mark && Number(getComputedStyle(mark).opacity || 0) >= 0.85);
+      }, null, { timeout: 1100 }).catch(() => {});
       await page.screenshot({ path: path.join(SHOTS_DIR, '03_after_splash_1366.png') });
     }
     await splashLoc.waitFor({ state: 'detached', timeout: 9500 }).catch(() => {});
@@ -242,6 +246,7 @@ async function run() {
         maxY: Math.round(Math.max(...ys)),
         distinctDims: new Set(dims.map((d) => d.toFixed(2))).size,
         bgColor: stage ? getComputedStyle(stage).backgroundColor : null,
+        headlineColor: h1 ? getComputedStyle(h1).color : null,
         headlineFont: h1 ? getComputedStyle(h1).fontFamily : null,
         headlineWeight: h1 ? getComputedStyle(h1).fontWeight : null,
       };
@@ -282,7 +287,7 @@ async function run() {
     // 4. Test Grid Toggle (#archive-grid) + Escape
     const gridBtn = page.getByTestId('archive-grid-btn');
     await gridBtn.click();
-    await page.waitForTimeout(520);
+    await page.waitForTimeout(620);
     audit.interactions.gridOpened = await page.evaluate(() => document.body.classList.contains('archive-gridview'));
     await page.screenshot({ path: path.join(SHOTS_DIR, '07_after_explorer_grid_1366.png') });
 
@@ -438,8 +443,15 @@ async function run() {
     if (sphereState.cardCount !== 21 || sphereState.minZ >= -80 || sphereState.maxZ <= 80 || sphereState.minY >= -80 || sphereState.maxY <= 80) {
       throw new Error(`Fibonacci sphere distribution check failed: ${JSON.stringify(sphereState)}`);
     }
-    if (sphereState.bgColor !== 'rgb(0, 0, 0)' || !sphereState.headlineFont?.includes('Playfair Display')) {
+    if (
+      sphereState.bgColor !== 'rgb(250, 244, 236)' ||
+      sphereState.headlineColor !== 'rgb(22, 21, 20)' ||
+      !sphereState.headlineFont?.includes('Playfair Display')
+    ) {
       throw new Error(`Archive visual ground/font check failed: ${JSON.stringify(sphereState)}`);
+    }
+    if (audit.interactions.menuOpened.bg !== 'rgb(255, 246, 235)') {
+      throw new Error(`Archive menu bright palette check failed: ${JSON.stringify(audit.interactions.menuOpened)}`);
     }
     if (audit.interactions.scrollRestoredAfterExit.hasArchiveClass || audit.interactions.scrollRestoredAfterExit.rootOverflow === 'hidden') {
       throw new Error(`Stale scroll lock remained after leaving Archive: ${JSON.stringify(audit.interactions.scrollRestoredAfterExit)}`);

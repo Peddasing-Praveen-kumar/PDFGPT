@@ -31,174 +31,188 @@ function escapeXml(str = '') {
     .replace(/'/g, '&apos;');
 }
 
-function motifArtworkPaths(motif, idx) {
-  const accent = idx % 2 === 0 ? '#F97316' : '#FFB86B';
+function motifArtworkPaths(motif, idx, isLight = false) {
+  const accent = isLight ? (idx % 2 === 0 ? '#F97316' : '#EA580C') : idx % 2 === 0 ? '#F97316' : '#FFB86B';
+  const strokePrimary = isLight ? '#1C1917' : '#F4F2EF';
+  const strokeMuted = isLight ? '#78716C' : '#8C8783';
+  const cardBg = isLight ? '#FFFFFF' : '#0B0B0B';
+  const cardBgAlt = isLight ? '#FFF8F0' : '#111111';
+  const cardBgSoft = isLight ? '#FFEDD5' : '#18120C';
+  const softLine = isLight ? 'rgba(28, 25, 23, 0.22)' : 'rgba(244, 242, 239, 0.34)';
+  const faintFill = isLight ? 'rgba(28, 25, 23, 0.10)' : 'rgba(244, 242, 239, 0.16)';
   switch (motif) {
     case 'collection':
       return `
         <g transform="translate(260 175)">
-          <rect x="-120" y="-82" width="144" height="176" rx="4" fill="#121212" stroke="#F4F2EF" stroke-opacity="0.28"/>
-          <rect x="-56" y="-96" width="144" height="176" rx="4" fill="#0B0B0B" stroke="${accent}" stroke-opacity="0.8"/>
-          <line x1="-28" y1="-48" x2="54" y2="-48" stroke="#F4F2EF" stroke-opacity="0.7" stroke-width="2"/>
-          <line x1="-28" y1="-22" x2="38" y2="-22" stroke="#8C8783" stroke-width="1.5"/>
-          <circle cx="38" cy="34" r="24" fill="none" stroke="${accent}" stroke-width="2"/>
+          <rect x="-120" y="-82" width="144" height="176" rx="6" fill="${cardBgAlt}" stroke="${strokePrimary}" stroke-opacity="0.28"/>
+          <rect x="-56" y="-96" width="144" height="176" rx="6" fill="${cardBg}" stroke="${accent}" stroke-width="2" stroke-opacity="0.88"/>
+          <line x1="-28" y1="-48" x2="54" y2="-48" stroke="${strokePrimary}" stroke-opacity="0.78" stroke-width="2.2"/>
+          <line x1="-28" y1="-22" x2="38" y2="-22" stroke="${strokeMuted}" stroke-width="1.6"/>
+          <circle cx="38" cy="34" r="24" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2.2"/>
           <circle cx="38" cy="34" r="7" fill="${accent}"/>
         </g>`;
     case 'notebook':
       return `
         <g transform="translate(260 185)">
-          <rect x="-132" y="-96" width="264" height="192" rx="4" fill="#0F0F0E" stroke="rgba(244,242,239,0.28)"/>
-          <line x1="-18" y1="-96" x2="-18" y2="96" stroke="${accent}" stroke-width="1.5"/>
-          <line x1="-98" y1="-44" x2="-40" y2="-44" stroke="#F4F2EF" stroke-opacity="0.72" stroke-width="2"/>
-          <line x1="-98" y1="-16" x2="-46" y2="-16" stroke="#8C8783" stroke-width="1.4"/>
-          <line x1="12" y1="-44" x2="98" y2="-44" stroke="#F4F2EF" stroke-opacity="0.85" stroke-width="2"/>
-          <line x1="12" y1="-16" x2="86" y2="-16" stroke="#8C8783" stroke-width="1.4"/>
-          <line x1="12" y1="12" x2="72" y2="12" stroke="#8C8783" stroke-width="1.4"/>
-          <circle cx="76" cy="52" r="14" fill="none" stroke="${accent}" stroke-width="1.8"/>
+          <rect x="-132" y="-96" width="264" height="192" rx="6" fill="${cardBg}" stroke="${softLine}" stroke-width="1.6"/>
+          <line x1="-18" y1="-96" x2="-18" y2="96" stroke="${accent}" stroke-width="1.8"/>
+          <line x1="-98" y1="-44" x2="-40" y2="-44" stroke="${strokePrimary}" stroke-opacity="0.75" stroke-width="2"/>
+          <line x1="-98" y1="-16" x2="-46" y2="-16" stroke="${strokeMuted}" stroke-width="1.5"/>
+          <line x1="12" y1="-44" x2="98" y2="-44" stroke="${strokePrimary}" stroke-opacity="0.88" stroke-width="2"/>
+          <line x1="12" y1="-16" x2="86" y2="-16" stroke="${strokeMuted}" stroke-width="1.5"/>
+          <line x1="12" y1="12" x2="72" y2="12" stroke="${strokeMuted}" stroke-width="1.5"/>
+          <circle cx="76" cy="52" r="14" fill="${cardBgSoft}" stroke="${accent}" stroke-width="1.8"/>
         </g>`;
     case 'computer':
       return `
         <g transform="translate(260 182)">
-          <rect x="-152" y="-96" width="304" height="186" rx="6" fill="#0B0B0B" stroke="rgba(244,242,239,0.34)"/>
-          <line x1="-152" y1="-64" x2="152" y2="-64" stroke="rgba(244,242,239,0.18)"/>
-          <circle cx="-132" cy="-80" r="3" fill="${accent}"/>
-          <rect x="-126" y="-40" width="164" height="14" rx="2" fill="${accent}" fill-opacity="0.22" stroke="${accent}" stroke-opacity="0.7"/>
-          <rect x="-126" y="-12" width="132" height="10" rx="2" fill="#F4F2EF" fill-opacity="0.16"/>
-          <rect x="-126" y="10" width="188" height="10" rx="2" fill="#F4F2EF" fill-opacity="0.12"/>
-          <rect x="64" y="-40" width="66" height="92" rx="4" fill="#141413" stroke="rgba(244,242,239,0.22)"/>
+          <rect x="-152" y="-96" width="304" height="186" rx="8" fill="${cardBg}" stroke="${softLine}" stroke-width="1.6"/>
+          <line x1="-152" y1="-64" x2="152" y2="-64" stroke="${softLine}"/>
+          <circle cx="-132" cy="-80" r="3.5" fill="${accent}"/>
+          <rect x="-126" y="-40" width="164" height="14" rx="3" fill="${accent}" fill-opacity="0.22" stroke="${accent}" stroke-opacity="0.8"/>
+          <rect x="-126" y="-12" width="132" height="10" rx="2" fill="${faintFill}"/>
+          <rect x="-126" y="10" width="188" height="10" rx="2" fill="${faintFill}"/>
+          <rect x="64" y="-40" width="66" height="92" rx="4" fill="${cardBgAlt}" stroke="${softLine}"/>
         </g>`;
     case 'quiz':
       return `
         <g transform="translate(260 182)">
-          <rect x="-136" y="-90" width="124" height="78" rx="4" fill="#111" stroke="rgba(244,242,239,0.28)"/>
-          <rect x="12" y="-90" width="124" height="78" rx="4" fill="#18120C" stroke="${accent}"/>
-          <rect x="-136" y="10" width="124" height="78" rx="4" fill="#111" stroke="rgba(244,242,239,0.22)"/>
-          <rect x="12" y="10" width="124" height="78" rx="4" fill="#111" stroke="rgba(244,242,239,0.22)"/>
-          <path d="M58 -52 L70 -40 L94 -64" fill="none" stroke="${accent}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="-136" y="-90" width="124" height="78" rx="6" fill="${cardBgAlt}" stroke="${softLine}"/>
+          <rect x="12" y="-90" width="124" height="78" rx="6" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2"/>
+          <rect x="-136" y="10" width="124" height="78" rx="6" fill="${cardBgAlt}" stroke="${softLine}"/>
+          <rect x="12" y="10" width="124" height="78" rx="6" fill="${cardBgAlt}" stroke="${softLine}"/>
+          <path d="M58 -52 L70 -40 L94 -64" fill="none" stroke="${accent}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
         </g>`;
     case 'flashcards':
       return `
         <g transform="translate(260 185)">
-          <rect x="-112" y="-76" width="224" height="144" rx="6" transform="rotate(-7)" fill="#0E0E0E" stroke="rgba(244,242,239,0.24)"/>
-          <rect x="-112" y="-76" width="224" height="144" rx="6" transform="rotate(4)" fill="#131110" stroke="rgba(244,242,239,0.36)"/>
-          <rect x="-106" y="-70" width="212" height="138" rx="6" fill="#0B0B0B" stroke="${accent}"/>
-          <line x1="-68" y1="-14" x2="68" y2="-14" stroke="#F4F2EF" stroke-width="2" stroke-opacity="0.8"/>
-          <line x1="-42" y1="16" x2="42" y2="16" stroke="${accent}" stroke-width="2"/>
+          <rect x="-112" y="-76" width="224" height="144" rx="8" transform="rotate(-7)" fill="${cardBgAlt}" stroke="${softLine}"/>
+          <rect x="-112" y="-76" width="224" height="144" rx="8" transform="rotate(4)" fill="${cardBg}" stroke="${softLine}"/>
+          <rect x="-106" y="-70" width="212" height="138" rx="8" fill="${cardBg}" stroke="${accent}" stroke-width="2"/>
+          <line x1="-68" y1="-14" x2="68" y2="-14" stroke="${strokePrimary}" stroke-width="2.2" stroke-opacity="0.84"/>
+          <line x1="-42" y1="16" x2="42" y2="16" stroke="${accent}" stroke-width="2.4"/>
         </g>`;
     case 'mindmap':
       return `
         <g transform="translate(260 182)">
-          <line x1="0" y1="0" x2="-112" y2="-68" stroke="rgba(244,242,239,0.34)" stroke-width="1.5"/>
-          <line x1="0" y1="0" x2="118" y2="-56" stroke="${accent}" stroke-width="1.8"/>
-          <line x1="0" y1="0" x2="-96" y2="72" stroke="rgba(244,242,239,0.34)" stroke-width="1.5"/>
-          <line x1="0" y1="0" x2="108" y2="66" stroke="rgba(244,242,239,0.34)" stroke-width="1.5"/>
-          <circle cx="0" cy="0" r="28" fill="#18120C" stroke="${accent}" stroke-width="2.2"/>
-          <circle cx="-112" cy="-68" r="16" fill="#0B0B0B" stroke="#F4F2EF" stroke-opacity="0.55"/>
-          <circle cx="118" cy="-56" r="18" fill="#0B0B0B" stroke="${accent}"/>
-          <circle cx="-96" cy="72" r="15" fill="#0B0B0B" stroke="#F4F2EF" stroke-opacity="0.55"/>
-          <circle cx="108" cy="66" r="15" fill="#0B0B0B" stroke="#F4F2EF" stroke-opacity="0.55"/>
+          <line x1="0" y1="0" x2="-112" y2="-68" stroke="${softLine}" stroke-width="1.6"/>
+          <line x1="0" y1="0" x2="118" y2="-56" stroke="${accent}" stroke-width="2"/>
+          <line x1="0" y1="0" x2="-96" y2="72" stroke="${softLine}" stroke-width="1.6"/>
+          <line x1="0" y1="0" x2="108" y2="66" stroke="${softLine}" stroke-width="1.6"/>
+          <circle cx="0" cy="0" r="28" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2.4"/>
+          <circle cx="-112" cy="-68" r="16" fill="${cardBg}" stroke="${strokePrimary}" stroke-opacity="0.55" stroke-width="1.5"/>
+          <circle cx="118" cy="-56" r="18" fill="${cardBg}" stroke="${accent}" stroke-width="2"/>
+          <circle cx="-96" cy="72" r="15" fill="${cardBg}" stroke="${strokePrimary}" stroke-opacity="0.55" stroke-width="1.5"/>
+          <circle cx="108" cy="66" r="15" fill="${cardBg}" stroke="${strokePrimary}" stroke-opacity="0.55" stroke-width="1.5"/>
         </g>`;
     case 'waveform':
       return `
         <g transform="translate(260 184)">
-          <circle cx="0" cy="0" r="66" fill="none" stroke="${accent}" stroke-width="1.8" stroke-opacity="0.8"/>
-          <circle cx="0" cy="0" r="46" fill="#140D08" stroke="rgba(244,242,239,0.4)"/>
+          <circle cx="0" cy="0" r="66" fill="none" stroke="${accent}" stroke-width="2" stroke-opacity="0.85"/>
+          <circle cx="0" cy="0" r="46" fill="${cardBgSoft}" stroke="${softLine}"/>
           ${[-110, -90, -70, 70, 90, 110]
             .map(
               (x, k) =>
-                `<line x1="${x}" y1="${-22 - (k % 3) * 14}" x2="${x}" y2="${22 + (k % 3) * 14}" stroke="${k % 2 ? accent : '#F4F2EF'}" stroke-width="2.2" stroke-linecap="round"/>`
+                `<line x1="${x}" y1="${-22 - (k % 3) * 14}" x2="${x}" y2="${22 + (k % 3) * 14}" stroke="${k % 2 ? accent : strokePrimary}" stroke-width="2.4" stroke-linecap="round"/>`
             )
             .join('')}
         </g>`;
     case 'analytics':
       return `
         <g transform="translate(260 220)">
-          <line x1="-130" y1="36" x2="130" y2="36" stroke="rgba(244,242,239,0.28)"/>
-          <rect x="-112" y="-24" width="28" height="60" rx="2" fill="rgba(244,242,239,0.16)"/>
-          <rect x="-62" y="-58" width="28" height="94" rx="2" fill="rgba(244,242,239,0.24)"/>
-          <rect x="-12" y="-110" width="28" height="146" rx="2" fill="${accent}"/>
-          <rect x="38" y="-76" width="28" height="112" rx="2" fill="rgba(244,242,239,0.28)"/>
-          <rect x="88" y="-44" width="28" height="80" rx="2" fill="rgba(244,242,239,0.18)"/>
+          <line x1="-130" y1="36" x2="130" y2="36" stroke="${softLine}"/>
+          <rect x="-112" y="-24" width="28" height="60" rx="3" fill="${faintFill}"/>
+          <rect x="-62" y="-58" width="28" height="94" rx="3" fill="${faintFill}" stroke="${softLine}"/>
+          <rect x="-12" y="-110" width="28" height="146" rx="3" fill="${accent}"/>
+          <rect x="38" y="-76" width="28" height="112" rx="3" fill="${faintFill}" stroke="${softLine}"/>
+          <rect x="88" y="-44" width="28" height="80" rx="3" fill="${faintFill}"/>
         </g>`;
     case 'timeline':
       return `
         <g transform="translate(260 182)">
-          <line x1="-130" y1="0" x2="130" y2="0" stroke="rgba(244,242,239,0.28)" stroke-width="1.5"/>
-          <line x1="-130" y1="0" x2="40" y2="0" stroke="${accent}" stroke-width="2.4"/>
-          <circle cx="-110" cy="0" r="14" fill="#18120C" stroke="${accent}" stroke-width="2"/>
-          <circle cx="-35" cy="0" r="16" fill="#0B0B0B" stroke="${accent}" stroke-width="2"/>
+          <line x1="-130" y1="0" x2="130" y2="0" stroke="${softLine}" stroke-width="1.8"/>
+          <line x1="-130" y1="0" x2="40" y2="0" stroke="${accent}" stroke-width="2.8"/>
+          <circle cx="-110" cy="0" r="14" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2"/>
+          <circle cx="-35" cy="0" r="16" fill="${cardBg}" stroke="${accent}" stroke-width="2"/>
           <circle cx="40" cy="0" r="18" fill="${accent}"/>
-          <circle cx="112" cy="0" r="12" fill="#0B0B0B" stroke="rgba(244,242,239,0.4)" stroke-width="1.5"/>
+          <circle cx="112" cy="0" r="12" fill="${cardBg}" stroke="${softLine}" stroke-width="1.8"/>
         </g>`;
     case 'diagrams':
       return `
         <g transform="translate(260 182)">
-          <rect x="-140" y="-70" width="90" height="58" rx="4" fill="#111" stroke="#F4F2EF" stroke-opacity="0.45"/>
-          <rect x="50" y="-70" width="90" height="58" rx="4" fill="#140D08" stroke="${accent}"/>
-          <rect x="-45" y="24" width="90" height="58" rx="4" fill="#111" stroke="rgba(244,242,239,0.34)"/>
-          <path d="M-50 -41 L50 -41 M95 -12 L0 24 M-95 -12 L0 24" fill="none" stroke="${accent}" stroke-width="1.6" stroke-dasharray="4 4"/>
+          <rect x="-140" y="-70" width="90" height="58" rx="6" fill="${cardBg}" stroke="${strokePrimary}" stroke-opacity="0.45"/>
+          <rect x="50" y="-70" width="90" height="58" rx="6" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2"/>
+          <rect x="-45" y="24" width="90" height="58" rx="6" fill="${cardBg}" stroke="${softLine}"/>
+          <path d="M-50 -41 L50 -41 M95 -12 L0 24 M-95 -12 L0 24" fill="none" stroke="${accent}" stroke-width="1.8" stroke-dasharray="4 4"/>
         </g>`;
     case 'progress':
       return `
         <g transform="translate(260 184)">
-          <circle cx="0" cy="0" r="78" fill="none" stroke="rgba(244,242,239,0.16)" stroke-width="8"/>
-          <circle cx="0" cy="0" r="78" fill="none" stroke="${accent}" stroke-width="8" stroke-dasharray="330 490" transform="rotate(-90)"/>
-          <circle cx="0" cy="0" r="46" fill="none" stroke="rgba(244,242,239,0.28)" stroke-width="1.4"/>
+          <circle cx="0" cy="0" r="78" fill="none" stroke="${faintFill}" stroke-width="9"/>
+          <circle cx="0" cy="0" r="78" fill="none" stroke="${accent}" stroke-width="9" stroke-dasharray="330 490" transform="rotate(-90)"/>
+          <circle cx="0" cy="0" r="46" fill="none" stroke="${softLine}" stroke-width="1.5"/>
           <circle cx="0" cy="0" r="10" fill="${accent}"/>
         </g>`;
     case 'evidence':
       return `
         <g transform="translate(260 182)">
-          <rect x="-126" y="-88" width="252" height="176" rx="6" fill="#0E0E0D" stroke="rgba(244,242,239,0.3)"/>
-          <path d="M-86 -28 L-68 -10 L-36 -42" fill="none" stroke="${accent}" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="-10" y1="-26" x2="88" y2="-26" stroke="#F4F2EF" stroke-width="2" stroke-opacity="0.72"/>
-          <rect x="-86" y="18" width="174" height="34" rx="4" fill="#1A120C" stroke="${accent}" stroke-opacity="0.65"/>
+          <rect x="-126" y="-88" width="252" height="176" rx="8" fill="${cardBg}" stroke="${softLine}"/>
+          <path d="M-86 -28 L-68 -10 L-36 -42" fill="none" stroke="${accent}" stroke-width="2.8" stroke-linecap="round"/>
+          <line x1="-10" y1="-26" x2="88" y2="-26" stroke="${strokePrimary}" stroke-width="2" stroke-opacity="0.78"/>
+          <rect x="-86" y="18" width="174" height="34" rx="6" fill="${cardBgSoft}" stroke="${accent}" stroke-opacity="0.72"/>
         </g>`;
     case 'research':
       return `
         <g transform="translate(260 182)">
-          <circle cx="-18" cy="-12" r="56" fill="none" stroke="${accent}" stroke-width="2.2"/>
-          <circle cx="-18" cy="-12" r="24" fill="none" stroke="rgba(244,242,239,0.35)" stroke-width="1.4"/>
-          <line x1="22" y1="28" x2="84" y2="84" stroke="${accent}" stroke-width="3.6" stroke-linecap="round"/>
-          <line x1="-130" y1="-64" x2="-92" y2="-64" stroke="rgba(244,242,239,0.3)" stroke-width="2"/>
-          <line x1="-130" y1="42" x2="-96" y2="42" stroke="rgba(244,242,239,0.3)" stroke-width="2"/>
+          <circle cx="-18" cy="-12" r="56" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2.4"/>
+          <circle cx="-18" cy="-12" r="24" fill="${cardBg}" stroke="${softLine}" stroke-width="1.5"/>
+          <line x1="22" y1="28" x2="84" y2="84" stroke="${accent}" stroke-width="3.8" stroke-linecap="round"/>
+          <line x1="-130" y1="-64" x2="-92" y2="-64" stroke="${softLine}" stroke-width="2"/>
+          <line x1="-130" y1="42" x2="-96" y2="42" stroke="${softLine}" stroke-width="2"/>
         </g>`;
     case 'portrait':
       return `
         <g transform="translate(260 230)">
-          <rect x="-110" y="-154" width="220" height="308" rx="4" fill="#10100F" stroke="rgba(244,242,239,0.28)"/>
-          <circle cx="0" cy="-26" r="56" fill="none" stroke="${accent}" stroke-width="1.8"/>
-          <circle cx="0" cy="-26" r="24" fill="${accent}" fill-opacity="0.88"/>
-          <line x1="-68" y1="68" x2="68" y2="68" stroke="#F4F2EF" stroke-opacity="0.72" stroke-width="1.6"/>
-          <line x1="-46" y1="94" x2="46" y2="94" stroke="#8C8783" stroke-width="1.4"/>
+          <rect x="-110" y="-154" width="220" height="308" rx="6" fill="${cardBg}" stroke="${softLine}"/>
+          <circle cx="0" cy="-26" r="56" fill="${cardBgSoft}" stroke="${accent}" stroke-width="2"/>
+          <circle cx="0" cy="-26" r="24" fill="${accent}" fill-opacity="0.92"/>
+          <line x1="-68" y1="68" x2="68" y2="68" stroke="${strokePrimary}" stroke-opacity="0.78" stroke-width="1.8"/>
+          <line x1="-46" y1="94" x2="46" y2="94" stroke="${strokeMuted}" stroke-width="1.5"/>
         </g>`;
     default:
       return `
         <g transform="translate(260 184)">
-          <circle cx="0" cy="0" r="88" fill="none" stroke="rgba(244,242,239,0.24)" stroke-width="1.2"/>
-          <ellipse cx="0" cy="0" rx="118" ry="42" transform="rotate(-24)" fill="none" stroke="${accent}" stroke-width="1.8"/>
-          <ellipse cx="0" cy="0" rx="118" ry="42" transform="rotate(24)" fill="none" stroke="rgba(244,242,239,0.45)" stroke-width="1.2"/>
-          <circle cx="0" cy="0" r="26" fill="${accent}" fill-opacity="0.9"/>
+          <circle cx="0" cy="0" r="88" fill="none" stroke="${softLine}" stroke-width="1.4"/>
+          <ellipse cx="0" cy="0" rx="118" ry="42" transform="rotate(-24)" fill="none" stroke="${accent}" stroke-width="2"/>
+          <ellipse cx="0" cy="0" rx="118" ry="42" transform="rotate(24)" fill="none" stroke="${strokePrimary}" stroke-opacity="0.48" stroke-width="1.4"/>
+          <circle cx="0" cy="0" r="26" fill="${accent}" fill-opacity="0.94"/>
         </g>`;
   }
 }
 
-export function createEditorialSvgDataUrl({ motif = 'sculpture', tall = false, index = 0 }) {
+export function createEditorialSvgDataUrl({ motif = 'sculpture', tall = false, index = 0, theme = 'dark' }) {
+  const isLight = theme === 'light';
   const width = tall ? 520 : 540;
   const height = tall ? 650 : 360;
   const cy = tall ? 320 : 184;
+  const gradStops = isLight
+    ? `<stop offset="0%" stop-color="#FFFFFF"/>
+       <stop offset="58%" stop-color="#FFF7ED"/>
+       <stop offset="100%" stop-color="#FFEAD5"/>`
+    : `<stop offset="0%" stop-color="#221308"/>
+       <stop offset="56%" stop-color="#0B0B0B"/>
+       <stop offset="100%" stop-color="#040404"/>`;
+  const frameStroke = isLight ? 'rgba(28,25,23,0.12)' : 'rgba(244,242,239,0.14)';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <defs>
       <radialGradient id="g${index}" cx="50%" cy="46%" r="58%">
-        <stop offset="0%" stop-color="#221308"/>
-        <stop offset="56%" stop-color="#0B0B0B"/>
-        <stop offset="100%" stop-color="#040404"/>
+        ${gradStops}
       </radialGradient>
     </defs>
     <rect width="${width}" height="${height}" fill="url(#g${index})"/>
-    <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="rgba(244,242,239,0.14)"/>
+    <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${frameStroke}"/>
     <g transform="translate(${width / 2 - 260} ${cy - 182})">
-      ${motifArtworkPaths(motif, index)}
+      ${motifArtworkPaths(motif, index, isLight)}
     </g>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -390,6 +404,7 @@ export function buildArchiveItems({ documents = [], features = {}, referenceGeom
       motif: item.motif,
       tall: isPortraitCard,
       index: idx,
+      theme: 'light',
     });
     return {
       ...item,
@@ -407,4 +422,5 @@ export const ARCHIVE_EMBLEM_SVG_URL = createEditorialSvgDataUrl({
   motif: 'sculpture',
   tall: false,
   index: 99,
+  theme: 'light',
 });
