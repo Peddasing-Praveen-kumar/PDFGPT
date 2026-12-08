@@ -16,6 +16,8 @@ import {
 import { generateStructuredLesson } from '../../api';
 import { useSpeechSynthesis } from '../../utils/speechController';
 import VisualExplanationRenderer from '../visuals/VisualExplanationRenderer';
+import StudioEditorialBanner from '../retro/StudioEditorialBanner';
+import LiquidWaveButton from '../retro/LiquidWaveButton';
 
 const QUICK_TOPICS = [
   { label: 'OS Deadlock', topic: 'Operating System Deadlock and Circular Wait', hint: 'os_deadlock' },
@@ -270,10 +272,16 @@ export default function LessonPlayer({
             <option value="intermediate">Intermediate</option>
             <option value="exam">Exam Prep</option>
           </select>
-          <button type="submit" className="primary-btn" disabled={loading} data-testid="generate-lesson-btn">
-            {loading ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
-            {loading ? 'Synthesizing...' : 'Build Visual Lesson'}
-          </button>
+          <LiquidWaveButton
+            type="submit"
+            disabled={loading}
+            loading={loading}
+            initialLabel="Build Visual Lesson"
+            hoverLabel="Explore Topic"
+            loadingLabel="Synthesizing..."
+            icon={<Sparkles size={15} />}
+            data-testid="generate-lesson-btn"
+          />
         </form>
       </div>
 
@@ -445,14 +453,13 @@ export default function LessonPlayer({
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <h1>Visual Lesson Studio</h1>
-            <p className="muted-sm">
-              Synchronized diagrams with OS deadlock simulators, TCP packet timelines, and database checkpoints
-            </p>
-          </div>
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="Visual Lesson"
+          titleAccent="Studio"
+          description="Explore concepts with narrated diagrams, one step at a time."
+          illustration="lessons"
+          compact={Boolean(lesson)}
+        />
         {body}
       </div>
     </div>

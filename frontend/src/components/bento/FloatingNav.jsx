@@ -36,6 +36,8 @@ import {
   X,
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
+import LiquidWaveButton from '../retro/LiquidWaveButton';
+import { GlassButton, StudioLearningLogo } from '../retro/LiquidGlass';
 import {
   GRAPHICS_MODES,
   MotionIcon,
@@ -375,40 +377,6 @@ export default function FloatingNav({
             )}
           </div>
 
-          <button
-            type="button"
-            className={`haven-rail-item ${activeView === 'flashcards' ? 'active' : ''}`}
-            onClick={() => handleSelectNav('flashcards')}
-            aria-label="Flashcards"
-            title="Flashcards & Spaced Recall"
-            aria-current={activeView === 'flashcards' ? 'page' : undefined}
-          >
-            {activeView === 'flashcards' && (
-              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-            )}
-            <span className="haven-rail-icon-box">
-              <Layers size={18} strokeWidth={1.65} />
-            </span>
-            {railExpanded && <span className="haven-rail-label">Flashcards</span>}
-          </button>
-
-          <button
-            type="button"
-            className={`haven-rail-item ${activeView === 'mindmap' ? 'active' : ''}`}
-            onClick={() => handleSelectNav('mindmap')}
-            aria-label="Mind Maps"
-            title="Concept Mind Maps"
-            aria-current={activeView === 'mindmap' ? 'page' : undefined}
-          >
-            {activeView === 'mindmap' && (
-              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-            )}
-            <span className="haven-rail-icon-box">
-              <GitBranch size={18} strokeWidth={1.65} />
-            </span>
-            {railExpanded && <span className="haven-rail-label">Mind Maps</span>}
-          </button>
-
           <div className="haven-rail-popover-wrap" ref={insightsWrapperRef}>
             <button
               type="button"
@@ -639,13 +607,13 @@ export default function FloatingNav({
         </div>
       </aside>
 
-      {/* Top Utility Bar inside Right Main Workspace Column */}
-      <header className="haven-top-utility">
+      {/* Floating Liquid-Glass StudioToolbar */}
+      <header className="haven-top-utility retro-studio-toolbar retro-glass" data-testid="studio-toolbar">
         <div className="haven-utility-left">
           <button
             ref={mobileToggleRef}
             type="button"
-            className="icon-pill-btn mobile-nav-trigger"
+            className="icon-pill-btn mobile-nav-trigger retro-glass-icon-btn"
             onClick={() => setMobileMenuOpen((o) => !o)}
             aria-expanded={mobileMenuOpen}
             aria-label="Open navigation menu"
@@ -653,12 +621,20 @@ export default function FloatingNav({
             <Menu size={18} />
           </button>
 
-          <span className="mobile-brand-mini">
-            <WorkshopLogo size={24} showWordmark={false} />
-          </span>
+          <button
+            type="button"
+            className="retro-toolbar-brand-btn"
+            onClick={() => handleSelectNav('studio_hub')}
+            title="Open Studio Hub"
+            aria-label="Open Studio Hub"
+          >
+            <span aria-hidden="true">
+              <StudioLearningLogo size={26} showWordmark />
+            </span>
+          </button>
 
           <div
-            className={`status-pill ${activeDoc ? 'status-ready' : 'status-empty'} ${isUploading ? 'status-loading' : ''}`}
+            className={`status-pill retro-status-pill ${activeDoc ? 'status-ready' : 'status-empty'} ${isUploading ? 'status-loading' : ''}`}
             data-testid="document-status-pill"
           >
             {isUploading ? (
@@ -694,16 +670,17 @@ export default function FloatingNav({
         <div className="haven-utility-right">
           <button
             type="button"
-            className="haven-search-capsule"
+            className="haven-search-capsule retro-glass-search"
             onClick={() => onOpenCommandPalette?.()}
-            aria-label="Open command palette"
+            aria-label="Search"
             title="Search views, notes, or commands (Ctrl+K)"
             data-testid="command-palette-trigger"
           >
-            <span className="haven-search-placeholder">Search</span>
-            <span className="haven-search-circle-btn" aria-hidden="true">
-              <Search size={13} />
+            <span className="haven-search-circle-btn retro-search-icon-inline" aria-hidden="true">
+              <Search size={14} />
             </span>
+            <span className="haven-search-placeholder">Search</span>
+            <kbd className="retro-keycap hide-compact">⌘K</kbd>
           </button>
 
           <input
@@ -716,32 +693,37 @@ export default function FloatingNav({
             data-testid="header-file-input"
           />
 
-          <button
+          <LiquidWaveButton
             type="button"
-            className="btn btn-primary btn-pill-cta"
-            onClick={() => fileInputRef.current?.click()}
+            size="sm"
+            enableReflection={false}
             disabled={isUploading}
+            loading={isUploading}
+            icon={<Upload size={14} />}
+            initialLabel={activeDoc ? 'Replace' : 'Upload'}
+            hoverLabel={activeDoc ? 'Replace File' : 'Upload File'}
+            loadingLabel="Uploading..."
+            onClick={() => fileInputRef.current?.click()}
             aria-label={activeDoc ? 'Replace active handout' : 'Upload PDF or TXT handout'}
             title={activeDoc ? 'Replace active handout' : 'Upload PDF or TXT handout'}
-          >
-            <Upload size={14} />
-            <span className="upload-btn-label">{activeDoc ? 'Replace' : 'Upload'}</span>
-          </button>
+            data-testid="toolbar-upload-btn"
+          />
 
-          <button
+          <GlassButton
             type="button"
-            className="btn btn-secondary btn-pill-soft topbar-paste-btn"
+            size="sm"
+            className="topbar-paste-btn"
             onClick={onOpenPasteModal}
             disabled={isUploading}
+            icon={<ClipboardPaste size={14} />}
             aria-label="Paste Notes"
             title="Paste workshop notes"
           >
-            <ClipboardPaste size={14} />
             <span className="hide-compact-label">Paste Notes</span>
-          </button>
+          </GlassButton>
 
           {authUser && (
-            <span className="haven-user-chip hide-compact" title={authUser.email}>
+            <span className="haven-user-chip retro-glass-chip hide-compact" title={authUser.email}>
               <User size={13} />
               <span>{authUser.display_name}</span>
             </span>

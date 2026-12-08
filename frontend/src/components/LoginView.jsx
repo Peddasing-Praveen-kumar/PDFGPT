@@ -1,73 +1,52 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserPlus } from 'lucide-react';
-import WorkshopLogo from './bento/WorkshopLogo';
-import { computeFibonacciVectors } from './archive/hooks/useSphereLayout';
-import { createEditorialSvgDataUrl } from './archive/educationalAssets';
-import { MotionButton, MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
+import React, { useRef, useState } from 'react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
+import { StudioLearningLogo, LiquidGlassSurface } from './retro/LiquidGlass';
+import LiquidWaveButton from './retro/LiquidWaveButton';
+import { RetroStripedSunset } from './retro/LayeredIllustration';
+import { MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
 import { loginDemoStudent, loginStudent, registerStudent } from '../api';
 
 const LOGIN_MINI_ITEMS = [
-  { label: 'PDF Handouts', tag: 'INDEX', motif: 'notebook' },
-  { label: 'Cited Q&A', tag: 'RAG', motif: 'computer' },
-  { label: 'Quiz Lab', tag: '1–50', motif: 'quiz' },
-  { label: 'Flashcards', tag: 'SM-2', motif: 'flashcards' },
-  { label: 'Mind Maps', tag: 'GRAPH', motif: 'mindmap' },
-  { label: 'Voice Tutor', tag: 'AUDIO', motif: 'waveform' },
-  { label: 'Recovery', tag: 'PLAN', motif: 'timeline' },
-  { label: 'Analytics', tag: 'METRICS', motif: 'analytics' },
-  { label: 'Concept Labs', tag: 'SIM', motif: 'sculpture' },
+  { label: 'PDF Handouts', tag: 'INDEX' },
+  { label: 'Cited Q&A', tag: 'RAG' },
+  { label: 'Quiz Lab', tag: '1–50' },
+  { label: 'Flashcards', tag: 'SM-2' },
+  { label: 'Mind Maps', tag: 'GRAPH' },
+  { label: 'Voice Tutor', tag: 'AUDIO' },
 ];
 
 /**
- * Lightweight CSS 3D Fibonacci Mini-Archive on the Obsidian Login chamber.
+ * Interactive CSS 3D Retro Learning Sculpture on the Login showcase panel.
  */
-function LoginFibonacciStage() {
+function LoginRetroStage() {
   const { reducedMotion } = useMotionPreferences();
-  const [rot, setRot] = useState({ x: -8, y: 18 });
+  const [tilt, setTilt] = useState({ x: -6, y: 12 });
   const dragRef = useRef(null);
-
-  const vectors = useMemo(() => computeFibonacciVectors(LOGIN_MINI_ITEMS.length), []);
-  const cards = useMemo(
-    () =>
-      LOGIN_MINI_ITEMS.map((item, i) => ({
-        ...item,
-        v: vectors[i],
-        src: createEditorialSvgDataUrl({
-          title: item.label,
-          tag: item.tag,
-          motif: item.motif,
-          index: i,
-        }),
-      })),
-    [vectors]
-  );
-
-  const R = 104;
 
   const onPointerMove = (e) => {
     if (reducedMotion) return;
     if (dragRef.current) {
       const dx = e.clientX - dragRef.current.x;
       const dy = e.clientY - dragRef.current.y;
-      setRot({
-        x: Math.max(-28, Math.min(28, dragRef.current.rx - dy * 0.2)),
-        y: dragRef.current.ry + dx * 0.25,
+      setTilt({
+        x: Math.max(-18, Math.min(18, dragRef.current.rx - dy * 0.16)),
+        y: Math.max(-24, Math.min(24, dragRef.current.ry + dx * 0.2)),
       });
       return;
     }
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
     const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-    setRot({ x: -8 - ny * 14, y: 18 + nx * 24 });
+    setTilt({ x: -6 - ny * 10, y: 12 + nx * 16 });
   };
 
   return (
     <div
-      className="login-3d-stage login-fibonacci-stage"
+      className="login-3d-stage retro-login-stage"
       data-testid="login-fibonacci-stage"
       data-spatial-fallback="true"
       onPointerDown={(e) => {
-        dragRef.current = { x: e.clientX, y: e.clientY, rx: rot.x, ry: rot.y };
+        dragRef.current = { x: e.clientX, y: e.clientY, rx: tilt.x, ry: tilt.y };
       }}
       onPointerMove={onPointerMove}
       onPointerUp={() => {
@@ -75,34 +54,57 @@ function LoginFibonacciStage() {
       }}
       onPointerLeave={() => {
         dragRef.current = null;
+        setTilt({ x: -6, y: 12 });
       }}
     >
+      <div className="retro-login-sunset-wrap" aria-hidden="true">
+        <RetroStripedSunset size={210} />
+      </div>
+
       <div
-        className="login-fib-world"
+        className="retro-login-3d-cards"
         style={{
-          transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
+          transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
         }}
+        aria-hidden="true"
       >
-        {cards.map((c) => (
-          <div
-            key={c.label}
-            className="login-fib-card"
-            style={{
-              transform: `translate3d(${c.v.x * R}px, ${-c.v.y * R}px, ${c.v.z * R}px) rotateY(${c.v.lon}deg) rotateX(${c.v.lat}deg)`,
-            }}
-          >
-            <img src={c.src} alt={c.label} draggable={false} />
+        <div className="retro-3d-card retro-card-back">
+          <div className="retro-3d-card-kicker">MIND MAP</div>
+          <div className="retro-3d-mini-nodes">
+            <span className="n-hub" />
+            <span className="n-sat s1" />
+            <span className="n-sat s2" />
+            <span className="n-sat s3" />
           </div>
-        ))}
-        <div
-          className="login-fib-core"
-          style={{
-            transform: `rotateY(${-rot.y}deg) rotateX(${-rot.x}deg) translateZ(${R * 0.45}px)`,
-          }}
-        >
-          <span>Archive · </span>
-          <span>PDF</span>
         </div>
+
+        <div className="retro-3d-card retro-card-mid">
+          <div className="retro-3d-card-kicker">VISUAL STUDIO</div>
+          <div className="retro-3d-bars">
+            <span />
+            <span />
+            <span />
+          </div>
+        </div>
+
+        <div className="retro-3d-card retro-card-front">
+          <div className="retro-3d-card-top">
+            <span className="retro-3d-card-kicker">PDF</span>
+            <span className="retro-3d-starburst">✶</span>
+          </div>
+          <div className="retro-3d-lines">
+            <span />
+            <span />
+            <span className="short" />
+          </div>
+        </div>
+      </div>
+
+      <div className="retro-login-wave" aria-hidden="true">
+        <svg viewBox="0 0 600 84" preserveAspectRatio="none">
+          <path d="M0 30 Q 150 6 300 28 T 600 20 L 600 84 L 0 84 Z" fill="#355D8C" />
+          <path d="M0 44 Q 160 66 320 42 T 600 46 L 600 84 L 0 84 Z" fill="#102344" />
+        </svg>
       </div>
 
       {/* Preserved core feature indicators for visual clarity and regression parity */}
@@ -114,6 +116,8 @@ function LoginFibonacciStage() {
         <span>Review</span>
         <span>·</span>
         <span>Argon2id</span>
+        <span>·</span>
+        <span>{LOGIN_MINI_ITEMS.length} Studios</span>
       </div>
     </div>
   );
@@ -182,28 +186,38 @@ export default function LoginView({
   };
 
   return (
-    <div className="login-spatial-shell" data-testid="login-view">
-      <div className="login-split-card depth-level-3">
-        {/* Left Black Editorial Archive Panel */}
-        <section className="login-visual-panel" aria-label="Workshop AI spatial workspace preview">
+    <div className="login-spatial-shell retro-login-shell" data-testid="login-view">
+      <div className="login-split-card retro-login-split depth-level-3">
+        {/* Left Atmospheric Visual Pane */}
+        <section className="login-visual-panel retro-login-visual" aria-label="Workshop AI spatial workspace preview">
           <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
-            <WorkshopLogo size={34} inverted sweep />
+            <StudioLearningLogo compact />
+            <span className="login-edition-pill">
+              <Sparkles size={13} /> Retro 3D Studio
+            </span>
           </div>
 
           <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
-            <h1>
-              <MotionText variant="mask" delayMs={380}>Your knowledge. Your universe.</MotionText>
+            <h1 className="retro-login-display">
+              <MotionText variant="mask" delayMs={280}>
+                LEARN BEYOND <span className="retro-accent-orange">THE NOTES.</span>
+              </MotionText>
             </h1>
             <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
           </div>
 
           <div className="login-three-wrap login-3d-entrance">
-            <LoginFibonacciStage />
+            <LoginRetroStage />
           </div>
         </section>
 
-        {/* Right Editorial Authentication Panel */}
-        <section className="login-auth-panel" aria-label="Student authentication">
+        {/* Right Liquid Glass Authentication Panel */}
+        <LiquidGlassSurface
+          as="section"
+          variant="panel"
+          className="login-auth-panel retro-login-form-pane"
+          aria-label="Student authentication"
+        >
           <div className="login-auth-header">
             <div className="login-mode-tabs" role="tablist" aria-label="Authentication mode">
               <button
@@ -311,29 +325,34 @@ export default function LoginView({
               </div>
             )}
 
-            <MotionButton
+            <LiquidWaveButton
               type="submit"
-              variant="ember-primary"
-              size="lg"
-              loading={submitting}
               disabled={submitting}
-              aria-busy={submitting}
-              className="login-submit-btn login-stagger-item"
-              style={{ '--login-step': 4 }}
-              mountSweepDelayMs={860}
+              loading={submitting}
+              initialLabel={
+                submitting
+                  ? mode === 'register'
+                    ? 'Creating private workspace…'
+                    : 'Signing in…'
+                  : mode === 'register'
+                    ? 'Create account'
+                    : 'Sign in'
+              }
+              hoverLabel={mode === 'register' ? 'Launch Studio' : 'Enter Studio'}
+              loadingLabel={mode === 'register' ? 'Creating private workspace…' : 'Signing in…'}
+              aria-label={
+                submitting
+                  ? mode === 'register'
+                    ? 'Creating account'
+                    : 'Signing in'
+                  : mode === 'register'
+                    ? 'Create account'
+                    : 'Sign in'
+              }
               icon={<Lock size={15} />}
-              iconKey={submitting ? 'submitting' : mode === 'register' ? 'register' : 'signin'}
-              trailingIcon={!submitting ? <ArrowRight size={15} /> : null}
+              className="login-submit-btn login-stagger-item"
               data-testid="login-submit-btn"
-            >
-              {submitting
-                ? mode === 'register'
-                  ? 'Creating private workspace…'
-                  : 'Signing in…'
-                : mode === 'register'
-                  ? 'Create account'
-                  : 'Sign in'}
-            </MotionButton>
+            />
           </form>
 
           {demoEnabled && demoAccounts.length > 0 && (
@@ -375,7 +394,7 @@ export default function LoginView({
               </button>
             </div>
           )}
-        </section>
+        </LiquidGlassSurface>
       </div>
     </div>
   );

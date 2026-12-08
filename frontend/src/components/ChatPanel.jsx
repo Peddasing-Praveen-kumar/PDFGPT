@@ -47,6 +47,8 @@ import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import AIOrb from './bento/AIOrb';
 import { MotionIcon } from './motion/MotionEngine';
+import LiquidWaveButton from './retro/LiquidWaveButton';
+import { GlassButton } from './retro/LiquidGlass';
 const VisualExplanationRenderer = lazy(() => import('./visuals/VisualExplanationRenderer'));
 import { fetchDocumentSuggestions, generateVisualExplanation } from '../api';
 
@@ -880,24 +882,25 @@ export default function ChatPanel({
                 </p>
 
                 <div className="empty-upload-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => dropFileInputRef.current?.click()}
+                  <LiquidWaveButton
+                    size="sm"
+                    initialLabel="Choose PDF or TXT"
+                    hoverLabel="Upload Notes"
+                    loadingLabel="Indexing…"
+                    loading={isUploading}
                     disabled={isUploading}
-                  >
-                    <FileUp size={16} />
-                    <span>Choose PDF or TXT</span>
-                  </button>
-                  <button
+                    icon={<FileUp size={16} />}
+                    onClick={() => dropFileInputRef.current?.click()}
+                  />
+                  <GlassButton
                     type="button"
-                    className="btn btn-secondary"
+                    size="sm"
                     onClick={onOpenPasteModal}
                     disabled={isUploading}
                   >
                     <ClipboardPaste size={16} />
                     <span>Paste Notes</span>
-                  </button>
+                  </GlassButton>
                 </div>
               </div>
             </div>
@@ -1432,7 +1435,7 @@ export default function ChatPanel({
               <span className="composer-shortcut-hint">Enter to send · Shift+Enter for new line</span>
             </div>
           </div>
-          <div className="composer-box">
+          <div className="composer-box retro-glass-surface">
             <input
               ref={composerFileInputRef}
               type="file"

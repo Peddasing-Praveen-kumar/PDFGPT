@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 import { CheckCircle2, Info, Loader2, Play } from 'lucide-react';
 import { fetchEvalDataset, runEvalBenchmark } from '../api';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 
 export default function EvalLabView({ theme = 'light' }) {
   const [suite, setSuite] = useState('full');
@@ -19,8 +21,8 @@ export default function EvalLabView({ theme = 'light' }) {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState(null);
   const isDark = theme === 'dark';
-  const tickColor = isDark ? '#C4BDB4' : '#65605B';
-  const gridColor = isDark ? 'rgba(246,243,238,0.1)' : '#E8E3DC';
+  const tickColor = isDark ? '#FCE9CD' : '#102344';
+  const gridColor = isDark ? 'rgba(255,247,235,0.14)' : '#DFCFB7';
 
   useEffect(() => {
     let active = true;
@@ -53,33 +55,40 @@ export default function EvalLabView({ theme = 'light' }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header eval-technical-header">
-          <div>
-            <h1>RAG Evaluation Lab</h1>
-            <p className="muted-sm">
-              Retrieval benchmark across {dataset.length} labeled cases comparing FAISS, Hybrid RRF, and Reranker
-            </p>
-          </div>
-          <div className="page-head-actions">
-            <select
-              aria-label="Evaluation suite"
-              className="select-compact"
-              value={suite}
-              onChange={(e) => {
-                setSuite(e.target.value);
-                setResults(null);
-              }}
-              disabled={running}
-            >
-              <option value="full">Extended Multi-Domain Suite (54 cases)</option>
-              <option value="core">Core Regression Baseline (12 cases)</option>
-            </select>
-            <button type="button" className="btn btn-primary" onClick={handleRun} disabled={running}>
-              {running ? <Loader2 size={15} className="spin" /> : <Play size={15} />}
-              <span>{running ? 'Running Benchmark…' : 'Run Real Benchmark'}</span>
-            </button>
-          </div>
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="RAG Evaluation"
+          titleAccent="Lab"
+          description={`Retrieval benchmark across ${dataset.length} labeled cases comparing FAISS, Hybrid RRF, and Reranker.`}
+          illustration="labs"
+          compact
+          action={
+            <div className="page-head-actions">
+              <select
+                aria-label="Evaluation suite"
+                className="select-compact"
+                value={suite}
+                onChange={(e) => {
+                  setSuite(e.target.value);
+                  setResults(null);
+                }}
+                disabled={running}
+              >
+                <option value="full">Extended Multi-Domain Suite (54 cases)</option>
+                <option value="core">Core Regression Baseline (12 cases)</option>
+              </select>
+              <LiquidWaveButton
+                size="sm"
+                initialLabel="Run Real Benchmark"
+                hoverLabel="Evaluate RAG"
+                loadingLabel="Running Benchmark…"
+                loading={running}
+                disabled={running}
+                icon={<Play size={15} />}
+                onClick={handleRun}
+              />
+            </div>
+          }
+        />
 
         <div className="bento-card eval-methodology-note">
           <p className="eval-methodology-copy">

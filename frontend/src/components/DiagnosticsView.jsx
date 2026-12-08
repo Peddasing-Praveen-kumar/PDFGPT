@@ -10,6 +10,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { fetchDiagnostics, fetchModels, probeDiagnostics } from '../api';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
+import { GlassButton } from './retro/LiquidGlass';
 
 const STATUS_META = {
   operational: { label: 'Operational', cls: 'status-ready' },
@@ -70,45 +73,47 @@ export default function DiagnosticsView({ modelId, onSelectModel }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header surface-white-soft">
-          <div>
-            <h1>API Intelligence Console</h1>
-            <p className="muted-sm">
-              Connection status, verified Groq model catalog, rate-limit headers, and circuit-breaker state
-            </p>
-          </div>
-          <div className="page-head-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={loadSnapshot}
-              disabled={loading || probing}
-            >
-              <RefreshCw size={15} />
-              <span>Refresh View</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => handleRunProbe(false)}
-              disabled={probing}
-              data-testid="run-diag-models-probe"
-            >
-              <ShieldCheck size={15} />
-              <span>{probing ? 'Checking…' : 'Verify Groq Auth (/models)'}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => handleRunProbe(true)}
-              disabled={probing}
-              data-testid="run-diag-completion-probe"
-            >
-              <Zap size={15} />
-              <span>Run Completion Probe</span>
-            </button>
-          </div>
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="API Intelligence"
+          titleAccent="Console"
+          description="Connection status, verified Groq model catalog, rate-limit headers, and circuit-breaker state."
+          illustration="default"
+          compact
+          action={
+            <div className="page-head-actions">
+              <GlassButton
+                type="button"
+                size="sm"
+                onClick={loadSnapshot}
+                disabled={loading || probing}
+              >
+                <RefreshCw size={15} />
+                <span>Refresh View</span>
+              </GlassButton>
+              <LiquidWaveButton
+                size="sm"
+                initialLabel="Verify Groq Auth (/models)"
+                hoverLabel="Probe Models"
+                loadingLabel="Checking…"
+                loading={probing}
+                disabled={probing}
+                icon={<ShieldCheck size={15} />}
+                onClick={() => handleRunProbe(false)}
+                data-testid="run-diag-models-probe"
+              />
+              <GlassButton
+                type="button"
+                size="sm"
+                onClick={() => handleRunProbe(true)}
+                disabled={probing}
+                data-testid="run-diag-completion-probe"
+              >
+                <Zap size={15} />
+                <span>Run Completion Probe</span>
+              </GlassButton>
+            </div>
+          }
+        />
 
         {error && (
           <div className="upload-error-banner" role="alert">

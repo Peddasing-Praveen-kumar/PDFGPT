@@ -10,13 +10,15 @@ import { AudioLines, Box, BrainCircuit, ChevronDown, ChevronRight, GitBranch, Lo
 import { fetchAnalytics, generateMindMap } from '../api';
 import SourceCard from './SourceCard';
 import { ConnectedNetworkIllustration } from './bento/Illustrations';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 import GenerationConfig from './studio/GenerationConfig';
 import { useMotionPreferences } from './motion/MotionEngine';
 import { detectWebGLSupport } from './spatial/three/webglCapability';
 
 const ThreeMindMapScene = lazy(() => import('./spatial/three/ThreeMindMapScene'));
 
-const LIGHT_BRANCH_PALETTE = ['#FFF4EB', '#F5F3EF', '#FFF0E5', '#FFF7E8', '#F5F3EF'];
+const LIGHT_BRANCH_PALETTE = ['#FFFBF5', '#FFF2DF', '#FFE3BF', '#FFF7EB', '#EEF4FC'];
 
 function collectDescendants(rootId, rawEdges) {
   const hidden = new Set();
@@ -89,39 +91,41 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
           raw: n,
         },
         style: {
-          borderRadius: '18px',
+          borderRadius: '14px',
           padding: '12px 16px',
           borderStyle: isInferred ? 'dashed' : 'solid',
-          borderWidth: isRoot ? '2px' : '1.5px',
+          borderWidth: isRoot ? '2.5px' : '1.5px',
           borderColor: isInferred
             ? '#B45309'
             : isRoot
               ? isDark
-                ? '#FF934D'
-                : '#F97316'
+                ? '#FF861F'
+                : '#102344'
               : isDark
-                ? accentBg
-                : '#E8E3DC',
+                ? '#2E4C7D'
+                : '#102344',
           background: isRoot
             ? isDark
-              ? '#C2410C'
-              : '#161616'
+              ? '#C84A0A'
+              : '#102344'
             : isDark
-              ? '#1B1917'
+              ? '#172B4D'
               : accentBg,
           color: isRoot
-            ? '#F5F3EF'
+            ? '#FFF9F1'
             : isDark
-              ? '#F6F3EE'
-              : '#242321',
-          fontWeight: isRoot ? 600 : 500,
+              ? '#FFF7EB'
+              : '#102344',
+          fontWeight: isRoot ? 700 : 600,
           fontSize: '13.5px',
-          fontFamily: "'Geist Variable', 'Geist', sans-serif",
+          fontFamily: "'Manrope', 'Inter', sans-serif",
           width: 210,
           textAlign: 'center',
           boxShadow: isDark
-            ? '0 6px 14px rgba(0, 0, 0, 0.38)'
-            : '0 4px 12px rgba(17, 24, 39, 0.06)',
+            ? '0 4px 0 rgba(5, 11, 24, 0.72)'
+            : isRoot
+              ? '0 4px 0 #FF7918'
+              : '0 3px 0 #102344',
         },
       });
     });
@@ -140,13 +144,13 @@ function buildLayout(rawNodes = [], rawEdges = [], isDark = false) {
         type: 'smoothstep',
         animated: false,
         style: {
-          stroke: inferred ? '#B45309' : isDark ? '#FF934D' : '#C2410C',
-          strokeWidth: 1.8,
+          stroke: inferred ? '#D97706' : isDark ? '#FF861F' : '#102344',
+          strokeWidth: 2,
           strokeDasharray: inferred ? '6 4' : undefined,
         },
-        labelStyle: { fontSize: 11.5, fontWeight: 500, fill: isDark ? '#F6F3EE' : '#242321' },
+        labelStyle: { fontSize: 11.5, fontWeight: 600, fill: isDark ? '#FFF7EB' : '#102344' },
         labelBgStyle: {
-          fill: isDark ? '#1B1917' : '#FFFFFF',
+          fill: isDark ? '#172B4D' : '#FFFBF5',
           fillOpacity: 0.96,
         },
         labelBgPadding: [6, 3],
@@ -280,15 +284,13 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <h1>Interactive Concept Mind Map</h1>
-            <p className="muted-sm">
-              Inspect documented relationships (solid borders) separately from AI-inferred links (dashed amber)
-            </p>
-          </div>
-          <ConnectedNetworkIllustration className="page-banner-art" />
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="Interactive"
+          titleAccent="Concept Mind Map"
+          description="Inspect documented relationships (solid borders) separately from AI-inferred links (dashed amber)."
+          illustration="mindmap"
+          compact={Boolean(mapData)}
+        />
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
           <div className="form-inline-row">
@@ -314,14 +316,15 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
               placeholder="Central workshop topic..."
               aria-label="Central workshop topic"
             />
-            <button
+            <LiquidWaveButton
               type="submit"
-              className="btn btn-primary"
               disabled={loading || (!activeDoc && documents.length === 0)}
-            >
-              {loading ? <Loader2 size={15} className="spin" /> : <GitBranch size={15} />}
-              <span>{loading ? 'Building Map…' : 'Generate Mind Map'}</span>
-            </button>
+              loading={loading}
+              initialLabel="Generate Mind Map"
+              hoverLabel="Build Map"
+              loadingLabel="Building Map…"
+              icon={<GitBranch size={15} />}
+            />
           </div>
           <GenerationConfig
             quantity={{
@@ -438,11 +441,11 @@ export default function MindMapView({ activeDoc, documents = [], theme = 'light'
                       setActiveCitation(node.data.raw?.citations?.[0] || null);
                     }}
                   >
-                    <Background color={isDark ? '#2A2622' : '#E8E3DC'} gap={18} size={1.2} />
+                    <Background color={isDark ? '#274372' : '#D5C5AE'} gap={20} size={1.2} />
                     <MiniMap
-                      nodeColor={isDark ? '#FF934D' : '#F97316'}
-                      maskColor={isDark ? 'rgba(15, 14, 13, 0.72)' : 'rgba(243, 238, 232, 0.6)'}
-                      style={{ backgroundColor: isDark ? '#151412' : '#F5F3EF' }}
+                      nodeColor={isDark ? '#FF861F' : '#102344'}
+                      maskColor={isDark ? 'rgba(9, 19, 38, 0.72)' : 'rgba(247, 230, 204, 0.65)'}
+                      style={{ backgroundColor: isDark ? '#0F1E38' : '#FFFBF5' }}
                     />
                     <Controls />
                   </ReactFlow>

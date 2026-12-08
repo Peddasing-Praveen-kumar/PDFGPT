@@ -26,6 +26,8 @@ import {
   recordTutorSessionEvent,
   sendChatQuestion,
 } from '../api';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import { LiquidGlassSurface } from './retro/LiquidGlass';
 import {
   useAudioLevelAnalyser,
   useSpeechRecognition,
@@ -338,7 +340,14 @@ export default function VoiceTutorView({
   return (
     <div className="view-scroll omega-voice-tutor-page" data-testid="voice-tutor-room">
       <div className="page-container">
-        <header className="voice-tutor-topbar">
+        <StudioEditorialBanner
+          titlePrimary="Live Voice"
+          titleAccent="Tutor Room"
+          description="Real-time spoken tutoring with waveform visualization and synchronized diagrams."
+          illustration="voice"
+          compact
+        />
+        <LiquidGlassSurface as="header" variant="toolbar" className="voice-tutor-topbar retro-voice-topbar">
           <div className="voice-topbar-left">
             <span className="voice-room-badge" data-testid="voice-tutor-orb-state" data-orb-state={orbState}>
               <Waves size={15} />
@@ -396,7 +405,7 @@ export default function VoiceTutorView({
               </button>
             )}
           </div>
-        </header>
+        </LiquidGlassSurface>
 
         {sessionEndMessage && <div className="inline-alert-success">{sessionEndMessage}</div>}
         {activeMicError && <div className="inline-alert-error">{activeMicError}</div>}

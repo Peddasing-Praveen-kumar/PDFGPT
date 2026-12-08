@@ -9,6 +9,8 @@ import {
 } from '../api';
 import SourceCard from './SourceCard';
 import { FlashcardDeckIllustration } from './bento/Illustrations';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 import { MotionIcon, useMotionPreferences } from './motion/MotionEngine';
 import { useSpeechSynthesis } from '../utils/speechController';
 import GenerationConfig, {
@@ -301,15 +303,13 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <h1>Flashcards &amp; Spaced Repetition</h1>
-            <p className="muted-sm">
-              Generate 1 to 100 recall cards from your notes and schedule SM-2 review intervals
-            </p>
-          </div>
-          <FlashcardDeckIllustration className="page-banner-art" />
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="Flashcards &"
+          titleAccent="Spaced Repetition"
+          description="Generate 1 to 100 recall cards from your notes and schedule SM-2 review intervals."
+          illustration="flashcards"
+          compact={Boolean(current)}
+        />
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
           <div>
@@ -398,14 +398,15 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
 
           {error && <div className="inline-alert-error">{error}</div>}
 
-          <button
+          <LiquidWaveButton
             type="submit"
-            className="btn btn-primary"
             disabled={loading || (!activeDoc && documents.length === 0)}
-          >
-            {loading ? <Loader2 size={15} className="spin" /> : <Layers size={15} />}
-            <span>{loading ? 'Generating Flashcards…' : 'Generate Flashcards'}</span>
-          </button>
+            loading={loading}
+            initialLabel="Generate Flashcards"
+            hoverLabel="Create Flashcards"
+            loadingLabel="Generating Flashcards…"
+            icon={<Layers size={15} />}
+          />
         </form>
 
         {loading && (

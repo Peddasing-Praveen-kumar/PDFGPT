@@ -16,7 +16,8 @@ import {
   submitQuiz,
 } from '../api';
 import SourceCard from './SourceCard';
-import { QuizTrophyIllustration } from './bento/Illustrations';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 import ProgressRing from './spatial/ProgressRing';
 import { MotionNumber, ParticleBurst } from './motion/MotionEngine';
 import GenerationConfig, {
@@ -328,15 +329,13 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <h1>Smart Quiz Lab</h1>
-            <p className="muted-sm">
-              Generate 1 to 50 grounded questions across MCQ, Multi-Select, True/False, Fill-Blank, Short Answer, Scenario, and Code
-            </p>
-          </div>
-          <QuizTrophyIllustration className="page-banner-art" />
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="Smart Quiz"
+          titleAccent="Lab"
+          description="Generate 1 to 50 grounded questions across MCQ, Multi-Select, True/False, Fill-Blank, Short Answer, Scenario, and Code."
+          illustration="quiz"
+          compact={Boolean(quiz || result)}
+        />
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
           <div>
@@ -448,14 +447,15 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
 
           {error && <div className="inline-alert-error">{error}</div>}
 
-          <button
+          <LiquidWaveButton
             type="submit"
-            className="btn btn-primary"
             disabled={loading || (!activeDoc && documents.length === 0)}
-          >
-            {loading ? <Loader2 size={15} className="spin" /> : <BrainCircuit size={15} />}
-            <span>{loading ? 'Generating Grounded Quiz…' : 'Generate Quiz'}</span>
-          </button>
+            loading={loading}
+            initialLabel="Generate Quiz"
+            hoverLabel="Create Quiz"
+            loadingLabel="Generating Grounded Quiz…"
+            icon={<BrainCircuit size={15} />}
+          />
         </form>
 
         {quiz && !result && (

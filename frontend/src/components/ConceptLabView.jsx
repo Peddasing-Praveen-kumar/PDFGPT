@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { FlaskConical, Network, RotateCcw, SlidersHorizontal, StepForward, TrendingUp } from 'lucide-react';
 import { askTutor } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
 
 const SpatialLab3DScene = lazy(() => import('./spatial/SpatialLab3DScene'));
 
@@ -201,39 +202,38 @@ export default function ConceptLabView({ activeDoc, documents = [], modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header surface-white-soft">
-          <div>
-            <h1>Interactive Concept Labs</h1>
-            <p className="muted-sm">
-              Deterministic CIDR subnetting, Regression <code>dropna</code> cleanup, and Graph BFS/DFS traversal steppers
-            </p>
-          </div>
-          <div className="page-head-actions">
-            <button
-              type="button"
-              className={`chip-toggle ${labTab === 'subnet' ? 'active' : ''}`}
-              onClick={() => setLabTab('subnet')}
-            >
-              <Network size={14} />
-              <span>IPv4 Subnetting</span>
-            </button>
-            <button
-              type="button"
-              className={`chip-toggle ${labTab === 'regression' ? 'active' : ''}`}
-              onClick={() => setLabTab('regression')}
-            >
-              <TrendingUp size={14} />
-              <span>Linear Regression &amp; dropna</span>
-            </button>
-            <button
-              type="button"
-              className={`chip-toggle ${labTab === 'graph' ? 'active' : ''}`}
-              onClick={() => setLabTab('graph')}
-            >
-              <FlaskConical size={14} />
-              <span>BFS / DFS Stepper</span>
-            </button>
-          </div>
+        <StudioEditorialBanner
+          titlePrimary="Interactive"
+          titleAccent="Concept Labs"
+          description="Deterministic CIDR subnetting, Regression dropna cleanup, and Graph BFS/DFS traversal steppers."
+          illustration="labs"
+          compact
+        />
+        <div className="page-head-actions retro-subtab-bar">
+          <button
+            type="button"
+            className={`chip-toggle ${labTab === 'subnet' ? 'active' : ''}`}
+            onClick={() => setLabTab('subnet')}
+          >
+            <Network size={14} />
+            <span>IPv4 Subnetting</span>
+          </button>
+          <button
+            type="button"
+            className={`chip-toggle ${labTab === 'regression' ? 'active' : ''}`}
+            onClick={() => setLabTab('regression')}
+          >
+            <TrendingUp size={14} />
+            <span>Linear Regression &amp; dropna</span>
+          </button>
+          <button
+            type="button"
+            className={`chip-toggle ${labTab === 'graph' ? 'active' : ''}`}
+            onClick={() => setLabTab('graph')}
+          >
+            <FlaskConical size={14} />
+            <span>BFS / DFS Stepper</span>
+          </button>
         </div>
 
         {labTab === 'subnet' && (

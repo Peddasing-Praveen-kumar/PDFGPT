@@ -10,6 +10,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { defineGlossaryTerm, searchPublicResearch } from '../api';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 
 const PROVIDERS = [
   { id: 'crossref', label: 'Crossref' },
@@ -89,14 +91,13 @@ export default function ResearchView({ activeDoc }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="page-bento-header surface-white-soft">
-          <div>
-            <h1>Research &amp; Glossary Explorer</h1>
-            <p className="muted-sm">
-              Search peer-reviewed DOIs, preprints, and textbooks via official scholarly APIs
-            </p>
-          </div>
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="Research &"
+          titleAccent="Glossary Explorer"
+          description="Search peer-reviewed DOIs, preprints, and textbooks via official scholarly APIs."
+          illustration="notes"
+          compact
+        />
 
         <div className="bento-card research-boundary-banner" role="note" data-testid="external-boundary-notice">
           <Globe2 size={16} />
@@ -121,10 +122,16 @@ export default function ResearchView({ activeDoc }) {
                   aria-label="Academic search query"
                   data-testid="research-query-input"
                 />
-                <button type="submit" className="btn btn-primary" disabled={searching || !query.trim()}>
-                  {searching ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
-                  <span>{searching ? 'Searching…' : 'Search'}</span>
-                </button>
+                <LiquidWaveButton
+                  type="submit"
+                  size="sm"
+                  disabled={searching || !query.trim()}
+                  loading={searching}
+                  initialLabel="Search"
+                  hoverLabel="Find Papers"
+                  loadingLabel="Searching…"
+                  icon={<Search size={15} />}
+                />
               </div>
 
               <div className="doc-selector-row" aria-label="Research providers">

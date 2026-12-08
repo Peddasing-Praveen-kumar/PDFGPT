@@ -1,0 +1,486 @@
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:5174';
+const API_URL = process.env.E2E_API_URL || 'http://127.0.0.1:8000';
+const CHROME_PATH =
+  process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+
+const SHOTS_DIR =
+  'C:\\Users\\pedda\\.gemini\\antigravity\\brain\\39f727e7-f44e-43a9-abb4-cfd7aaba7bce\\screenshots\\retro_after';
+const VIDEO_DIR =
+  'C:\\Users\\pedda\\.gemini\\antigravity\\brain\\39f727e7-f44e-43a9-abb4-cfd7aaba7bce\\recordings\\retro_liquid_glass';
+
+const VIEWPORTS = [
+  { name: '320x720', width: 320, height: 720 },
+  { name: '390x844', width: 390, height: 844 },
+  { name: '768x1024', width: 768, height: 1024 },
+  { name: '1024x768', width: 1024, height: 768 },
+  { name: '1366x768', width: 1366, height: 768 },
+  { name: '1440x900', width: 1440, height: 900 },
+  { name: '1920x1080', width: 1920, height: 1080 },
+];
+
+async function assertNoOverflow(page, label) {
+  const res = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  if (res.scrollW > res.innerW + 2) {
+    throw new Error(`Horizontal overflow on ${label}: scrollW=${res.scrollW} > innerW=${res.innerW}`);
+  }
+  return res;
+}
+
+async function run() {
+  fs.mkdirSync(SHOTS_DIR, { recursive: true });
+  fs.mkdirSync(VIDEO_DIR, { recursive: true });
+
+  const consoleErrors = [];
+  const pageErrors = [];
+  const failedRequests = [];
+
+  const audit = {
+    baseUrl: BASE_URL,
+    fonts: {},
+    login: {},
+    liquidGlass: {},
+    uiverseButtons: {},
+    studioModules: {},
+    explorerIsolation: {},
+    darkTheme: {},
+    essentialMode: {},
+    viewports: [],
+    noWebglReducedMotion: {},
+    errors: { consoleErrors: 0, pageErrors: 0, failedRequests: 0 },
+  };
+
+  const browser = await chromium.launch({
+    executablePath: fs.existsSync(CHROME_PATH) ? CHROME_PATH : undefined,
+    headless: true,
+    args: [
+      '--enable-webgl',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--no-sandbox',
+    ],
+  });
+
+  let createdDocId = null;
+
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 768 },
+      recordVideo: { dir: VIDEO_DIR, size: { width: 1366, height: 768 } },
+    });
+    const page = await context.newPage();
+
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message || String(err));
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 500) {
+        failedRequests.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    // Clear storage cleanly
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.removeItem('workshop_auth_token');
+        window.localStorage.setItem('workshop_theme_v1', 'light');
+      } catch {
+        // Ignore
+      }
+    });
+
+    // 1. Login View Inspection & Sign In
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await page.getByTestId('login-view').waitFor({ timeout: 12000 });
+    await page.waitForTimeout(450);
+
+    // Check webfont readiness
+    audit.fonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const loaded = Array.from(document.fonts)
+        .filter((f) => f.status === 'loaded')
+        .map((f) => `${f.family}:${f.weight}`);
+      const h1 = document.querySelector('.retro-login-display');
+      const shellBg = getComputedStyle(document.querySelector('.retro-login-shell')).backgroundColor;
+      const paneStyle = getComputedStyle(document.querySelector('.retro-login-form-pane'));
+      return {
+        loadedUnique: [...new Set(loaded)],
+        loginHeadlineFont: h1 ? getComputedStyle(h1).fontFamily : null,
+        loginHeadlineSize: h1 ? getComputedStyle(h1).fontSize : null,
+        shellBg,
+        glassPaneBackdrop: paneStyle.backdropFilter || paneStyle.webkitBackdropFilter || 'none',
+      };
+    });
+
+    // Pointer drag/move on 3D login sculpture
+    const stageBox = await page.getByTestId('login-fibonacci-stage').boundingBox();
+    const beforeTilt = await page.evaluate(
+      () => document.querySelector('.retro-login-3d-cards')?.style.transform || ''
+    );
+    if (stageBox) {
+      await page.mouse.move(stageBox.x + 40, stageBox.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(stageBox.x + stageBox.width - 40, stageBox.y + stageBox.height - 40, { steps: 6 });
+      await page.mouse.up();
+    }
+    const afterTilt = await page.evaluate(
+      () => document.querySelector('.retro-login-3d-cards')?.style.transform || ''
+    );
+    audit.login = {
+      beforeTilt,
+      afterTilt,
+      tiltResponded: beforeTilt !== afterTilt,
+    };
+
+    await assertNoOverflow(page, 'login_1366');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '01_after_login_1366.png') });
+
+    // Sign in via demo student OR local workspace fallback
+    const demoBtns = page.locator('.demo-student-btn');
+    if ((await demoBtns.count()) > 0) {
+      await demoBtns.first().click();
+    } else {
+      await page.getByTestId('continue-local-workspace').click();
+    }
+
+    await page.locator('.overview-greeting-title').waitFor({ timeout: 12000 });
+    await page.waitForTimeout(350);
+
+    // 2. Overview Verification + Liquid Glass StudioToolbar
+    audit.liquidGlass.overview = await page.evaluate(() => {
+      const toolbar = document.querySelector('[data-testid="studio-toolbar"]');
+      const tbStyle = toolbar ? getComputedStyle(toolbar) : null;
+      const hasAssistant = Boolean(
+        document.querySelector('[data-testid="overview-ai-assistant"]') ||
+          document.body.innerText.includes('Ask AI Assistant')
+      );
+      const grads = Array.from(document.querySelectorAll('.lwb-wave-backdrop linearGradient')).map((g) => g.id);
+      return {
+        toolbarBg: tbStyle?.backgroundColor || null,
+        toolbarBackdrop: tbStyle?.backdropFilter || tbStyle?.webkitBackdropFilter || null,
+        hasAssistant,
+        lwbGradientIds: grads,
+        lwbGradientIdsUnique: new Set(grads).size === grads.length,
+        bodyFont: getComputedStyle(document.body).fontFamily,
+      };
+    });
+
+    await assertNoOverflow(page, 'overview_1366');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '02_after_overview_1366.png') });
+
+    // Upload a real handout via toolbar input so interactive Studio modules work
+    const tmpDocPath = path.join(SHOTS_DIR, 'temp_retro_studio_notes.txt');
+    fs.writeFileSync(
+      tmpDocPath,
+      [
+        'Operating Systems Unit: Deadlock and Resource Allocation.',
+        'Coffman Conditions: Mutual Exclusion, Hold and Wait, No Preemption, Circular Wait.',
+        'Database Normalization: 1NF removes repeating groups, 2NF removes partial dependencies, 3NF removes transitive dependencies.',
+        'TCP Three-Way Handshake: SYN -> SYN-ACK -> ACK establishes reliable byte streams.',
+        'Spaced Repetition SM-2 schedules review intervals using ease factor adjustments per recall rating.',
+      ].join('\n\n'),
+      'utf8'
+    );
+
+    const existingStatus = await page.getByTestId('document-status-pill').innerText();
+    if (/No handout loaded/i.test(existingStatus)) {
+      const fileInput = page.getByTestId('header-file-input');
+      const uploadRespPromise = page.waitForResponse(
+        (res) => res.url().includes('/api/upload') && res.status() < 400,
+        { timeout: 18000 }
+      );
+      await fileInput.setInputFiles(tmpDocPath);
+      const uploadResp = await uploadRespPromise;
+      const upJson = await uploadResp.json().catch(() => ({}));
+      createdDocId = upJson.doc_id || null;
+      await page.waitForTimeout(450);
+    }
+    try {
+      fs.unlinkSync(tmpDocPath);
+    } catch {
+      // ignore
+    }
+
+    // 3. Navigate to Flashcards Studio & inspect Retro Editorial Banner + Uiverse Wave + Generation + Flip
+    await page.getByRole('button', { name: 'Learning Studio' }).click();
+    await page.getByRole('menuitem', { name: 'Flashcards' }).click();
+    await page.getByTestId('studio-sidebar-nav').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(350);
+
+    const fcBannerBefore = await page.evaluate(() => {
+      const b = document.querySelector('.retro-studio-banner');
+      const h1 = document.querySelector('.retro-banner-title');
+      const gradIds = Array.from(document.querySelectorAll('.lwb-wave-backdrop linearGradient')).map((g) => g.id);
+      const wavePtr = getComputedStyle(document.querySelector('.lwb-wave-backdrop')).pointerEvents;
+      const shellBorder = getComputedStyle(document.querySelector('.creative-app-shell')).backgroundColor;
+      return {
+        height: b ? b.getBoundingClientRect().height : 0,
+        compact: b ? b.classList.contains('retro-studio-banner--compact') : false,
+        titleFont: h1 ? getComputedStyle(h1).fontFamily : null,
+        gradIds,
+        uniqueGradIds: new Set(gradIds).size === gradIds.length,
+        wavePointerEvents: wavePtr,
+        shellBorder,
+      };
+    });
+
+    // Test hover on primary Generate Flashcards LiquidWaveButton
+    const fcSubmitBtn = page.getByRole('button', { name: /Generate Flashcards/i });
+    await fcSubmitBtn.hover();
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '03_after_flashcards_banner_1366.png') });
+
+    // Generate 3 flashcards to inspect compact collapsed banner + 3D card flip
+    const qtyInput = page.locator('#fc-count');
+    if (await qtyInput.isVisible()) {
+      await qtyInput.fill('3');
+    }
+    await fcSubmitBtn.click();
+    await page.getByTestId('flashcard-3d-stage').waitFor({ timeout: 25000 });
+    await page.waitForTimeout(450);
+
+    const fcBannerAfter = await page.evaluate(() => {
+      const b = document.querySelector('.retro-studio-banner');
+      return {
+        height: b ? b.getBoundingClientRect().height : 0,
+        compact: b ? b.classList.contains('retro-studio-banner--compact') : false,
+      };
+    });
+
+    // Click card to flip
+    await page.getByTestId('flashcard-3d-stage').click();
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '04_after_flashcards_active_1366.png') });
+
+    audit.studioModules.flashcards = {
+      bannerBeforeHeight: Math.round(fcBannerBefore.height),
+      bannerAfterHeight: Math.round(fcBannerAfter.height),
+      collapsedSmoothly: fcBannerAfter.compact && fcBannerAfter.height < fcBannerBefore.height,
+      titleFont: fcBannerBefore.titleFont,
+    };
+    audit.uiverseButtons = {
+      gradientIdsCount: fcBannerBefore.gradIds.length,
+      uniqueGradIds: fcBannerBefore.uniqueGradIds,
+      wavePointerEvents: fcBannerBefore.wavePointerEvents,
+    };
+
+    // 4. Navigate to Mind Maps Studio
+    await page.getByTestId('studio-sidebar-nav').getByRole('button', { name: 'Mind Maps' }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '05_after_mindmap_banner_1366.png') });
+
+    const mmCount = page.locator('#mm-concepts');
+    if (await mmCount.isVisible()) {
+      await mmCount.fill('8');
+    }
+    await page.getByRole('button', { name: /Generate Mind Map/i }).click();
+    await page.locator('.react-flow__node').first().waitFor({ timeout: 25000 });
+    await page.waitForTimeout(450);
+    audit.studioModules.mindmap = {
+      nodeCount: await page.locator('.react-flow__node').count(),
+      bannerCompact: await page.evaluate(() =>
+        document.querySelector('.retro-studio-banner')?.classList.contains('retro-studio-banner--compact')
+      ),
+    };
+    await page.screenshot({ path: path.join(SHOTS_DIR, '06_after_mindmap_graph_1366.png') });
+
+    // 5. Navigate to Visual Lesson Studio
+    await page.getByTestId('studio-sidebar-nav').getByRole('button', { name: 'Visual Lessons' }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '07_after_lessons_banner_1366.png') });
+
+    await page.getByRole('button', { name: 'OS Deadlock' }).click();
+    await page.waitForTimeout(250);
+    // If preset alone triggers generation, wait for transport bar; otherwise click Build Visual Lesson
+    const hasLessonAlready = await page.getByTestId('lesson-transport-bar').isVisible().catch(() => false);
+    if (!hasLessonAlready) {
+      await Promise.all([
+        page
+          .waitForResponse((r) => r.url().includes('/api/lessons/generate') && r.status() < 400, {
+            timeout: 25000,
+          })
+          .catch(() => null),
+        page.getByTestId('lesson-transport-bar').waitFor({ state: 'visible', timeout: 25000 }).catch(() => null),
+      ]);
+    }
+    await page.waitForTimeout(450);
+    audit.studioModules.lessons = {
+      transportVisible: await page.getByTestId('lesson-transport-bar').isVisible(),
+      bannerCompact: await page.evaluate(() =>
+        Boolean(document.querySelector('.retro-studio-banner')?.classList.contains('retro-studio-banner--compact'))
+      ),
+    };
+    await page.screenshot({ path: path.join(SHOTS_DIR, '08_after_lessons_active_1366.png') });
+
+    // 6. Navigate to Quiz Lab
+    await page.getByTestId('studio-sidebar-nav').getByRole('button', { name: 'Quiz Lab' }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '09_after_quiz_1366.png') });
+
+    // 7. Command Palette & Paste Notes Liquid Glass Modals
+    await page.getByTestId('command-palette-trigger').click();
+    await page.getByTestId('command-palette').waitFor({ timeout: 5000 });
+    await page.waitForTimeout(240);
+    audit.liquidGlass.commandPaletteBackdrop = await page.evaluate(() => {
+      const el = document.querySelector('.cmd-palette-card');
+      const s = el ? getComputedStyle(el) : null;
+      return s?.backdropFilter || s?.webkitBackdropFilter || null;
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+
+    // 8. AI Chat View (Liquid Glass Composer)
+    await page.getByRole('button', { name: 'AI Chat' }).click();
+    await page.locator('.composer-box').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '10_after_chat_1366.png') });
+
+    // 9. Dark Theme Inspection on Flashcards Studio
+    await page.getByRole('button', { name: /Switch to dark mode/i }).click();
+    await page.getByRole('button', { name: 'Learning Studio' }).click();
+    await page.getByRole('menuitem', { name: 'Flashcards' }).click();
+    await page.waitForTimeout(320);
+    audit.darkTheme = await page.evaluate(() => ({
+      theme: document.documentElement.getAttribute('data-theme'),
+      bg: getComputedStyle(document.body).backgroundColor,
+    }));
+    await page.screenshot({ path: path.join(SHOTS_DIR, '11_after_dark_flashcards_1366.png') });
+    await page.getByRole('button', { name: /Switch to light mode/i }).click();
+    await page.waitForTimeout(220);
+
+    // 10. Graphics Mode Essential Fallback Check
+    await page.getByTestId('graphics-mode-trigger').click();
+    await page.getByTestId('graphics-mode-essential').click();
+    await page.waitForTimeout(220);
+    audit.essentialMode = await page.evaluate(() => {
+      const tb = document.querySelector('[data-testid="studio-toolbar"]');
+      return {
+        dataGraphics: document.documentElement.getAttribute('data-graphics'),
+        toolbarBackdrop: tb ? getComputedStyle(tb).backdropFilter : null,
+      };
+    });
+    await page.getByTestId('graphics-mode-trigger').click();
+    await page.getByTestId('graphics-mode-immersive').click();
+    await page.waitForTimeout(200);
+
+    // 11. Knowledge Explorer Separate Route Isolation Verification
+    await page.getByTestId('nav-explorer-btn').click();
+    await page.waitForTimeout(600);
+    audit.explorerIsolation = await page.evaluate(() => ({
+      hasArchiveActive: document.body.classList.contains('archive-active'),
+    }));
+    await page.keyboard.press('Escape');
+    const exitOverview = page.getByTestId('archive-exit-overview');
+    if (await exitOverview.isVisible()) {
+      await exitOverview.click();
+    }
+    await page.waitForTimeout(400);
+
+    // 12. All 7 Responsive Viewports Zero-Overflow Sweep on Studio Flashcards
+    await page.getByRole('button', { name: 'Learning Studio' }).click();
+    await page.getByRole('menuitem', { name: 'Flashcards' }).click();
+    await page.waitForTimeout(300);
+
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(240);
+      const ov = await assertNoOverflow(page, `flashcards_${vp.name}`);
+      audit.viewports.push({ name: vp.name, ...ov });
+      if (vp.name === '390x844') {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '12_after_flashcards_mobile_390x844.png') });
+      }
+      if (vp.name === '320x720') {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '13_after_mobile_320x720.png') });
+      }
+    }
+
+    const vid = page.video();
+    if (createdDocId) {
+      await page.evaluate(async (docId) => {
+        try {
+          const token = window.localStorage.getItem('workshop_auth_token');
+          const headers = token ? { Authorization: `Bearer ${token}` } : {};
+          await fetch(`/api/documents/${encodeURIComponent(docId)}`, { method: 'DELETE', headers });
+        } catch {
+          // ignore
+        }
+      }, createdDocId);
+      createdDocId = null;
+    }
+    await context.close();
+    if (vid) {
+      audit.videoPath = await vid.path();
+    }
+  } finally {
+    // Cleanup temporary test upload if created
+    if (createdDocId) {
+      try {
+        await fetch(`${API_URL}/api/documents/${encodeURIComponent(createdDocId)}`, {
+          method: 'DELETE',
+        });
+      } catch {
+        // best-effort cleanup
+      }
+    }
+    await browser.close();
+  }
+
+  // Second Headless Context: Reduced Motion + No-WebGL Fallback Verification
+  const fallbackBrowser = await chromium.launch({
+    executablePath: fs.existsSync(CHROME_PATH) ? CHROME_PATH : undefined,
+    headless: true,
+    args: ['--disable-webgl', '--disable-webgl2', '--no-sandbox'],
+  });
+  try {
+    const fbCtx = await fallbackBrowser.newContext({
+      viewport: { width: 1366, height: 768 },
+      reducedMotion: 'reduce',
+    });
+    const fbPage = await fbCtx.newPage();
+    fbPage.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
+    await fbPage.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await fbPage.getByTestId('login-view').waitFor({ timeout: 10000 });
+    audit.noWebglReducedMotion = await fbPage.evaluate(() => ({
+      reducedMotionMedia: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      loginStageRendered: Boolean(document.querySelector('[data-testid="login-fibonacci-stage"]')),
+      transitionDuration: getComputedStyle(document.querySelector('.lwb-wave-backdrop') || document.body)
+        .transitionDuration,
+    }));
+    await fbCtx.close();
+  } finally {
+    await fallbackBrowser.close();
+  }
+
+  audit.errors = {
+    consoleErrors: consoleErrors.length,
+    pageErrors: pageErrors.length,
+    failedRequests: failedRequests.length,
+    details: { consoleErrors, pageErrors, failedRequests },
+  };
+
+  console.log(JSON.stringify(audit, null, 2));
+
+  if (consoleErrors.length > 0 || pageErrors.length > 0 || failedRequests.length > 0) {
+    throw new Error(`Browser verification detected errors: ${JSON.stringify(audit.errors)}`);
+  }
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

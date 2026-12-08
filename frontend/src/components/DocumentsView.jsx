@@ -24,6 +24,9 @@ import {
   renameDocument,
 } from '../api';
 import { EmptyLibraryIllustration } from './bento/Illustrations';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
+import { GlassButton } from './retro/LiquidGlass';
 import { FloatingDocumentStack } from './spatial/FloatingDocument';
 import { MotionModal } from './motion/MotionEngine';
 
@@ -178,51 +181,51 @@ export default function DocumentsView({
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <div className="haven-title-with-count">
-              <h1>Document Library</h1>
-              <span className="pill-subtle mono-num">{documents.length}</span>
-            </div>
-            <p className="muted-sm">
-              Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and select handouts for chat
-            </p>
-          </div>
-          <div className="page-head-actions">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.txt,application/pdf,text/plain"
-              aria-label="Add PDF or TXT workshop handout"
-              className="visually-hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onUploadFile(file);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => fileRef.current?.click()}
-              disabled={isUploading}
-            >
-              <FileUp size={15} />
-              <span>{isUploading ? 'Indexing…' : 'Add Handout'}</span>
-            </button>
-            {onOpenPasteModal && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={onOpenPasteModal}
+        <StudioEditorialBanner
+          titlePrimary="Document"
+          titleAccent="Library"
+          description="Manage uploaded PDF, TXT, and pasted notes, inspect indexed passages, and select handouts for chat."
+          illustration="default"
+          compact={documents.length > 0}
+          action={
+            <div className="page-head-actions">
+              <span className="pill-subtle mono-num" title="Indexed documents">{documents.length}</span>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.txt,application/pdf,text/plain"
+                aria-label="Add PDF or TXT workshop handout"
+                className="visually-hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onUploadFile(file);
+                  e.target.value = '';
+                }}
+              />
+              <LiquidWaveButton
+                size="sm"
+                initialLabel="Add Handout"
+                hoverLabel="Upload File"
+                loadingLabel="Indexing…"
+                loading={isUploading}
                 disabled={isUploading}
-              >
-                <ClipboardPaste size={15} />
-                <span>Paste Notes</span>
-              </button>
-            )}
-          </div>
-        </div>
+                icon={<FileUp size={15} />}
+                onClick={() => fileRef.current?.click()}
+              />
+              {onOpenPasteModal && (
+                <GlassButton
+                  type="button"
+                  size="sm"
+                  onClick={onOpenPasteModal}
+                  disabled={isUploading}
+                >
+                  <ClipboardPaste size={15} />
+                  <span>Paste Notes</span>
+                </GlassButton>
+              )}
+            </div>
+          }
+        />
 
         {/* Clean Dropzone Strip */}
         <div

@@ -23,7 +23,8 @@ import {
 } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
-import { OpenNotebookIllustration } from './bento/Illustrations';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 import GenerationConfig from './studio/GenerationConfig';
 import { useSpeechSynthesis } from '../utils/speechController';
 
@@ -339,62 +340,68 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <h1>
-              {subTab === 'exam'
-                ? 'Exam Coach & Viva Evaluator'
-                : subTab === 'podcast'
-                  ? 'Audio Study Briefing'
-                  : subTab === 'whiteboard'
-                    ? 'Interactive Study Whiteboard'
-                    : 'AI Tutor & Smart Study Notes'}
-            </h1>
-            <p className="muted-sm">
-              Step-by-step tutoring, rubric evaluation, and printable revision sheets
-            </p>
-            <div className="preview-toggle header-tab-toggle">
-              <button
-                type="button"
-                className={`chip-toggle ${subTab === 'tutor' ? 'active' : ''}`}
-                onClick={() => setSubTab('tutor')}
-              >
-                AI Tutor
-              </button>
-              <button
-                type="button"
-                className={`chip-toggle ${subTab === 'notes' ? 'active' : ''}`}
-                onClick={() => setSubTab('notes')}
-              >
-                Smart Study Notes
-              </button>
-              <button
-                type="button"
-                className={`chip-toggle ${subTab === 'exam' ? 'active' : ''}`}
-                onClick={() => setSubTab('exam')}
-                data-testid="tab-exam-coach"
-              >
-                <Trophy size={13} /> Exam Coach
-              </button>
-              <button
-                type="button"
-                className={`chip-toggle ${subTab === 'podcast' ? 'active' : ''}`}
-                onClick={() => setSubTab('podcast')}
-                data-testid="tab-podcast-briefing"
-              >
-                <Radio size={13} /> Audio Briefing
-              </button>
-              <button
-                type="button"
-                className={`chip-toggle ${subTab === 'whiteboard' ? 'active' : ''}`}
-                onClick={() => setSubTab('whiteboard')}
-                data-testid="tab-whiteboard"
-              >
-                <PenTool size={13} /> Whiteboard
-              </button>
-            </div>
-          </div>
-          <OpenNotebookIllustration className="page-banner-art" />
+        <StudioEditorialBanner
+          titlePrimary={
+            subTab === 'exam'
+              ? 'Exam Coach &'
+              : subTab === 'podcast'
+                ? 'Audio Study'
+                : subTab === 'whiteboard'
+                  ? 'Interactive Study'
+                  : 'AI Tutor &'
+          }
+          titleAccent={
+            subTab === 'exam'
+              ? 'Viva Evaluator'
+              : subTab === 'podcast'
+                ? 'Briefing'
+                : subTab === 'whiteboard'
+                  ? 'Whiteboard'
+                  : 'Smart Study Notes'
+          }
+          description="Step-by-step tutoring, rubric evaluation, and printable revision sheets."
+          illustration={subTab === 'notes' ? 'notes' : 'tutor'}
+          compact={Boolean(tutorTurns.length || studyNotes || examResult || podcastData || wbSolution)}
+        />
+        <div className="preview-toggle header-tab-toggle retro-subtab-bar">
+          <button
+            type="button"
+            className={`chip-toggle ${subTab === 'tutor' ? 'active' : ''}`}
+            onClick={() => setSubTab('tutor')}
+          >
+            AI Tutor
+          </button>
+          <button
+            type="button"
+            className={`chip-toggle ${subTab === 'notes' ? 'active' : ''}`}
+            onClick={() => setSubTab('notes')}
+          >
+            Smart Study Notes
+          </button>
+          <button
+            type="button"
+            className={`chip-toggle ${subTab === 'exam' ? 'active' : ''}`}
+            onClick={() => setSubTab('exam')}
+            data-testid="tab-exam-coach"
+          >
+            <Trophy size={13} /> Exam Coach
+          </button>
+          <button
+            type="button"
+            className={`chip-toggle ${subTab === 'podcast' ? 'active' : ''}`}
+            onClick={() => setSubTab('podcast')}
+            data-testid="tab-podcast-briefing"
+          >
+            <Radio size={13} /> Audio Briefing
+          </button>
+          <button
+            type="button"
+            className={`chip-toggle ${subTab === 'whiteboard' ? 'active' : ''}`}
+            onClick={() => setSubTab('whiteboard')}
+            data-testid="tab-whiteboard"
+          >
+            <PenTool size={13} /> Whiteboard
+          </button>
         </div>
 
         {error && <div className="inline-alert-error">{error}</div>}
@@ -478,14 +485,15 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                   placeholder="Ask your AI Tutor to explain a concept, command, or lab..."
                   disabled={tutorLoading || (!activeDoc && documents.length === 0)}
                 />
-                <button
+                <LiquidWaveButton
                   type="submit"
-                  className="btn btn-primary"
                   disabled={tutorLoading || !tutorQuestion.trim() || (!activeDoc && documents.length === 0)}
-                >
-                  {tutorLoading ? <Loader2 size={15} className="spin" /> : <GraduationCap size={15} />}
-                  <span>Teach Me</span>
-                </button>
+                  loading={tutorLoading}
+                  initialLabel="Teach Me"
+                  hoverLabel="Explore Topic"
+                  loadingLabel="Thinking…"
+                  icon={<GraduationCap size={15} />}
+                />
               </form>
             </div>
 
@@ -594,14 +602,15 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
               />
 
               <div className="form-footer-row">
-                <button
+                <LiquidWaveButton
                   type="submit"
-                  className="btn btn-primary"
                   disabled={notesLoading || (!activeDoc && documents.length === 0)}
-                >
-                  {notesLoading ? <Loader2 size={15} className="spin" /> : <BookMarked size={15} />}
-                  <span>{notesLoading ? 'Synthesizing Notes…' : 'Generate Smart Study Notes'}</span>
-                </button>
+                  loading={notesLoading}
+                  initialLabel="Generate Smart Study Notes"
+                  hoverLabel="Create Notes"
+                  loadingLabel="Synthesizing Notes…"
+                  icon={<BookMarked size={15} />}
+                />
                 {studyNotes && (
                   <>
                     <button type="button" className="btn btn-secondary" onClick={handleExportTxt}>

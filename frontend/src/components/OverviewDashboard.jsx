@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { fetchAnalytics } from '../api';
 import { MotionCard, MotionNumber, MotionText } from './motion/MotionEngine';
+import { GlassButton } from './retro/LiquidGlass';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 import ProgressRing from './spatial/ProgressRing';
 import WeeklyActivityChart from './spatial/WeeklyActivityChart';
 
@@ -33,6 +35,7 @@ export default function OverviewDashboard({
   documents,
   analyticsData,
   analyticsLoading = false,
+  userName = '',
   onNavigate,
   onSelectStudioTab,
   onTriggerUpload,
@@ -136,7 +139,11 @@ export default function OverviewDashboard({
           <div>
             <h1 className="overview-greeting-title">
               <MotionText variant="mask">
-                {activeDoc ? `Workspace: ${activeDoc.filename}` : 'Workshop Overview'}
+                {userName
+                  ? `Welcome back, ${userName.trim().split(/\s+/)[0]}.`
+                  : activeDoc
+                    ? `Workspace: ${activeDoc.filename}`
+                    : 'Workshop Overview'}
               </MotionText>
             </h1>
             <p className="overview-greeting-sub">Master every workshop.</p>
@@ -151,15 +158,15 @@ export default function OverviewDashboard({
             ) : (
               <span className="pill-subtle">No handout indexed</span>
             )}
-            <button
+            <GlassButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              size="sm"
               data-testid="overview-open-explorer"
+              icon={<Compass size={14} />}
               onClick={() => onNavigate('explorer')}
             >
-              <Compass size={14} />
-              <span>3D Knowledge Explorer</span>
-            </button>
+              3D Knowledge Explorer
+            </GlassButton>
           </div>
         </header>
 
@@ -315,9 +322,11 @@ export default function OverviewDashboard({
 
           <div className="mini-action-row">
             {weakTopic || adaptiveAction || latestRecovery ? (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
+              <LiquidWaveButton
+                size="sm"
+                initialLabel={latestRecovery ? 'Continue Plan' : 'Open Action'}
+                hoverLabel="Start Now"
+                icon={<ArrowUpRight size={14} />}
                 onClick={() => {
                   if (adaptiveAction?.target_view) {
                     onNavigate(adaptiveAction.target_view);
@@ -327,39 +336,38 @@ export default function OverviewDashboard({
                     onNavigate('recovery');
                   }
                 }}
-              >
-                <span>{latestRecovery ? 'Continue Plan' : 'Open Action'}</span>
-                <ArrowUpRight size={14} />
-              </button>
+              />
             ) : activeDoc ? (
               <>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
+                <LiquidWaveButton
+                  size="sm"
+                  initialLabel="Launch Recovery Plan"
+                  hoverLabel="Open Roadmap"
+                  icon={<ArrowUpRight size={14} />}
                   onClick={() => onNavigate('recovery')}
-                >
-                  <span>Launch Recovery Plan</span>
-                  <ArrowUpRight size={14} />
-                </button>
-                <button
+                />
+                <GlassButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  size="sm"
                   onClick={() => onNavigate('chat')}
                 >
                   <span>Open AI Chat</span>
-                </button>
+                </GlassButton>
               </>
             ) : (
               <>
-                <button type="button" className="btn btn-primary btn-sm" onClick={onTriggerUpload}>
-                  <Upload size={14} />
-                  <span>Upload PDF/TXT</span>
-                </button>
+                <LiquidWaveButton
+                  size="sm"
+                  initialLabel="Upload PDF/TXT"
+                  hoverLabel="Add Notes"
+                  icon={<Upload size={14} />}
+                  onClick={onTriggerUpload}
+                />
                 {onOpenPasteModal && (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenPasteModal}>
+                  <GlassButton type="button" size="sm" onClick={onOpenPasteModal}>
                     <ClipboardPaste size={14} />
                     <span>Paste Notes</span>
-                  </button>
+                  </GlassButton>
                 )}
               </>
             )}

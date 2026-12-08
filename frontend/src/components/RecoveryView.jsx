@@ -17,6 +17,8 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import { MilestoneStarIllustration, RecoveryJourneyIllustration } from './bento/Illustrations';
+import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 import { AnimatedLine, MotionNumber, MotionText, ParticleBurst } from './motion/MotionEngine';
 import GenerationConfig, { loadStudioPrefs, saveStudioPrefs } from './studio/GenerationConfig';
 
@@ -193,15 +195,13 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
   return (
     <div className="view-scroll">
       <div className="page-container">
-        <div className="haven-page-header">
-          <div>
-            <h1>Missed Workshop Recovery</h1>
-            <p className="muted-sm">
-              Turn missed session notes into a milestone roadmap scaled to your study schedule
-            </p>
-          </div>
-          <RecoveryJourneyIllustration className="page-banner-art" />
-        </div>
+        <StudioEditorialBanner
+          titlePrimary="Missed Workshop"
+          titleAccent="Recovery"
+          description="Turn missed session notes into a milestone roadmap scaled to your study schedule."
+          illustration="recovery"
+          compact={Boolean(activeSession)}
+        />
 
         <form className="studio-form-card" onSubmit={handleGenerate}>
           <div className="form-grid-2">
@@ -417,14 +417,15 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
           </div>
 
           <div className="form-footer-row">
-            <button
+            <LiquidWaveButton
               type="submit"
-              className="btn btn-primary"
               disabled={isGenerating || (!activeDoc && documents.length === 0)}
-            >
-              {isGenerating ? <Loader2 size={15} className="spin" /> : <GraduationCap size={15} />}
-              <span>{isGenerating ? 'Building Grounded Plan…' : 'Generate Recovery Plan'}</span>
-            </button>
+              loading={isGenerating}
+              initialLabel="Generate Recovery Plan"
+              hoverLabel="Start Recovery"
+              loadingLabel="Building Grounded Plan…"
+              icon={<GraduationCap size={15} />}
+            />
             {!activeDoc && documents.length === 0 && (
               <span className="muted-sm">Upload a handout first to generate a recovery plan.</span>
             )}

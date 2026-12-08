@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { MotionModal } from './motion/MotionEngine';
+import { GlassButton } from './retro/LiquidGlass';
+import LiquidWaveButton from './retro/LiquidWaveButton';
 
 export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmit }) {
   const [title, setTitle] = useState('Pasted Workshop Notes.txt');
@@ -70,7 +72,7 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
         }
       }}
     >
-      <MotionModal className="modal-card" ref={dialogRef}>
+      <MotionModal className="modal-card retro-glass-dialog" ref={dialogRef}>
         <div className="modal-header">
           <h2 id="paste-modal-title">Paste Workshop Notes</h2>
           <button
@@ -112,16 +114,17 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
           />
 
           <div className="modal-actions">
-            <button type="button" className="btn btn-secondary motion-btn" onClick={onClose} disabled={isSubmitting}>
+            <GlassButton type="button" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </button>
-            <button
+            </GlassButton>
+            <LiquidWaveButton
               type="submit"
-              className="btn btn-primary motion-btn"
               disabled={isSubmitting || !text.trim()}
-            >
-              {isSubmitting ? 'Indexing…' : 'Use These Notes'}
-            </button>
+              loading={isSubmitting}
+              initialLabel="Use These Notes"
+              hoverLabel="Save & Index"
+              loadingLabel="Indexing…"
+            />
           </div>
         </form>
       </MotionModal>

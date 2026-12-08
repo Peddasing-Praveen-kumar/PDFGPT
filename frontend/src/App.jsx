@@ -47,7 +47,16 @@ const DiagnosticsView = lazy(() => import('./components/DiagnosticsView'));
 const VoiceTutorView = lazy(() => import('./components/VoiceTutorView'));
 const LessonPlayer = lazy(() => import('./components/studio/LessonPlayer'));
 
-const STUDIO_VIEWS = new Set(['recovery', 'quiz', 'flashcards', 'mindmap', 'studio', 'labs', 'lessons']);
+const STUDIO_VIEWS = new Set([
+  'voice_tutor',
+  'lessons',
+  'recovery',
+  'quiz',
+  'flashcards',
+  'mindmap',
+  'studio',
+  'labs',
+]);
 
 function makeId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -832,7 +841,7 @@ function AppWorkspace() {
             onSignOut={handleSignOut}
           />
 
-          <div className="shell-main-body">
+          <div className={`shell-main-body ${STUDIO_VIEWS.has(activeView) ? 'has-retro-studio-sidebar' : ''}`}>
             {STUDIO_VIEWS.has(activeView) && (
               <StudioSubNav
                 activeView={activeView}

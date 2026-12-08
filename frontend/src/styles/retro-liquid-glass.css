@@ -1,0 +1,1690 @@
+/* ==========================================================================
+   WORKSHOP AI — ULTIMATE RETRO 3D LIQUID GLASS STYLESHEET
+   Strict scope: body:not(.archive-active) so /explorer remains untouched.
+   Attributions:
+   - Unslop UI Methodology by Damir Sokolovsky (@heydamir, CC BY 4.0)
+   - Uiverse sharp-stingray-58 LiquidWaveButton by SmookyDev (MIT)
+   ========================================================================== */
+
+body:not(.archive-active) {
+  background: var(--canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+body:not(.archive-active) p,
+body:not(.archive-active) .msg-bubble,
+body:not(.archive-active) .study-notes-content,
+body:not(.archive-active) .md-body,
+body:not(.archive-active) .overview-greeting-sub,
+body:not(.archive-active) .haven-card-sub,
+body:not(.archive-active) .login-core-assurance {
+  font-family: var(--font-sans);
+}
+
+body:not(.archive-active) h1:not(.retro-banner-title):not(.retro-login-display),
+.overview-greeting-title,
+.haven-page-header h1,
+.doc-preview-title,
+.quiz-question-title,
+.study-notes-content h1,
+.study-notes-content h2 {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  color: var(--navy);
+}
+
+/* Override periwinkle/archive outer frame cleanly onto Retro Warm Cream Paper */
+.periwinkle-outer-canvas {
+  background:
+    radial-gradient(circle at 14% 12%, rgba(255, 194, 125, 0.34), transparent 46%),
+    radial-gradient(circle at 86% 88%, rgba(255, 121, 24, 0.16), transparent 50%),
+    var(--canvas);
+  padding: 12px;
+}
+
+.creative-app-shell {
+  background: var(--paper);
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+  border-radius: var(--radius-shell);
+  box-shadow: 0 22px 48px rgba(16, 35, 68, 0.12), 0 2px 8px rgba(16, 35, 68, 0.06);
+  max-width: 1540px;
+}
+
+/* --------------------------------------------------------------------------
+   1. Liquid Glass Materials (StudioToolbar, Menus, Search, Dialogs, Inputs)
+   -------------------------------------------------------------------------- */
+.retro-glass {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 251, 245, 0.82),
+    rgba(255, 243, 224, 0.58)
+  );
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 rgba(16, 35, 68, 0.06),
+    0 10px 26px rgba(16, 35, 68, 0.10);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+  transition:
+    background var(--motion-hover) var(--ease-standard),
+    border-color var(--motion-hover) var(--ease-standard),
+    box-shadow var(--motion-hover) var(--ease-standard),
+    transform var(--motion-press) var(--ease-standard);
+}
+
+.retro-glass--panel,
+.retro-glass--dialog {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 252, 247, 0.90),
+    rgba(255, 244, 226, 0.72)
+  );
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 24px 54px rgba(16, 35, 68, 0.22),
+    0 4px 12px rgba(16, 35, 68, 0.10);
+}
+
+.retro-glass--menu,
+.cmd-palette-card.retro-glass-menu,
+.modal-card.retro-glass-dialog {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 252, 246, 0.92),
+    rgba(247, 230, 204, 0.82)
+  );
+  border: 1.5px solid rgba(16, 35, 68, 0.28);
+  border-radius: 20px;
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 24px 60px rgba(11, 25, 50, 0.26);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .retro-glass,
+  .retro-glass--panel,
+  .retro-glass--dialog,
+  .retro-glass--menu,
+  .cmd-palette-card.retro-glass-menu,
+  .modal-card.retro-glass-dialog,
+  .retro-studio-toolbar {
+    background: #fff9f1 !important;
+  }
+}
+
+.retro-glass-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    transparent 65%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.retro-glass-content {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+}
+
+.retro-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid #102344;
+  background: rgba(255, 251, 245, 0.78);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #102344;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 #102344;
+  transition:
+    transform var(--motion-press) var(--ease-overshoot),
+    box-shadow var(--motion-press) var(--ease-standard),
+    background var(--motion-hover) var(--ease-standard);
+}
+
+.retro-glass-btn.btn-sm {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 0.84rem;
+}
+
+.retro-glass-btn:hover:not(:disabled) {
+  background: #fff7eb;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 0 #102344,
+    0 8px 18px rgba(16, 35, 68, 0.14);
+}
+
+.retro-glass-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #102344;
+}
+
+.retro-glass-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.retro-glass-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.retro-glass-icon-btn {
+  border-radius: 12px;
+  border: 1.5px solid rgba(16, 35, 68, 0.24);
+  background: rgba(255, 251, 245, 0.76);
+  color: #102344;
+}
+
+/* --------------------------------------------------------------------------
+   2. Verbatim SmookyDev/sharp-stingray-58 LiquidWaveButton Adaptation
+   -------------------------------------------------------------------------- */
+.lwb-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ff7400 0%, #ef4444 100%);
+  box-shadow:
+    0 4px 0 #102344,
+    0 8px 18px rgba(16, 35, 68, 0.16);
+  transition:
+    transform var(--motion-press) var(--ease-overshoot),
+    box-shadow var(--motion-press) var(--ease-standard);
+}
+
+.lwb-shell:hover:not(.is-disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 #102344,
+    0 12px 24px rgba(239, 68, 68, 0.24);
+}
+
+.lwb-shell:active:not(.is-disabled) {
+  transform: translateY(2px) scale(0.985);
+  box-shadow:
+    0 2px 0 #102344,
+    0 4px 10px rgba(16, 35, 68, 0.14);
+}
+
+.lwb-shell.is-disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.lwb-btn {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid #102344;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ff861f 0%, #ff7918 100%);
+  color: #102344;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  white-space: nowrap;
+  width: 100%;
+  padding: 0 22px;
+  min-height: 44px;
+}
+
+.lwb-size-sm .lwb-btn {
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 0.84rem;
+}
+
+.lwb-size-md .lwb-btn {
+  min-height: 44px;
+  padding: 0 24px;
+  font-size: 0.9375rem;
+}
+
+.lwb-size-lg .lwb-btn {
+  min-height: 48px;
+  padding: 0 28px;
+  font-size: 0.98rem;
+}
+
+.lwb-btn:disabled {
+  cursor: not-allowed;
+}
+
+.lwb-label-track {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lwb-label-initial,
+.lwb-label-hover {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #102344;
+  transition:
+    transform var(--motion-uiverse-text) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity var(--motion-uiverse-text) ease,
+    color 220ms ease;
+}
+
+.lwb-label-hover {
+  transform: translateY(155%);
+  opacity: 0;
+  color: #fffbf5;
+  text-shadow: 0 1px 2px rgba(11, 25, 50, 0.35);
+}
+
+.lwb-shell:not(.is-disabled):hover .lwb-label-initial,
+.lwb-btn:focus-visible .lwb-label-initial {
+  transform: translateY(-155%);
+  opacity: 0;
+}
+
+.lwb-shell:not(.is-disabled):hover .lwb-label-hover,
+.lwb-btn:focus-visible .lwb-label-hover {
+  transform: translateY(0%);
+  opacity: 1;
+}
+
+/* Wave SVG layers clipped inside rounded capsule, strictly non-interactive */
+.lwb-wave-backdrop,
+.lwb-wave-foreground {
+  position: absolute;
+  left: -8%;
+  width: 116%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lwb-wave-backdrop {
+  top: 0;
+  height: 220%;
+  z-index: 2;
+  transform: translateY(62%);
+  transition: transform var(--motion-uiverse-wave) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lwb-wave-foreground {
+  bottom: -2px;
+  height: 120%;
+  z-index: 3;
+  fill: #ef4444;
+  transform: translateY(104%);
+  transition: transform var(--motion-uiverse-wave) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lwb-shell:not(.is-disabled):hover .lwb-wave-backdrop,
+.lwb-btn:focus-visible .lwb-wave-backdrop {
+  transform: translateY(-24%);
+}
+
+.lwb-shell:not(.is-disabled):hover .lwb-wave-foreground,
+.lwb-btn:focus-visible .lwb-wave-foreground {
+  transform: translateY(18%);
+}
+
+.lwb-with-reflection {
+  -webkit-box-reflect: below 4px linear-gradient(transparent 55%, rgba(16, 35, 68, 0.14));
+}
+
+/* --------------------------------------------------------------------------
+   3. Top Liquid Glass StudioToolbar + Compact Left Navigation Rail
+   -------------------------------------------------------------------------- */
+.haven-rail-col.ember-graphite-rail {
+  width: 66px;
+  padding: 12px 6px 14px 10px;
+  background: transparent;
+  border-right: 1px solid rgba(16, 35, 68, 0.14);
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-brand-row {
+  background: #102344 !important;
+  border: 1.5px solid #0b1932 !important;
+  border-radius: 14px;
+  padding: 5px;
+  box-shadow: 0 4px 12px rgba(16, 35, 68, 0.18);
+  color: #fff9f1 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-expand-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff9f1;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-vertical-rail,
+.haven-rail-col.ember-graphite-rail .haven-rail-footer {
+  background: rgba(255, 251, 245, 0.88) !important;
+  border: 1.5px solid rgba(16, 35, 68, 0.22) !important;
+  box-shadow: 0 6px 18px rgba(16, 35, 68, 0.08) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item {
+  color: #102344 !important;
+  border-radius: 12px;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item:hover {
+  background: rgba(16, 35, 68, 0.09) !important;
+  color: #0b1932 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active,
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active:hover {
+  background: #102344 !important;
+  color: #fff9f1 !important;
+  box-shadow: 0 3px 0 #ff7918 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-active-pill {
+  background: #102344;
+  border-radius: 12px;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-count {
+  background: #ff7918;
+  color: #102344;
+  font-weight: 800;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active .haven-rail-count {
+  background: #fff9f1;
+  color: #102344;
+}
+
+@media (min-width: 640px) {
+  .haven-top-utility.retro-studio-toolbar .topbar-paste-btn {
+    width: auto !important;
+    height: 36px !important;
+    padding: 0 14px !important;
+  }
+  .haven-top-utility.retro-studio-toolbar .topbar-paste-btn .hide-compact-label {
+    display: inline !important;
+  }
+}
+
+.haven-top-utility.retro-studio-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  margin: 10px 16px 0;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 251, 245, 0.82),
+    rgba(255, 242, 222, 0.62)
+  );
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 8px 22px rgba(16, 35, 68, 0.08);
+}
+
+.retro-toolbar-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 2px 6px 2px 2px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.retro-studio-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.retro-studio-brand-text strong {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -0.025em;
+  color: #102344;
+  white-space: nowrap;
+}
+
+.retro-status-pill {
+  background: rgba(255, 251, 245, 0.84);
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+  color: #102344;
+  font-weight: 600;
+}
+
+.haven-search-capsule.retro-glass-search {
+  height: 36px;
+  padding: 0 10px 0 10px;
+  gap: 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(16, 35, 68, 0.26);
+  background: rgba(255, 251, 245, 0.78);
+  color: #102344;
+  font-weight: 600;
+  box-shadow: inset 0 1px 2px rgba(16, 35, 68, 0.06);
+}
+
+.haven-search-capsule.retro-glass-search:hover {
+  border-color: #102344;
+  background: #fffdf9;
+}
+
+.retro-search-icon-inline {
+  width: auto;
+  height: auto;
+  background: transparent;
+  color: #102344;
+}
+
+.retro-keycap {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(16, 35, 68, 0.07);
+  color: #102344;
+  border: 1px solid rgba(16, 35, 68, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   4. Collapsible Vertical Left Studio Sidebar (Non-Duplicative, 1-Pixel Match)
+   -------------------------------------------------------------------------- */
+.shell-main-body.has-retro-studio-sidebar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+}
+
+.studio-subnav.retro-studio-sidebar {
+  position: sticky;
+  top: 72px;
+  z-index: 20;
+  width: 212px;
+  margin: 12px 0 16px 14px;
+  padding: 12px 10px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(16, 35, 68, 0.24);
+  background: linear-gradient(165deg, rgba(255, 251, 245, 0.88), rgba(247, 230, 204, 0.76));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 20px rgba(16, 35, 68, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: width var(--motion-nav) var(--ease-standard);
+}
+
+.studio-subnav.retro-studio-sidebar.is-collapsed {
+  width: 62px;
+  padding: 12px 8px;
+}
+
+.retro-studio-sidebar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.retro-studio-nav-item.studio-subpill {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #102344;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background var(--motion-hover) ease,
+    color var(--motion-hover) ease,
+    transform 120ms ease;
+}
+
+.retro-studio-nav-item.studio-subpill > *:not(.motion-nav-indicator) {
+  position: relative;
+  z-index: 2;
+}
+
+.retro-studio-nav-item.studio-subpill:hover:not(.active) {
+  background: rgba(16, 35, 68, 0.08);
+  border-color: rgba(16, 35, 68, 0.14);
+}
+
+.retro-studio-nav-item.studio-subpill.active {
+  color: #fff9f1;
+  background: #102344;
+  border-color: #0b1932;
+}
+
+.retro-nav-active-shape {
+  position: absolute;
+  inset: 0;
+  background: #102344;
+  border-left: 4px solid #ff7918;
+  border-radius: 11px;
+  z-index: 1;
+}
+
+.retro-nav-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.retro-studio-collapse-btn {
+  align-self: flex-end;
+  width: 30px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+  background: rgba(255, 251, 245, 0.78);
+  color: #102344;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.retro-studio-collapse-btn:hover {
+  background: #102344;
+  color: #fff9f1;
+}
+
+/* --------------------------------------------------------------------------
+   5. 7-Layer Retro Editorial Banner (Matches 4 Reference Screenshots)
+   -------------------------------------------------------------------------- */
+.retro-studio-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1.5px solid rgba(16, 35, 68, 0.24);
+  background: #f8e8cf;
+  box-shadow: 0 12px 28px rgba(16, 35, 68, 0.10);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 242px;
+  transition: min-height var(--motion-standard) var(--ease-standard);
+}
+
+.retro-studio-banner--compact {
+  min-height: 118px;
+}
+
+.retro-banner-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.04;
+  background-image: radial-gradient(#102344 0.75px, transparent 0.75px);
+  background-size: 6px 6px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.retro-banner-content {
+  position: relative;
+  z-index: 4;
+  padding: 22px 28px 14px;
+  max-width: calc(100% - 265px);
+}
+
+.retro-studio-banner--compact .retro-banner-content {
+  padding: 14px 24px 8px;
+  max-width: calc(100% - 175px);
+}
+
+.retro-banner-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+h1.retro-banner-title,
+.retro-studio-banner h1.retro-banner-title {
+  margin: 0;
+  font-family: var(--font-display) !important;
+  font-weight: 400 !important;
+  font-size: clamp(2.5rem, 4.7vw, 4.65rem);
+  line-height: 0.94;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+
+.retro-studio-banner--compact .retro-banner-title {
+  font-size: clamp(1.7rem, 2.7vw, 2.45rem);
+}
+
+.retro-title-navy {
+  color: #102344;
+}
+
+.retro-title-orange,
+.retro-accent-orange {
+  color: #ff7918;
+}
+
+.retro-banner-action {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.retro-banner-visuals {
+  position: absolute;
+  right: 18px;
+  top: 6px;
+  width: 280px;
+  height: 205px;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--motion-standard) var(--ease-standard), opacity 200ms ease;
+}
+
+.retro-studio-banner--compact .retro-banner-visuals {
+  width: 175px;
+  height: 112px;
+  right: 12px;
+  top: 2px;
+  opacity: 0.88;
+}
+
+.retro-banner-sunset {
+  position: absolute;
+  right: 16px;
+  top: 0;
+  width: 215px;
+  height: auto;
+}
+
+.retro-studio-banner--compact .retro-banner-sunset {
+  width: 126px;
+}
+
+.retro-3d-art {
+  position: relative;
+  width: 248px;
+  height: 185px;
+  z-index: 3;
+}
+
+.retro-studio-banner--compact .retro-3d-art {
+  width: 148px;
+  height: 108px;
+}
+
+.retro-3d-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.retro-banner-waves {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 36px;
+  margin-top: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.retro-studio-banner--compact .retro-banner-waves {
+  height: 22px;
+}
+
+.retro-banner-sub-bar {
+  position: relative;
+  z-index: 4;
+  background: #102344;
+  padding: 2px 28px 13px;
+  margin-top: -1px;
+}
+
+.retro-studio-banner--compact .retro-banner-sub-bar {
+  padding: 2px 24px 9px;
+}
+
+.retro-banner-desc {
+  margin: 0;
+  color: #fff7eb;
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .retro-svg-float {
+    animation: retroFloat 5.6s ease-in-out infinite;
+  }
+  .retro-board-top {
+    animation: retroBoardHover 5.2s ease-in-out infinite;
+  }
+}
+
+@keyframes retroFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes retroBoardHover {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Retro Cream Paper Forms, Inputs, GenerationConfig, Cards & Charts
+   -------------------------------------------------------------------------- */
+.studio-form-card,
+.generation-studio-panel,
+.bento-card,
+.haven-card,
+.haven-stat-card,
+.chart-card,
+.quiz-runner-card,
+.quiz-result-card,
+.study-notes-sheet,
+.diag-card,
+.adaptive-action-card,
+.flashcard-face {
+  background: var(--surface);
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(16, 35, 68, 0.08), 0 10px 24px rgba(16, 35, 68, 0.07);
+}
+
+.text-input,
+.textarea-input,
+.select-compact,
+.omega-text-input,
+.compact-select {
+  background: #fffdf9;
+  border: 1.5px solid rgba(16, 35, 68, 0.34);
+  border-radius: 10px;
+  color: #102344;
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+.text-input:focus,
+.textarea-input:focus,
+.select-compact:focus,
+.omega-text-input:focus,
+.compact-select:focus {
+  border-color: #ff7918;
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.field-label {
+  color: #102344;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+/* GenerationConfig warm peach control band & crisp chips */
+.gen-select-grid,
+.gen-selects-grid {
+  background: rgba(255, 194, 125, 0.24);
+  border: 1px solid rgba(16, 35, 68, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.chip-toggle,
+.doc-scope-pill,
+.gen-preset-pill {
+  border-radius: 10px;
+  border: 1.5px solid rgba(16, 35, 68, 0.28) !important;
+  background: #fffbf5 !important;
+  color: #102344 !important;
+  font-weight: 700 !important;
+}
+
+.chip-toggle.active,
+.doc-scope-pill.selected,
+.gen-preset-pill.active,
+.secondary-btn.active-chip {
+  background: #102344 !important;
+  border-color: #102344 !important;
+  color: #fff9f1 !important;
+}
+
+.retro-subtab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Primary fallback button styling for remaining secondary actions */
+.btn-primary,
+.primary-btn {
+  background: #ff861f;
+  border: 1.5px solid #102344;
+  color: #102344;
+  font-weight: 800;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #102344;
+}
+
+.btn-primary:hover:not(:disabled),
+.primary-btn:hover:not(:disabled) {
+  background: #ff7918;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #102344;
+}
+
+.btn-secondary,
+.secondary-btn {
+  background: #fffbf5;
+  border: 1.5px solid #102344;
+  color: #102344;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+/* Flashcard Retro 3D Stage */
+.flashcard-face {
+  background: linear-gradient(180deg, #fffdf9 0%, #fff7eb 100%);
+  border: 2px solid #102344;
+  box-shadow: 0 6px 0 #102344, 0 14px 28px rgba(16, 35, 68, 0.14);
+}
+
+.flashcard-face.face-back {
+  background: linear-gradient(180deg, #fff7eb 0%, #ffe9cb 100%);
+}
+
+/* MindMap ReactFlow frame */
+.mindmap-canvas {
+  border: 1.5px solid rgba(16, 35, 68, 0.24);
+  border-radius: 16px;
+  background: #fffbf5;
+}
+
+/* Chat Composer & Message Bubbles */
+.composer-box.retro-glass-surface {
+  background: linear-gradient(155deg, rgba(255, 252, 246, 0.88), rgba(255, 243, 224, 0.72));
+  border: 1.5px solid rgba(16, 35, 68, 0.26);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 24px rgba(16, 35, 68, 0.10);
+}
+
+.msg-user {
+  background: #102344;
+  color: #fff9f1;
+  border: 1.5px solid #0b1932;
+}
+
+.msg-assistant {
+  background: #fffdf9;
+  border: 1.5px solid rgba(16, 35, 68, 0.2);
+  color: #102344;
+}
+
+/* Overview Quick Strip Accent Icon Chips (Navy + Sunset Orange, zero purple/green) */
+.haven-quick-card-icon {
+  background: #ffe3bf;
+  color: #102344;
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+}
+
+.haven-overview-card-primary {
+  background: linear-gradient(160deg, #fff9f1 0%, #ffe8c8 100%);
+  border: 1.5px solid #102344;
+}
+
+.haven-card.haven-continue-strip,
+.haven-card.ember-spotlight-card,
+.ember-spotlight-card {
+  background: linear-gradient(135deg, #fff6e8 0%, #ffe3bf 100%) !important;
+  border: 1.5px solid #102344 !important;
+  color: #102344 !important;
+}
+
+.ember-spotlight-card h2,
+.ember-spotlight-card h3,
+.ember-spotlight-card p,
+.ember-spotlight-card .muted-sm,
+.haven-continue-strip h2,
+.haven-continue-strip p,
+.haven-continue-strip .muted-sm {
+  color: #102344 !important;
+}
+
+.ember-spotlight-card .haven-tag-quiet,
+.haven-continue-strip .haven-tag-quiet {
+  color: #c84a0a !important;
+  font-weight: 800;
+}
+
+/* --------------------------------------------------------------------------
+   7. Retro CSS 3D Login Chamber
+   -------------------------------------------------------------------------- */
+.periwinkle-outer-canvas.login-canvas-bg,
+.login-spatial-shell.retro-login-shell {
+  background:
+    radial-gradient(circle at 18% 20%, rgba(255, 194, 125, 0.45), transparent 44%),
+    radial-gradient(circle at 82% 80%, rgba(255, 121, 24, 0.18), transparent 48%),
+    #f7e6cc !important;
+}
+
+.login-canvas-bg .login-split-card.retro-login-split,
+.login-split-card.retro-login-split {
+  background: #fff7eb !important;
+  border: 2px solid #102344 !important;
+  border-radius: 24px;
+  box-shadow: 0 8px 0 #102344, 0 28px 60px rgba(16, 35, 68, 0.20) !important;
+}
+
+.login-visual-panel.retro-login-visual {
+  background: linear-gradient(180deg, #fae8cc 0%, #f7e6cc 72%, #f4ddba 100%) !important;
+  color: #102344 !important;
+  border-right: 1.5px solid rgba(16, 35, 68, 0.22) !important;
+}
+
+.login-visual-panel.retro-login-visual .login-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.login-edition-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #102344;
+  color: #fff9f1;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.login-visual-panel.retro-login-visual .retro-login-display,
+.retro-login-display {
+  margin: 0;
+  font-family: var(--font-display) !important;
+  font-weight: 400 !important;
+  font-size: clamp(2.5rem, 4vw, 3.6rem) !important;
+  line-height: 0.94 !important;
+  letter-spacing: -0.01em !important;
+  color: #102344 !important;
+  text-transform: uppercase;
+}
+
+.login-visual-panel.retro-login-visual .retro-accent-orange {
+  color: #ff7918 !important;
+}
+
+.login-visual-panel.retro-login-visual .login-core-assurance,
+.login-visual-panel.retro-login-visual p {
+  color: #355d8c !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+}
+
+.retro-login-stage {
+  position: relative;
+  overflow: hidden;
+  min-height: 260px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(16, 35, 68, 0.26);
+  background: linear-gradient(180deg, #fff4e2 0%, #f7e6cc 100%);
+  perspective: 920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+}
+
+.retro-login-sunset-wrap {
+  position: relative;
+  z-index: 1;
+  opacity: 0.94;
+}
+
+.retro-login-3d-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transform-style: preserve-3d;
+  transition: transform 180ms ease-out;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.retro-3d-card {
+  position: absolute;
+  width: 174px;
+  height: 110px;
+  border-radius: 14px;
+  border: 2px solid #102344;
+  padding: 12px 14px;
+  box-shadow: 0 5px 0 #102344;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.retro-card-back {
+  background: #355d8c;
+  color: #fff9f1;
+  transform: translate3d(-44px, -22px, -36px) rotate(-8deg);
+}
+
+.retro-card-mid {
+  background: #ffc27d;
+  color: #102344;
+  transform: translate3d(38px, -8px, 0px) rotate(6deg);
+}
+
+.retro-card-front {
+  background: #fffdf9;
+  color: #102344;
+  transform: translate3d(0px, 18px, 44px) rotate(-3deg);
+}
+
+.retro-3d-card-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.retro-3d-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.retro-3d-starburst {
+  color: #ff7918;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.retro-3d-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.retro-3d-lines span {
+  height: 6px;
+  border-radius: 999px;
+  background: #102344;
+  opacity: 0.72;
+}
+
+.retro-3d-lines span.short {
+  width: 62%;
+  background: #ff7918;
+  opacity: 1;
+}
+
+.retro-3d-bars {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  height: 36px;
+}
+
+.retro-3d-bars span {
+  flex: 1;
+  border-radius: 6px;
+  border: 1.5px solid #102344;
+  background: #fff9f1;
+}
+
+.retro-3d-bars span:nth-child(1) {
+  height: 45%;
+}
+.retro-3d-bars span:nth-child(2) {
+  height: 85%;
+  background: #ff7918;
+}
+.retro-3d-bars span:nth-child(3) {
+  height: 65%;
+}
+
+.retro-3d-mini-nodes {
+  position: relative;
+  height: 40px;
+}
+
+.retro-3d-mini-nodes span {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff9f1;
+  border: 2px solid #102344;
+}
+
+.retro-3d-mini-nodes .n-hub {
+  width: 18px;
+  height: 18px;
+  left: 44%;
+  top: 10px;
+  background: #ff7918;
+}
+.retro-3d-mini-nodes .s1 {
+  left: 16%;
+  top: 4px;
+}
+.retro-3d-mini-nodes .s2 {
+  right: 16%;
+  top: 4px;
+}
+.retro-3d-mini-nodes .s3 {
+  right: 26%;
+  bottom: 0;
+}
+
+.retro-login-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.retro-login-wave svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.retro-login-visual .login-quiet-caption {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  color: #fff7eb;
+  font-weight: 600;
+}
+
+.login-auth-panel.retro-login-form-pane {
+  --text: #102344;
+  --text-secondary: #53647a;
+  --text-muted: #5e6f85;
+  --surface: #fff9f1;
+  --surface-subtle: #fff7eb;
+  --border: rgba(16, 35, 68, 0.24);
+  --border-strong: rgba(16, 35, 68, 0.38);
+  padding: 28px;
+  border-radius: 0 22px 22px 0;
+  background: linear-gradient(155deg, rgba(255, 252, 247, 0.92), rgba(255, 244, 226, 0.78)) !important;
+  color: #102344 !important;
+}
+
+.login-auth-panel.retro-login-form-pane h2,
+.login-auth-panel.retro-login-form-pane label {
+  color: #102344 !important;
+}
+
+.login-auth-panel.retro-login-form-pane .login-auth-header p,
+.login-auth-panel.retro-login-form-pane .demo-callout-head {
+  color: #53647a !important;
+}
+
+.login-auth-panel.retro-login-form-pane input {
+  background: #fffdf9 !important;
+  border: 1.5px solid rgba(16, 35, 68, 0.34) !important;
+  color: #102344 !important;
+}
+
+.login-auth-panel.retro-login-form-pane input::placeholder {
+  color: #64748b !important;
+}
+
+.login-auth-panel.retro-login-form-pane .login-mode-tabs {
+  background: #f3e2c4 !important;
+  border: 1.5px solid rgba(16, 35, 68, 0.22);
+}
+
+.login-auth-panel.retro-login-form-pane .login-mode-tab {
+  color: #102344 !important;
+  font-weight: 700;
+}
+
+.login-auth-panel.retro-login-form-pane .login-mode-tab.active {
+  background: #102344 !important;
+  color: #fff9f1 !important;
+}
+
+.login-auth-panel.retro-login-form-pane .login-demo-callout {
+  background: #fff7eb !important;
+  border: 1.5px solid rgba(16, 35, 68, 0.22) !important;
+}
+
+.login-auth-panel.retro-login-form-pane .demo-student-btn {
+  background: #fffdf9 !important;
+  color: #102344 !important;
+  border: 1.5px solid rgba(16, 35, 68, 0.28) !important;
+}
+
+.login-auth-panel.retro-login-form-pane .demo-student-btn:hover {
+  border-color: #ff7918 !important;
+  color: #c84a0a !important;
+}
+
+.login-auth-panel.retro-login-form-pane .lwb-shell.login-submit-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #ff7400 0%, #ef4444 100%) !important;
+  border: none !important;
+  padding: 2px !important;
+}
+
+.login-auth-panel.retro-login-form-pane .lwb-shell.login-submit-btn .lwb-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.login-auth-panel.retro-login-form-pane .text-link-btn {
+  color: #102344 !important;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   8. Dark Mode ([data-theme='dark']) Maritime Navy Parity
+   -------------------------------------------------------------------------- */
+[data-theme='dark'] .periwinkle-outer-canvas {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 134, 31, 0.14), transparent 46%),
+    #091326;
+}
+
+[data-theme='dark'] .creative-app-shell {
+  background: #0f1e38;
+  border-color: rgba(255, 247, 235, 0.18);
+}
+
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-vertical-rail,
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-footer,
+[data-theme='dark'] .haven-top-utility.retro-studio-toolbar,
+[data-theme='dark'] .studio-subnav.retro-studio-sidebar,
+[data-theme='dark'] .retro-glass,
+[data-theme='dark'] .retro-glass--menu,
+[data-theme='dark'] .retro-glass--dialog,
+[data-theme='dark'] .cmd-palette-card.retro-glass-menu,
+[data-theme='dark'] .modal-card.retro-glass-dialog {
+  background: linear-gradient(155deg, rgba(19, 37, 68, 0.90), rgba(11, 25, 50, 0.84)) !important;
+  border-color: rgba(255, 247, 235, 0.22) !important;
+  color: #fff7eb !important;
+}
+
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-item {
+  color: #e6eefc !important;
+}
+
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-item.active,
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-item.active:hover {
+  background: #ff7918 !important;
+  color: #0b1932 !important;
+  box-shadow: 0 3px 0 #fff7eb !important;
+}
+
+[data-theme='dark'] .retro-studio-brand-text strong,
+[data-theme='dark'] .retro-studio-nav-item.studio-subpill,
+[data-theme='dark'] .field-label,
+[data-theme='dark'] .retro-glass-btn,
+[data-theme='dark'] .retro-status-pill,
+[data-theme='dark'] .haven-search-capsule.retro-glass-search,
+[data-theme='dark'] .retro-search-icon-inline,
+[data-theme='dark'] .retro-keycap,
+[data-theme='dark'] .overview-greeting-title,
+[data-theme='dark'] body:not(.archive-active) h1 {
+  color: #fff7eb !important;
+}
+
+[data-theme='dark'] .retro-glass-btn,
+[data-theme='dark'] .haven-search-capsule.retro-glass-search,
+[data-theme='dark'] .retro-status-pill,
+[data-theme='dark'] .text-input,
+[data-theme='dark'] .textarea-input,
+[data-theme='dark'] .select-compact,
+[data-theme='dark'] .omega-text-input,
+[data-theme='dark'] .compact-select,
+[data-theme='dark'] .chip-toggle {
+  background: #132544;
+  border-color: rgba(255, 247, 235, 0.28);
+  color: #fff7eb;
+}
+
+[data-theme='dark'] .studio-form-card,
+[data-theme='dark'] .generation-studio-panel,
+[data-theme='dark'] .bento-card,
+[data-theme='dark'] .haven-card,
+[data-theme='dark'] .haven-stat-card,
+[data-theme='dark'] .chart-card,
+[data-theme='dark'] .quiz-runner-card,
+[data-theme='dark'] .quiz-result-card,
+[data-theme='dark'] .study-notes-sheet,
+[data-theme='dark'] .diag-card,
+[data-theme='dark'] .flashcard-face,
+[data-theme='dark'] .mindmap-canvas {
+  background: #132544;
+  border-color: rgba(255, 247, 235, 0.20);
+  color: #fff7eb;
+}
+
+[data-theme='dark'] .retro-studio-banner {
+  background: #132544;
+  border-color: rgba(255, 247, 235, 0.24);
+}
+
+[data-theme='dark'] .chip-toggle,
+[data-theme='dark'] .doc-scope-pill,
+[data-theme='dark'] .gen-preset-pill {
+  background: #172b4d !important;
+  border-color: rgba(255, 247, 235, 0.28) !important;
+  color: #fff7eb !important;
+}
+
+[data-theme='dark'] .chip-toggle.active,
+[data-theme='dark'] .doc-scope-pill.selected,
+[data-theme='dark'] .gen-preset-pill.active {
+  background: #ff7918 !important;
+  border-color: #ff7918 !important;
+  color: #0b1932 !important;
+}
+
+[data-theme='dark'] .retro-title-navy {
+  color: #fff7eb;
+}
+
+[data-theme='dark'] .retro-studio-nav-item.studio-subpill.active {
+  background: #ff7918;
+  color: #0b1932;
+}
+
+[data-theme='dark'] .retro-nav-active-shape {
+  background: #ff7918;
+  border-left-color: #fff7eb;
+}
+
+/* --------------------------------------------------------------------------
+   9. Essential Graphics Mode & Reduced Motion Fallbacks
+   -------------------------------------------------------------------------- */
+[data-graphics='essential'] .retro-glass,
+[data-graphics='essential'] .retro-studio-toolbar,
+[data-graphics='essential'] .studio-subnav.retro-studio-sidebar,
+[data-graphics='essential'] .retro-glass-menu,
+[data-graphics='essential'] .retro-glass-dialog {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--paper) !important;
+}
+
+[data-graphics='essential'] .retro-svg-float,
+[data-graphics='essential'] .retro-board-top {
+  animation: none !important;
+}
+
+[data-graphics='essential'] .lwb-wave-backdrop,
+[data-graphics='essential'] .lwb-wave-foreground,
+[data-graphics='essential'] .lwb-label-initial,
+[data-graphics='essential'] .lwb-label-hover,
+[data-graphics='essential'] .retro-login-3d-cards {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-svg-float,
+  .retro-board-top {
+    animation: none !important;
+  }
+  .lwb-wave-backdrop,
+  .lwb-wave-foreground,
+  .lwb-label-initial,
+  .lwb-label-hover,
+  .lwb-shell,
+  .retro-studio-banner,
+  .retro-login-3d-cards {
+    transition: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Strict Responsive Breakpoints (1920 -> 1366 -> 1024 -> 768 -> 390 -> 320)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .studio-subnav.retro-studio-sidebar {
+    width: 176px;
+  }
+  .retro-banner-content {
+    max-width: calc(100% - 205px);
+  }
+  .retro-banner-visuals {
+    width: 210px;
+    height: 175px;
+    right: 8px;
+  }
+  .retro-banner-sunset {
+    width: 168px;
+  }
+}
+
+@media (max-width: 767px) {
+  .periwinkle-outer-canvas {
+    padding: 0;
+  }
+  .haven-top-utility.retro-studio-toolbar {
+    margin: 0;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    padding: 8px 10px;
+  }
+  .shell-main-body.has-retro-studio-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-subnav.retro-studio-sidebar {
+    position: static;
+    width: 100% !important;
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    flex-direction: row;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .retro-studio-sidebar-list {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .retro-studio-nav-item.studio-subpill {
+    width: auto;
+    white-space: nowrap;
+    padding: 7px 11px;
+  }
+  .retro-studio-collapse-btn {
+    display: none;
+  }
+  .retro-studio-banner {
+    min-height: 164px;
+  }
+  .retro-banner-content {
+    max-width: 100%;
+    padding: 16px 16px 12px;
+  }
+  .retro-banner-visuals,
+  .retro-studio-banner--compact .retro-banner-visuals {
+    opacity: 0.14;
+    width: 118px;
+    height: 92px;
+    right: 6px;
+    top: auto;
+    bottom: 28px;
+  }
+  .retro-banner-sub-bar {
+    padding: 6px 16px 12px;
+  }
+  .retro-login-form-pane {
+    border-radius: 0 0 22px 22px;
+    padding: 20px 16px;
+  }
+  .lwb-with-reflection {
+    -webkit-box-reflect: unset;
+  }
+}
+
+@media (max-width: 520px) {
+  .retro-banner-visuals,
+  .retro-studio-banner--compact .retro-banner-visuals {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .haven-top-utility.retro-studio-toolbar {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .haven-top-utility.retro-studio-toolbar .haven-utility-left {
+    gap: 6px;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .haven-top-utility.retro-studio-toolbar .haven-utility-right {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .retro-status-pill {
+    max-width: 96px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    overflow: hidden;
+  }
+  .retro-status-pill .status-filename {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .haven-search-capsule.retro-glass-search {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .retro-studio-brand-text,
+  .retro-keycap,
+  .retro-glass-chip,
+  .topbar-paste-btn .hide-compact-label {
+    display: none !important;
+  }
+  .topbar-paste-btn {
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 440px) {
+  .retro-status-pill {
+    display: none !important;
+  }
+  .topbar-paste-btn {
+    display: none !important;
+  }
+  .lwb-size-sm .lwb-btn {
+    padding: 0 12px;
+    font-size: 0.8rem;
+  }
+}

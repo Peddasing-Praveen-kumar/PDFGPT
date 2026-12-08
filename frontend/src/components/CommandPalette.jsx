@@ -186,7 +186,7 @@ export default function CommandPalette({
       }}
       data-testid="command-palette"
     >
-      <MotionModal className="cmd-palette-card" onKeyDown={handleKeyDown}>
+      <MotionModal className="cmd-palette-card retro-glass-menu" onKeyDown={handleKeyDown}>
         <div className="cmd-search-bar">
           <Search size={16} />
           <input
