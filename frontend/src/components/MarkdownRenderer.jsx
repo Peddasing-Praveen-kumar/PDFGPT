@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 function renderInlineSegments({
@@ -84,6 +84,14 @@ function renderInlineSegments({
 
 function CodeBlock({ lang, code }) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   const handleCopy = () => {
     if (navigator?.clipboard?.writeText) {
@@ -91,7 +99,8 @@ function CodeBlock({ lang, code }) {
         .writeText(code)
         .then(() => {
           setCopied(true);
-          setTimeout(() => setCopied(false), 1400);
+          if (timerRef.current) clearTimeout(timerRef.current);
+          timerRef.current = setTimeout(() => setCopied(false), 1400);
         })
         .catch(() => {});
     }

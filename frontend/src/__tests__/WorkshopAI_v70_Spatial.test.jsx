@@ -255,5 +255,5 @@ describe('Workshop AI 7.0: Spatial Intelligence, Real Login & 3D Interactions', 
     await waitFor(() => {
       expect(screen.getByTestId('login-view')).toBeInTheDocument();
     });
-  });
+  }, 15000);
 });

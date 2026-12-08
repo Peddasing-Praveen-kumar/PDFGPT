@@ -563,17 +563,19 @@ class AuthService:
             return None
 
         token_hash = _hash_session_token(raw_token)
-        with self._lock:
-            row = self._conn.execute(
-                """
-                SELECT s.session_id, s.csrf_token, s.expires_at, s.revoked_at,
-                       u.user_id, u.email, u.display_name, u.default_workspace_id, u.role, u.is_demo
-                FROM auth_sessions s
-                JOIN auth_users u ON u.user_id = s.user_id
-                WHERE s.token_hash = ?
-                """,
-                (token_hash,),
-            ).fetchone()
+        sql = """
+            SELECT s.session_id, s.csrf_token, s.expires_at, s.revoked_at,
+                   u.user_id, u.email, u.display_name, u.default_workspace_id, u.role, u.is_demo
+            FROM auth_sessions s
+            JOIN auth_users u ON u.user_id = s.user_id
+            WHERE s.token_hash = ?
+        """
+        reader_fn = getattr(self._storage, "_read_fetchone", None)
+        if reader_fn is not None:
+            row = reader_fn(sql, (token_hash,))
+        else:
+            with self._lock:
+                row = self._conn.execute(sql, (token_hash,)).fetchone()
 
         if row is None or row["revoked_at"] is not None:
             raise AuthError(401, "invalid_session", "Your sign-in session is invalid or has ended.")
@@ -821,6 +823,13 @@ class AuthService:
         }
 
     def get_workspace_owner(self, workspace_id: str) -> Optional[str]:
+        reader_fn = getattr(self._storage, "_read_fetchone", None)
+        if reader_fn is not None:
+            row = reader_fn(
+                "SELECT user_id FROM workspace_owners WHERE workspace_id = ?",
+                (workspace_id,),
+            )
+            return row["user_id"] if row else None
         with self._lock:
             row = self._conn.execute(
                 "SELECT user_id FROM workspace_owners WHERE workspace_id = ?",

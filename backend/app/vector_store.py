@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Literal, Optional, Protocol
 
@@ -94,9 +94,18 @@ class IndexedDocument:
     version: int = 1
     duplicate_of: Optional[str] = None
     ocr_used: bool = False
+    _meta_full: Optional[DocumentMetadata] = field(default=None, init=False, repr=False)
+    _meta_summary: Optional[DocumentMetadata] = field(default=None, init=False, repr=False)
+
+    def invalidate_meta_cache(self) -> None:
+        self._meta_full = None
+        self._meta_summary = None
 
     def to_metadata(self, include_passages: bool = True, is_active: bool = True) -> DocumentMetadata:
-        return DocumentMetadata(
+        cached = self._meta_full if include_passages else self._meta_summary
+        if cached is not None:
+            return cached if cached.is_active == is_active else cached.model_copy(update={"is_active": is_active})
+        built = DocumentMetadata(
             doc_id=self.doc_id,
             filename=self.filename,
             source_type=self.source_type,  # type: ignore[arg-type]
@@ -113,6 +122,11 @@ class IndexedDocument:
             duplicate_of=self.duplicate_of,
             ocr_used=self.ocr_used,
         )
+        if include_passages:
+            self._meta_full = built
+        else:
+            self._meta_summary = built
+        return built
 
 
 class ActiveNoteStore:
@@ -273,10 +287,11 @@ class ActiveNoteStore:
         )
         meta = indexed.to_metadata(include_passages=True, is_active=True)
 
+        # Persist to SQLite FIRST inside the lock so storage failures never leave RAM split-brained.
         with self._lock:
+            self._storage.save_document(workspace_id, meta, set_active=True)
             self._docs.setdefault(workspace_id, {})[doc_id] = indexed
             self._active_id[workspace_id] = doc_id
-            self._storage.save_document(workspace_id, meta, set_active=True)
 
         return meta
 
@@ -327,10 +342,11 @@ class ActiveNoteStore:
         )
         meta = indexed.to_metadata(include_passages=True, is_active=True)
 
+        # Persist to SQLite FIRST inside the lock so storage failures never leave RAM split-brained.
         with self._lock:
+            self._storage.save_document(workspace_id, meta, set_active=True)
             self._docs.setdefault(workspace_id, {})[doc_id] = indexed
             self._active_id[workspace_id] = doc_id
-            self._storage.save_document(workspace_id, meta, set_active=True)
 
         return meta
 
@@ -356,11 +372,11 @@ class ActiveNoteStore:
         with self._lock:
             active_id = self._active_id.get(workspace_id)
             ws_docs = list(self._docs.get(workspace_id, {}).values())
-            ws_docs.sort(key=lambda d: d.uploaded_at, reverse=True)
-            return [
-                d.to_metadata(include_passages=include_passages, is_active=(d.doc_id == active_id))
-                for d in ws_docs
-            ]
+        ws_docs.sort(key=lambda d: d.uploaded_at, reverse=True)
+        return [
+            d.to_metadata(include_passages=include_passages, is_active=(d.doc_id == active_id))
+            for d in ws_docs
+        ]
 
     def get_document(self, doc_id: str, workspace_id: str = "default") -> Optional[DocumentMetadata]:
         with self._lock:
@@ -375,8 +391,8 @@ class ActiveNoteStore:
             doc = self._docs.get(workspace_id, {}).get(doc_id)
             if doc is None:
                 return None
-            self._active_id[workspace_id] = doc_id
             self._storage.set_active_document(workspace_id, doc_id)
+            self._active_id[workspace_id] = doc_id
             return doc.to_metadata(include_passages=True, is_active=True)
 
     def rename_document(
@@ -390,11 +406,12 @@ class ActiveNoteStore:
             doc = self._docs.get(workspace_id, {}).get(doc_id)
             if doc is None:
                 return None
+            self._storage.rename_document(workspace_id, doc_id, safe_name)
             doc.filename = safe_name
             for p in doc.passages:
                 p.filename = safe_name
                 p.doc_title = safe_name
-            self._storage.rename_document(workspace_id, doc_id, safe_name)
+            doc.invalidate_meta_cache()
             active_id = self._active_id.get(workspace_id)
             return doc.to_metadata(include_passages=True, is_active=(doc.doc_id == active_id))
 
@@ -403,6 +420,7 @@ class ActiveNoteStore:
             ws_docs = self._docs.get(workspace_id, {})
             if doc_id not in ws_docs:
                 return False
+            self._storage.delete_document(workspace_id, doc_id)
             del ws_docs[doc_id]
             if self._active_id.get(workspace_id) == doc_id:
                 remaining = sorted(ws_docs.values(), key=lambda d: d.uploaded_at, reverse=True)
@@ -410,7 +428,6 @@ class ActiveNoteStore:
                     self._active_id[workspace_id] = remaining[0].doc_id
                 else:
                     self._active_id.pop(workspace_id, None)
-            self._storage.delete_document(workspace_id, doc_id)
             return True
 
     def _resolve_target_docs(

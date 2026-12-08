@@ -362,13 +362,13 @@ function LoginLiquidRig({ submitting, darkMode, animate }) {
         <meshPhysicalMaterial
           color="#FF7918"
           emissive="#C84A0A"
-          emissiveIntensity={submitting ? 0.65 : 0.28}
-          transmission={0.62}
-          thickness={1.2}
-          ior={1.48}
-          roughness={0.06}
+          emissiveIntensity={submitting ? 0.65 : 0.32}
+          transparent
+          opacity={0.92}
+          metalness={0.22}
+          roughness={0.14}
           clearcoat={1}
-          clearcoatRoughness={0.04}
+          clearcoatRoughness={0.08}
         />
       </mesh>
 
@@ -377,33 +377,33 @@ function LoginLiquidRig({ submitting, darkMode, animate }) {
         <torusGeometry args={[1.18, 0.052, 20, 80]} />
         <meshPhysicalMaterial
           color={darkMode ? '#FFB86B' : '#102344'}
-          roughness={0.15}
-          metalness={0.35}
+          roughness={0.18}
+          metalness={0.38}
           clearcoat={1}
         />
       </mesh>
 
-      {/* Left & Right Floating Frosted Notebook Slabs */}
+      {/* Left & Right Floating Notebook Slabs */}
       <mesh position={[-1.36, -0.18, -0.16]} rotation={[0.15, 0.45, -0.12]}>
         <boxGeometry args={[0.76, 0.96, 0.07]} />
         <meshPhysicalMaterial
           color={darkMode ? '#1A2D4F' : '#FFF9EF'}
-          transmission={0.55}
-          thickness={0.7}
-          ior={1.46}
-          roughness={0.09}
-          clearcoat={1}
+          transparent
+          opacity={0.94}
+          metalness={0.1}
+          roughness={0.16}
+          clearcoat={0.9}
         />
       </mesh>
       <mesh position={[1.38, 0.16, -0.1]} rotation={[-0.12, -0.48, 0.1]}>
         <boxGeometry args={[0.78, 0.98, 0.07]} />
         <meshPhysicalMaterial
           color="#FFB86B"
-          transmission={0.64}
-          thickness={0.7}
-          ior={1.48}
-          roughness={0.08}
-          clearcoat={1}
+          transparent
+          opacity={0.92}
+          metalness={0.18}
+          roughness={0.14}
+          clearcoat={0.95}
         />
       </mesh>
     </group>

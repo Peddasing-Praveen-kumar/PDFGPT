@@ -10,6 +10,13 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
   const dialogRef = useRef(null);
   const bodyInputRef = useRef(null);
   const openerFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const isSubmittingRef = useRef(isSubmitting);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    isSubmittingRef.current = isSubmitting;
+  }, [onClose, isSubmitting]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -18,8 +25,8 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
     const timer = setTimeout(() => bodyInputRef.current?.focus(), 20);
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+      if (e.key === 'Escape' && !isSubmittingRef.current) {
+        onCloseRef.current?.();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -47,7 +54,7 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
         openerFocusRef.current.focus();
       }
     };
-  }, [isOpen, isSubmitting, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

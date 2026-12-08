@@ -145,7 +145,7 @@ export default function DocumentsView({
     try {
       const updated = await renameDocument(docId, renameDraft.trim());
       setRenamingId(null);
-      await onDocumentsChanged(updated?.is_active ? updated : null);
+      await onDocumentsChanged(updated?.is_active ? updated : activeDoc);
       if (previewDoc?.doc_id === docId) setPreviewDoc(updated);
     } catch (err) {
       setActionError(err.message);

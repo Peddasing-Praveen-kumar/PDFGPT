@@ -23,7 +23,6 @@ import {
   PanelLeftOpen,
   Search,
   Settings2,
-  Sparkles,
   Sun,
   Upload,
   User,
@@ -37,7 +36,7 @@ import { MotionIcon } from '../motion/MotionEngine';
 import { ENABLED_STUDIO_MODULES, STUDIO_ACTIVE_VIEWS } from '../../config/enabledModules';
 
 const BASE_STUDIO_ITEMS = [
-  { id: 'studio_hub', label: 'All Learning Studio', icon: Sparkles, accent: 'sage' },
+  { id: 'studio_hub', label: 'All Learning Studio', icon: LayoutGrid, accent: 'sage' },
   ...ENABLED_STUDIO_MODULES,
 ];
 
@@ -262,8 +261,16 @@ export default function FloatingNav({
             aria-label="View PDFGPT landing tour"
             title="View PDFGPT landing tour"
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-black bg-[#FACC15] shadow-[2px_2px_0px_#000]">
-              <Sparkles className="h-4 w-4 text-black fill-white" />
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-black bg-[#FFF7ED] shadow-[2px_2px_0px_#000]" data-testid="pdfgpt-brand-mark">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="4" y="5" width="16" height="14" rx="4" fill="#FFFFFF" stroke="#000000" strokeWidth="2.2" />
+                <rect x="6.5" y="8" width="11" height="5" rx="2" fill="#FF7918" stroke="#000000" strokeWidth="1.6" />
+                <circle cx="9.8" cy="10.5" r="1.1" fill="#000000" />
+                <circle cx="14.2" cy="10.5" r="1.1" fill="#000000" />
+                <path d="M9 16h6" stroke="#000000" strokeWidth="1.8" strokeLinecap="round" />
+                <path d="M12 2.5V5" stroke="#000000" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="12" cy="2" r="1.2" fill="#FF7918" stroke="#000000" strokeWidth="1.2" />
+              </svg>
             </span>
             {railExpanded && (
               <span className="font-[Fredoka] text-xl font-bold tracking-tight text-black dark:text-white leading-none">
@@ -404,7 +411,7 @@ export default function FloatingNav({
                         className={`dropdown-item-btn studio-hub-lead ${activeView === 'studio_hub' ? 'active' : ''}`}
                         onClick={() => handleSelectNav('studio_hub')}
                       >
-                        <Sparkles size={15} />
+                        <LayoutGrid size={15} />
                         <span>All Learning Studio</span>
                       </button>
                       <div className="popover-divider" role="separator" />

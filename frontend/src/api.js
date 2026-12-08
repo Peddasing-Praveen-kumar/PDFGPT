@@ -69,7 +69,7 @@ function baseHeaders(extra = {}) {
 }
 
 async function parseErrorResponse(response) {
-  let payload = null;
+  let payload;
   try {
     payload = await response.json();
   } catch {

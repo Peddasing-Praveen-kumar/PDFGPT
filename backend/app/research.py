@@ -6,7 +6,10 @@ import re
 import threading
 import time
 import urllib.parse
-import xml.etree.ElementTree as ET
+try:
+    import defusedxml.ElementTree as ET
+except ImportError:
+    import xml.etree.ElementTree as ET  # nosec B405 - fallback guarded by <!DOCTYPE / <!ENTITY rejection
 from typing import Any, Callable, Optional
 
 import httpx
@@ -148,7 +151,7 @@ def _query_crossref(query: str, limit: int, http_client: Optional[httpx.Client])
             {
                 "source_kind": "external",
                 "provider": "crossref",
-                "canonical_id": doi or f"crossref:{hashlib.sha1(title.encode()).hexdigest()[:10]}",
+                "canonical_id": doi or f"crossref:{hashlib.sha1(title.encode(), usedforsecurity=False).hexdigest()[:10]}",
                 "doi": doi,
                 "title": title,
                 "authors": [a for a in authors if a],
@@ -288,7 +291,7 @@ def _query_openlibrary(query: str, limit: int, http_client: Optional[httpx.Clien
             {
                 "source_kind": "external",
                 "provider": "openlibrary",
-                "canonical_id": f"openlibrary:{key or hashlib.sha1(title.encode()).hexdigest()[:8]}",
+                "canonical_id": f"openlibrary:{key or hashlib.sha1(title.encode(), usedforsecurity=False).hexdigest()[:8]}",
                 "doi": None,
                 "title": title,
                 "authors": [a for a in authors if a],

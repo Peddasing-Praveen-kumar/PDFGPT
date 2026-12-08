@@ -11,7 +11,6 @@ import {
   GraduationCap,
   Layers,
   ShieldCheck,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import AIOrb from './bento/AIOrb';
@@ -284,7 +283,7 @@ export default function LandingView({
 
             <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
-                <Sparkles size={18} />
+                <BookOpen size={18} />
                 <span>Visual Studio</span>
               </div>
               <ConnectedNetworkIllustration className="showcase-art-sm" />

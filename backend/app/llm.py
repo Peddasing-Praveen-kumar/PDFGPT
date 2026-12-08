@@ -43,8 +43,8 @@ _CITATION_TOKEN_RE = re.compile(r"[\[【]\s*((?:D\d+-)?[pP]\d+)\s*[\]】]")
 
 _LANGUAGE_NAMES = {
     "en": "English",
-    "te": "Telugu (preserve technical English terms like filenames, code identifiers, and acronyms)",
-    "hi": "Hindi (preserve technical English terms like filenames, code identifiers, and acronyms)",
+    "te": "Telugu using Telugu script (తెలుగు) while preserving technical English terms like filenames, code identifiers, and acronyms",
+    "hi": "Hindi using Devanagari script (हिन्दी) while preserving technical English terms like filenames, code identifiers, and acronyms",
 }
 
 
@@ -434,11 +434,17 @@ def build_groq_messages(
     intent_hint = intent_hints.get(intent, intent_hints["fact"])
 
     passages_block = _format_passages_for_prompt(retrieved, reverse_map)
+    lang_reinforce = (
+        f"\nCRITICAL LANGUAGE REQUIREMENT: Write the natural-language \"answer\" prose and \"suggested_followups\" in {lang_instruction} (NEVER reply purely in English), keeping technical tokens/filenames and [P#] citations verbatim."
+        if language != "en"
+        else ""
+    )
     user_prompt = (
         f"Retrieved workshop note passages:\n\n{passages_block}\n\n"
         f"{intent_hint}\n"
         f"Student question: {question.strip()}\n\n"
         "Return JSON with keys \"answer\", \"grounded\", \"evidence_status\", \"cited_passage_ids\", and \"suggested_followups\"."
+        f"{lang_reinforce}"
     )
     messages.append({"role": "user", "content": user_prompt})
     return messages, ref_map, injection_flagged

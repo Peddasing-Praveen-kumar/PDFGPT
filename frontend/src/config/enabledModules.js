@@ -4,7 +4,7 @@ import {
   BrainCircuit,
   GraduationCap,
   Layers,
-  Sparkles,
+  Presentation,
 } from 'lucide-react';
 
 /**
@@ -24,7 +24,7 @@ export const ENABLED_STUDIO_MODULES = [
     description: 'Explore concepts step by step with narrated visual diagrams from your notes.',
     cta: 'Open Visual Studio',
     illustration: 'lessons',
-    icon: Sparkles,
+    icon: Presentation,
     accent: 'lavender',
     overviewTone: 'peach',
     commandHint: 'Synchronized diagrams + voice narration',

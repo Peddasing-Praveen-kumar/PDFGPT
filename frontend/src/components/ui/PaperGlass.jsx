@@ -128,7 +128,7 @@ export const DoodleButton = React.forwardRef(function DoodleButton(
       whileTap={canAnimate ? { scale: 0.95 } : undefined}
       whileHover={canAnimate ? { scale: 1.02 } : undefined}
       className={cn(
-        'pg-doodle-btn flex items-center gap-3 rounded-2xl border-[3px] px-3.5 py-2.5 font-[Fredoka] font-bold transition-colors cursor-pointer',
+        'pg-doodle-btn flex items-center gap-3 rounded-2xl border-[3px] px-3.5 py-2.5 font-sans font-bold transition-colors cursor-pointer',
         active
           ? 'is-active bg-black text-white border-black shadow-[4px_4px_0px_rgba(0,0,0,0.22)]'
           : 'border-transparent text-slate-700 hover:bg-white/65 hover:border-black/20 dark:text-slate-200 dark:hover:bg-slate-800/70',
@@ -192,7 +192,7 @@ export function PaperGlassButton({
       whileTap={canAnimate && !rest.disabled ? { scale: 0.96, y: 1 } : undefined}
       whileHover={canAnimate && !rest.disabled ? { y: -1 } : undefined}
       className={cn(
-        'pg-btn inline-flex items-center justify-center gap-2 border-black font-[Fredoka] font-bold transition-[background-color,box-shadow,transform] active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
+        'pg-btn inline-flex items-center justify-center gap-2 border-black font-sans font-bold transition-[background-color,box-shadow,transform] active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
         sizes[size] || sizes.md,
         variants[variant] || variants.secondary,
         className,
@@ -241,7 +241,7 @@ export function TimeToggle({ active, onChange, options = ['All', 'Recent'] }) {
             aria-pressed={isActive}
             onClick={() => onChange(opt)}
             className={cn(
-              'rounded-xl px-3.5 py-1 font-[Fredoka] text-sm font-bold transition-colors cursor-pointer',
+              'rounded-xl px-3.5 py-1 font-sans text-sm font-bold transition-colors cursor-pointer',
               isActive
                 ? 'is-active bg-black text-white dark:bg-[#FF7918] dark:text-black'
                 : 'text-slate-700 hover:bg-black/5 dark:text-slate-200 dark:hover:bg-white/10',
@@ -259,7 +259,7 @@ export function PaperGlassInput({ className = '', ...props }) {
   return (
     <input
       className={cn(
-        'pg-input w-full rounded-2xl border-[2.5px] border-black bg-white/80 px-3.5 py-2.5 font-[Fredoka] font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 backdrop-blur-md shadow-[2px_2px_0px_#000] focus:border-black focus:bg-white focus:shadow-[4px_4px_0px_#000] focus:outline-none dark:bg-slate-900/85 dark:text-slate-50 dark:border-slate-300',
+        'pg-input w-full rounded-2xl border-[2.5px] border-black bg-white/80 px-3.5 py-2.5 font-sans font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 backdrop-blur-md shadow-[2px_2px_0px_#000] focus:border-black focus:bg-white focus:shadow-[4px_4px_0px_#000] focus:outline-none dark:bg-slate-900/85 dark:text-slate-50 dark:border-slate-300',
         className,
       )}
       {...props}
@@ -271,7 +271,7 @@ export function PaperGlassSelect({ className = '', children, ...props }) {
   return (
     <select
       className={cn(
-        'pg-select w-full rounded-2xl border-[2.5px] border-black bg-white/85 px-3.5 py-2.5 pr-9 font-[Fredoka] font-semibold text-slate-900 backdrop-blur-md shadow-[2px_2px_0px_#000] focus:border-black focus:shadow-[4px_4px_0px_#000] focus:outline-none dark:bg-slate-900/90 dark:text-slate-50',
+        'pg-select w-full rounded-2xl border-[2.5px] border-black bg-white/85 px-3.5 py-2.5 pr-9 font-sans font-semibold text-slate-900 backdrop-blur-md shadow-[2px_2px_0px_#000] focus:border-black focus:shadow-[4px_4px_0px_#000] focus:outline-none dark:bg-slate-900/90 dark:text-slate-50',
         className,
       )}
       {...props}
@@ -286,7 +286,7 @@ export function PaperGlassNumberInput({ className = '', ...props }) {
     <input
       type="number"
       className={cn(
-        'pg-number-input rounded-2xl border-[2.5px] border-black bg-white/85 px-3 py-2 font-[Fredoka] font-bold text-slate-900 shadow-[2px_2px_0px_#000] focus:shadow-[4px_4px_0px_#000] focus:outline-none dark:bg-slate-900/90 dark:text-slate-50',
+        'pg-number-input rounded-2xl border-[2.5px] border-black bg-white/85 px-3 py-2 font-sans font-bold text-slate-900 shadow-[2px_2px_0px_#000] focus:shadow-[4px_4px_0px_#000] focus:outline-none dark:bg-slate-900/90 dark:text-slate-50',
         className,
       )}
       {...props}
@@ -319,7 +319,7 @@ export function PaperGlassSearch({
         onFocus={onFocus}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
-        className="min-w-0 flex-1 bg-transparent font-[Fredoka] text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-500 outline-none dark:text-slate-100"
+        className="min-w-0 flex-1 bg-transparent font-sans text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-500 outline-none dark:text-slate-100"
         {...inputProps}
       />
       {value && onClear && (

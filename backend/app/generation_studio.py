@@ -996,12 +996,26 @@ def generate_custom_tutor_response(
 
 
 class GenerationJobManager:
-    """Thread-safe cancellable batch-generation coordinator preserving partial verified outputs."""
+    """Thread-safe cancellable batch-generation coordinator preserving partial verified outputs with bounded retention."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_retained_jobs: int = 80) -> None:
         self._lock = threading.Lock()
         self._jobs: dict[str, dict[str, Any]] = {}
         self._cancel_events: dict[str, threading.Event] = {}
+        self._max_retained_jobs = max(1, int(max_retained_jobs))
+
+    def _prune_jobs_locked(self) -> None:
+        if len(self._jobs) <= self._max_retained_jobs:
+            return
+        terminal = [
+            jid
+            for jid, entry in self._jobs.items()
+            if entry["status"].status in ("completed", "partial", "failed", "cancelled")
+        ]
+        while len(self._jobs) > self._max_retained_jobs and terminal:
+            oldest = terminal.pop(0)
+            self._jobs.pop(oldest, None)
+            self._cancel_events.pop(oldest, None)
 
     def register_job(self, *, workspace_id: str, target: str, requested_count: int, batch_limit: int) -> tuple[str, threading.Event]:
         job_id = f"job_{uuid.uuid4().hex[:10]}"
@@ -1022,6 +1036,7 @@ class GenerationJobManager:
                     items=[],
                 ),
             }
+            self._prune_jobs_locked()
         return job_id, cancel_event
 
     def update_job(
@@ -1058,6 +1073,7 @@ class GenerationJobManager:
                 st.quiz_id = quiz_id
             if quiz_meta is not None:
                 st.quiz_meta = quiz_meta
+            self._prune_jobs_locked()
 
     def get_job(self, workspace_id: str, job_id: str) -> Optional[GenerationJobStatus]:
         with self._lock:

@@ -9,6 +9,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import httpx
@@ -52,7 +53,6 @@ from .models import (
     AnalyticsSummary,
     ChatRequest,
     ChatResponse,
-    ChatTurn,
     DocumentMetadata,
     DocumentRenameRequest,
     ExamCoachRequest,
@@ -105,7 +105,6 @@ from .studio import (
     generate_recovery_plan,
     generate_study_notes,
     generate_tutor_response,
-    score_quiz_submission,
 )
 from .fresh_generation import FreshGenerationService
 from .generation_studio import (
@@ -420,7 +419,22 @@ def create_app(
             return rl
 
         filename = (file.filename or "").strip() or "workshop_notes.txt"
-        raw_bytes = await file.read()
+        max_upload_bytes = max(1, int(cfg.max_upload_mb)) * 1024 * 1024
+        chunks: list[bytes] = []
+        total_read = 0
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            total_read += len(chunk)
+            if total_read > max_upload_bytes:
+                return _error_response(
+                    413,
+                    "upload_too_large",
+                    f"File exceeds the maximum upload size of {cfg.max_upload_mb} MB. Please split or compress your handout.",
+                )
+            chunks.append(chunk)
+        raw_bytes = b"".join(chunks)
         if not raw_bytes:
             return _error_response(
                 422,
@@ -864,9 +878,13 @@ def create_app(
 
     @app.post("/api/recovery", response_model=RecoverySessionResponse)
     def create_recovery_plan(
+        request: Request,
         payload: RecoveryRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> RecoverySessionResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         try:
             primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
@@ -984,9 +1002,13 @@ def create_app(
 
     @app.post("/api/quiz/generate", response_model=QuizGenerateResponse)
     def create_quiz(
+        request: Request,
         payload: QuizGenerateRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> QuizGenerateResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         try:
             primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=14)
@@ -1154,9 +1176,13 @@ def create_app(
 
     @app.post("/api/tutor", response_model=TutorResponse)
     def ai_tutor(
+        request: Request,
         payload: TutorRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> TutorResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         try:
             primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.question, payload.doc_ids, top_k=8)
@@ -1229,10 +1255,14 @@ def create_app(
 
     @app.post("/api/flashcards/generate", response_model=list[FlashcardItem])
     def create_flashcards(
+        request: Request,
         response: Response,
         payload: FlashcardGenerateRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> list[FlashcardItem] | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         try:
             primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=14)
@@ -1381,9 +1411,13 @@ def create_app(
 
     @app.post("/api/mindmap", response_model=MindMapResponse)
     def create_mind_map(
+        request: Request,
         payload: MindMapGenerateRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> MindMapResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         try:
             primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=12)
@@ -1465,9 +1499,13 @@ def create_app(
 
     @app.post("/api/study-notes", response_model=StudyNotesResponse)
     def create_study_notes(
+        request: Request,
         payload: StudyNotesGenerateRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> StudyNotesResponse | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         try:
             primary_doc, valid_docs, hits = _retrieve_for_tool(ws, payload.topic, payload.doc_ids, top_k=14)
@@ -1548,7 +1586,7 @@ def create_app(
         convs = db.list_conversations(ws)
         recoveries = db.list_recovery_sessions(ws)
         attempts = db.list_quiz_attempts(ws)
-        cards = db.list_flashcards(ws)
+        cards_total, cards_reviewed = db.get_flashcard_counts(ws)
 
         # Transparent calculation from actual student activity only (never fabricated).
         total_steps = sum(len(r.get("steps", [])) for r in recoveries)
@@ -1560,7 +1598,6 @@ def create_app(
             if attempts
             else None
         )
-        cards_reviewed = sum(1 for c in cards if c.repetitions > 0)
 
         topic_buckets: dict[str, list[float]] = {}
         for a in attempts:
@@ -1631,8 +1668,8 @@ def create_app(
                     "target_view": "studio",
                 }
             )
-        if cards and cards_reviewed < len(cards):
-            unreviewed = len(cards) - cards_reviewed
+        if cards_total and cards_reviewed < cards_total:
+            unreviewed = cards_total - cards_reviewed
             recommendations.append(
                 f"You have {unreviewed} unreviewed flashcard(s) waiting in spaced repetition."
             )
@@ -1641,17 +1678,18 @@ def create_app(
                     "rule_id": "unreviewed_flashcards",
                     "priority": "medium",
                     "action": f"Review {unreviewed} pending SM-2 flashcard(s)",
-                    "reason": f"Triggered because {unreviewed} of {len(cards)} flashcards have 0 completed reviews.",
+                    "reason": f"Triggered because {unreviewed} of {cards_total} flashcards have 0 completed reviews.",
                     "target_view": "flashcards",
                 }
             )
 
-        events = db.list_study_events(ws, limit=300)
+        events = db.list_study_events(ws, limit=300, include_metadata=False)
+        omega_cards = [SimpleNamespace(repetitions=1 if i < cards_reviewed else 0) for i in range(cards_total)]
         omega_metrics = compute_omega_analytics_metrics(
             recoveries=recoveries,
             attempts=attempts,
             topic_perf=topic_perf,
-            cards=cards,
+            cards=omega_cards,
             events=events,
         )
 
@@ -1663,7 +1701,7 @@ def create_app(
             recovery_completion_pct=rec_pct,
             quiz_attempts_count=len(attempts),
             average_quiz_score_pct=avg_quiz,
-            flashcards_total=len(cards),
+            flashcards_total=cards_total,
             flashcards_reviewed=cards_reviewed,
             topic_performance=topic_perf,
             recent_topics=recent_topics[:6],
@@ -1833,9 +1871,17 @@ def create_app(
         if rl is not None:
             return rl
 
-        raw_audio = await file.read()
-        if len(raw_audio) > MAX_AUDIO_UPLOAD_BYTES:
-            return _error_response(413, "audio_too_large", "Audio file exceeds the 25 MB Groq Whisper upload limit.")
+        audio_chunks: list[bytes] = []
+        audio_total = 0
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            audio_total += len(chunk)
+            if audio_total > MAX_AUDIO_UPLOAD_BYTES:
+                return _error_response(413, "audio_too_large", "Audio file exceeds the 25 MB Groq Whisper upload limit.")
+            audio_chunks.append(chunk)
+        raw_audio = b"".join(audio_chunks)
         try:
             return await run_in_threadpool(
                 call_groq_whisper_transcribe,
@@ -2058,9 +2104,13 @@ def create_app(
 
     @app.post("/api/generation/jobs", response_model=GenerationJobStatus)
     def start_generation_job(
+        request: Request,
         payload: GenerationJobCreateRequest,
         x_workspace_id: Optional[str] = Header(default=None),
     ) -> GenerationJobStatus | JSONResponse:
+        rl = _check_rate_limit(request, "studio")
+        if rl is not None:
+            return rl
         ws = _ws(x_workspace_id)
         if payload.target == "flashcards":
             req = payload.flashcards or FlashcardGenerateRequest()
@@ -2080,6 +2130,8 @@ def create_app(
             combined_fc_existing = list(dict.fromkeys(existing_fronts + (fc_hist_stems if req.append_to_deck else [])))
 
             def _run_fc_job() -> None:
+                tok_rt = current_provider_runtime.set(provider_runtime)
+                tok_id = current_request_id.set(f"job_{job_id}")
                 try:
                     cards, meta = generate_flashcards_batched(
                         settings=cfg,
@@ -2146,6 +2198,9 @@ def create_app(
                         status="failed",
                         warning_message=str(exc),
                     )
+                finally:
+                    current_request_id.reset(tok_id)
+                    current_provider_runtime.reset(tok_rt)
 
             threading.Thread(target=_run_fc_job, daemon=True).start()
             return job_manager.get_job(ws, job_id)  # type: ignore[return-value]
@@ -2166,6 +2221,8 @@ def create_app(
         quiz_hist_prompts, _ = fresh_service.load_workspace_history(db, ws, "quiz", doc_ids=used_doc_ids)
 
         def _run_quiz_job() -> None:
+            tok_rt = current_provider_runtime.set(provider_runtime)
+            tok_id = current_request_id.set(f"job_{job_id}")
             try:
                 quiz_id, full_qs, pub_qs, meta = generate_quiz_batched(
                     settings=cfg,
@@ -2231,6 +2288,9 @@ def create_app(
                 job_manager.update_job(job_id, status="failed", warning_message=exc.message)
             except Exception as exc:
                 job_manager.update_job(job_id, status="failed", warning_message=str(exc))
+            finally:
+                current_request_id.reset(tok_id)
+                current_provider_runtime.reset(tok_rt)
 
         threading.Thread(target=_run_quiz_job, daemon=True).start()
         return job_manager.get_job(ws, job_id)  # type: ignore[return-value]
@@ -2285,19 +2345,22 @@ def create_app(
             recommended_angles=fresh_service.suggest_next_angles(fresh_service._prepare_history_entries(hist_stems), count=3),
             underused_sections=[p.location_label for p, _ in diverse_hits[:5]],
         )
-        lesson = generate_structured_lesson(
-            settings=cfg,
-            topic=payload.topic,
-            visual_hint=payload.visual_hint,
-            language=payload.language,
-            difficulty=payload.difficulty,
-            retrieved=diverse_hits,
-            filenames=filenames,
-            model=payload.model,
-            http_client=groq_http_client,
-            fresh_directive=fresh_dir,
-            temperature_override=0.28,
-        )
+        try:
+            lesson = generate_structured_lesson(
+                settings=cfg,
+                topic=payload.topic,
+                visual_hint=payload.visual_hint,
+                language=payload.language,
+                difficulty=payload.difficulty,
+                retrieved=diverse_hits,
+                filenames=filenames,
+                model=payload.model,
+                http_client=groq_http_client,
+                fresh_directive=fresh_dir,
+                temperature_override=0.28,
+            )
+        except GroqServiceError as exc:
+            return _error_response(exc.status_code, exc.error_type, exc.message)
         fresh_service.record_history_event(
             db,
             ws,
@@ -2330,16 +2393,19 @@ def create_app(
             _primary_doc, _valid_docs, hits = _retrieve_for_tool(ws, payload.question, payload.doc_ids, top_k=8)
         except NoActiveDocumentError:
             hits = []
-        return generate_visual_explanation(
-            settings=cfg,
-            question=payload.question,
-            answer_text=payload.answer_text,
-            retrieved=hits,
-            preferred_type=payload.preferred_type,
-            language=payload.language,
-            model=payload.model,
-            http_client=groq_http_client,
-        )
+        try:
+            return generate_visual_explanation(
+                settings=cfg,
+                question=payload.question,
+                answer_text=payload.answer_text,
+                retrieved=hits,
+                preferred_type=payload.preferred_type,
+                language=payload.language,
+                model=payload.model,
+                http_client=groq_http_client,
+            )
+        except GroqServiceError as exc:
+            return _error_response(exc.status_code, exc.error_type, exc.message)
 
     @app.post("/api/exam-coach", response_model=ExamCoachResponse)
     def run_exam_coach(

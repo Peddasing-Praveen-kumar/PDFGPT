@@ -156,8 +156,30 @@ function AppWorkspace() {
           return 'login';
         }
         const requested = q.get('view');
-        if (requested === 'explorer') return 'explorer';
         if (requested && DISABLED_STUDIO_ROUTES.has(requested)) return 'studio_hub';
+        if (
+          requested &&
+          [
+            'overview',
+            'chat',
+            'documents',
+            'studio_hub',
+            'lessons',
+            'studio',
+            'quiz',
+            'flashcards',
+            'recovery',
+            'analytics',
+            'eval',
+            'diagnostics',
+            'research',
+            'settings',
+            'landing',
+            'explorer',
+          ].includes(requested)
+        ) {
+          return requested;
+        }
       } catch {
         // Ignore URL errors
       }
@@ -594,7 +616,10 @@ function AppWorkspace() {
   };
 
   const handleDocumentsChanged = async (newActiveDoc) => {
-    resetInFlightChat();
+    const activeChanged = (newActiveDoc?.doc_id || null) !== (activeDoc?.doc_id || null);
+    if (activeChanged) {
+      resetInFlightChat();
+    }
     setActiveDoc(newActiveDoc);
     setSelectedDocIds([]);
     if (!newActiveDoc) {

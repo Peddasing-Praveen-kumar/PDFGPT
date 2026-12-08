@@ -73,7 +73,7 @@ export default function WorkshopLogo({
       </svg>
       {showWordmark && (
         <span className="workshop-logo-text-group">
-          <span className="workshop-wordmark">Workshop AI</span>
+          <span className="workshop-wordmark">PDF<span style={{ color: '#FF7918' }}>GPT</span></span>
           {subtitle && <span className="workshop-tagline">{subtitle}</span>}
         </span>
       )}

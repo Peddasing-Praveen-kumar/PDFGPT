@@ -124,6 +124,14 @@ function EmberOrbMesh({ orbState = 'idle', audioLevel = 0, particleCount = 48 })
     });
   }, [particleCount]);
 
+  const targetColors = useMemo(
+    () => ({
+      core: new THREE.Color(),
+      rim: new THREE.Color(),
+      halo: new THREE.Color(),
+    }),
+    []
+  );
   const smoothAudioRef = useRef(0);
 
   useFrame((state, delta) => {
@@ -138,9 +146,12 @@ function EmberOrbMesh({ orbState = 'idle', audioLevel = 0, particleCount = 48 })
         ? Math.max(smoothAudioRef.current, 0.28 + 0.18 * Math.sin(state.clock.elapsedTime * 7.5))
         : smoothAudioRef.current;
 
-    coreUniforms.uCoreColor.value.lerp(new THREE.Color(pal.core), 0.08);
-    coreUniforms.uRimColor.value.lerp(new THREE.Color(pal.rim), 0.08);
-    haloUniforms.uHaloColor.value.lerp(new THREE.Color(pal.halo), 0.08);
+    targetColors.core.set(pal.core);
+    targetColors.rim.set(pal.rim);
+    targetColors.halo.set(pal.halo);
+    coreUniforms.uCoreColor.value.lerp(targetColors.core, 0.08);
+    coreUniforms.uRimColor.value.lerp(targetColors.rim, 0.08);
+    haloUniforms.uHaloColor.value.lerp(targetColors.halo, 0.08);
 
     if (groupRef.current) {
       const targetRx = state.pointer.y * 0.16;

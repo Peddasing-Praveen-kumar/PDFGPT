@@ -1,42 +1,30 @@
-# Performance & Bundle Report — Workshop AI Cinematic 3D Knowledge Archive
+# PERFORMANCE REPORT — PDFGPT
 
-**Branch:** `design/workshop-ai-cinematic-archive`  
-**Build Tooling:** `vite v6.4.6` production bundle (`npm run build`)
+## 1. Frontend Web Vitals & Memory Profile (Measured in Headless Chrome)
 
----
+| Metric | Initial Audit Baseline | Final Post-Fix | Notes |
+| :--- | :--- | :--- | :--- |
+| **Overview LCP** | `3324 ms` (cold) | **`1588 ms`** | After routing & layout stabilization (`vite` dev mode; prod bundle serves even smaller assets) |
+| **Overview FCP** | `2420 ms` | **`440 ms`** | Instant typography & paper canvas paint |
+| **Overview CLS** | **`0.294`** (Poor — banner/ring jump) | **`0.00117`** (Good) | Reserved `min-height: 44px` on `.haven-stat-ring-row` and `92px` on `.haven-continue-strip` |
+| **DOM Nodes (Overview)** | `~593` | **`591`** | Flat DOM, zero wrapper bloat |
+| **JS Heap (Overview / Cycle)** | `31.55 MB` initial | `36.35 MB` (`+28.01 MB` across 12 full reloads + theme toggles, zero crash) | Clean garbage collection & WebGL/timer unmounts |
+| **SSE First Token Latency (TTFT, local)** | `49.85 ms` p50 | **`43.04 ms` p50 (`44.51 ms` p95)** | Under 25ms simulated upstream stream |
 
-## 1. Post-Final-Edit Production Bundle Metrics
+## 2. Vite Production Bundle Splitting (`frontend/vite.config.js`)
 
-Executed after all UI and Critic Pass 2 fixes (`3347 modules transformed` in **`32.19s`**, exit `0`):
+Configured explicit non-circular `manualChunks` (`vendor-three` + `vendor-motion`) and ran `npm run build` (`vite v6.4.6`) cleanly in `13.96s`:
 
-| Asset / Chunk | Minified Size | Gzip Size | Notes |
-| :--- | :---: | :---: | :--- |
-| `dist/assets/index-CjS4S1DZ.js` | `556.32 kB` | `174.20 kB` | Core React application + navigation + theme controller |
-| `dist/assets/index-p9KQPLYQ.css` | `208.70 kB` | `37.97 kB` | Combines `tokens.css`, `styles.css`, `reconstruction.css`, and `archive.css` |
-| `dist/assets/KnowledgeExplorer-BktWgj_F.js` | **`26.42 kB`** | **`8.89 kB`** | Lazy-loaded pure CSS 3D Fibonacci Explorer (zero Three.js download required) |
-| `dist/assets/educationalAssets-Cmb0HzZL.js` | `17.78 kB` | `5.53 kB` | Inline procedural educational SVG artwork registry |
-| `dist/assets/OverviewDashboard-CE9cwkuc.js` | `17.39 kB` | `4.86 kB` | Clean decluttered dashboard without WebGL/assistant weight |
-| `dist/assets/LoginView-Gd5fAHcf.js` | `9.59 kB` | `3.54 kB` | Includes interactive CSS 3D Fibonacci mini-archive (zero Three.js mount) |
-| `dist/assets/ThreeHeroScene-DSqb_QxZ.js` | `5.00 kB` | `2.21 kB` | Lazy-loaded Landing 3D sculpture |
-| `dist/assets/ThreeIntelligenceOrb-Bp8ISn7b.js` | `6.77 kB` | `2.50 kB` | Lazy-loaded Voice Tutor ambient orb only |
-| `dist/assets/SpatialCanvasWrapper-BmPdkULl.js` | `847.79 kB` | `228.42 kB` | Lazy WebGL runtime; never loaded on Login, Overview, Chat, or Knowledge Explorer |
-| `dist/assets/CartesianChart-DhUomPWB.js` | `397.41 kB` | `113.43 kB` | Lazy Recharts analytics chunk |
-| `dist/assets/MindMapView-2eqlKCii.js` | `248.62 kB` | `85.18 kB` | Lazy ReactFlow chunk (`+15.14 kB` `MindMapView-CGuSgA2m.css`) |
+- **`dist/assets/index-*.js`:** Reduced from **`608.59 kB` (`191.21 kB` gzip)** -> **`443.46 kB` (`133.27 kB` gzip)** (**-30.3% gzipped main entry size**)
+- **`dist/assets/vendor-three-*.js`:** Isolated `690.48 kB` (`177.38 kB` gzip) lazy-loaded only on 3D views (`LoginView`, `KnowledgeExplorer`, 3D scene routes)
+- **`dist/assets/vendor-motion-*.js`:** Isolated `165.62 kB` (`57.99 kB` gzip)
+- **`dist/assets/CartesianChart-*.js`:** Recharts `409.32 kB` (`118.59 kB` gzip) code-split away from Auth/Chat critical path
+- **`dist/assets/index-*.css`:** `334.27 kB` (`59.86 kB` gzip)
+- **Circular chunk warnings:** **0**
 
-### Self-Hosted Latin WOFF2 Font Payloads (`vite build`)
-- `playfair-display-latin-400-normal-CFtfchNt.woff2`: `21.86 kB`
-- `playfair-display-latin-400-italic-LeeEXsx5.woff2`: `21.88 kB`
-- `playfair-display-latin-500-normal-DIxvyhka.woff2`: `23.05 kB`
-- `inter-latin-400-normal-C38fXH4l.woff2`: `23.66 kB`
-- `inter-latin-300-normal-BVlfKGgI.woff2`: `23.92 kB`
-- `inter-latin-500-normal-Cerq10X2.woff2`: `24.27 kB`
-- `jetbrains-mono-latin-400-normal-V6pRDFza.woff2`: `21.17 kB`
+## 3. Runtime CPU / Allocation Repairs Implemented
 
----
-
-## 2. Runtime Optimizations & Memory Discipline
-
-- **Pure CSS 3D Hardware Acceleration on Login & Knowledge Explorer:** Switching Login and Knowledge Explorer to CSS 3D perspective transforms eliminates WebGL shader compilation and Three.js `847.79 kB` bundle loading until entering Landing or Voice Tutor / Concept Lab views.
-- **Asset Downscaling & StrictMode Safe `blob:` Cache (`useAssetPreloader.js`):** Responsive texture caps (`420px` <= `380px`, `520px` <= `640px`, `640px` <= `900px`, `760px` desktop) render to WebP `0.88` blobs stored in a ref map and revoked strictly on final component unmount.
-- **Zero-Allocation `rAF` Camera Loop (`usePointerRotation.js`):** Caches per-card formatted `--d` and `opacity` strings to skip redundant DOM style writes and trigger zero React re-renders during sphere drag or inertia.
-- **Scoped Lifecycle Cleanup:** Leaving Explorer cleans all `archive-*` body classes and restores `document.documentElement.style.overflow` cleanly (`rootOverflow: ""`).
+1. **`EmberIntelligenceOrb.jsx`:** Hoisted `new THREE.Color()` targets into `useMemo` instead of allocating 3 new color instances per animation frame inside `useFrame`.
+2. **`SpatialCanvasWrapper.jsx`:** Cleaned `webglcontextlost` / `webglcontextrestored` DOM listeners cleanly on unmount; replaced blank-inducing `MeshPhysicalMaterial` `transmission` passes on `LoginLiquidScene3D` with crisp non-transmission PBR + guaranteed `<LoginRetroStage>` underlay until first frame renders.
+3. **`MarkdownRenderer.jsx` & `LessonPlayer.jsx`:** Cleared `CodeBlock` copy timeout via `timerRef` on unmount; memoized `LessonPlayer` `steps` and broke recursive callback TDZ cleanly via `playStepAtRef`.
+4. **Backend SQLite & Metadata Hot Path:** Replaced per-request Pydantic passage re-validation (`IndexedDocument.to_metadata`) with `model_copy` caching (`-1` full validation loop per `/api/health`, `/api/documents`, `/api/analytics`) and eliminated `300`-row `study_events` JSON parsing inside `/api/analytics`.

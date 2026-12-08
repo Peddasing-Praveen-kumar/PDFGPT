@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
   Captions,
@@ -76,8 +76,9 @@ export default function LessonPlayer({
     }
   }, []);
 
-  const steps = Array.isArray(lesson?.steps) ? lesson.steps : [];
+  const steps = useMemo(() => (Array.isArray(lesson?.steps) ? lesson.steps : []), [lesson?.steps]);
   const currentStep = steps[activeStepIdx] || null;
+  const playStepAtRef = useRef(null);
 
   const stopLessonPlayback = useCallback(() => {
     playLoopRef.current = false;
@@ -120,18 +121,22 @@ export default function LessonPlayer({
         const safetyMs = Math.max(4000, ((step.duration_hint_sec || 9) * 1000) / Math.max(0.5, tts.rate || 1));
         fallbackTimerRef.current = window.setTimeout(() => {
           if (playLoopRef.current && typeof window.speechSynthesis.speaking === 'boolean' && !window.speechSynthesis.speaking) {
-            playStepAt(idx + 1);
+            playStepAtRef.current?.(idx + 1);
           }
         }, safetyMs);
       } else {
         const delayMs = Math.max(3200, (step.duration_hint_sec || 6) * 550);
         fallbackTimerRef.current = window.setTimeout(() => {
-          if (playLoopRef.current) playStepAt(idx + 1);
+          if (playLoopRef.current) playStepAtRef.current?.(idx + 1);
         }, delayMs);
       }
     },
     [clearFallbackTimer, lesson, onOrbTelemetry, steps, tts]
   );
+
+  useEffect(() => {
+    playStepAtRef.current = playStepAt;
+  }, [playStepAt]);
 
   // Sync automatically when SpeechSynthesis transitions back to idle while lesson auto-advance loop is active
   const prevTtsSpeakingRef = useRef(false);

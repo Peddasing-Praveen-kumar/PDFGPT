@@ -1,34 +1,18 @@
-# Workshop AI 5.0 — Accessibility Report (WCAG 2.2 AA)
+# ACCESSIBILITY REPORT — PDFGPT
 
-- **Target Standard:** WCAG 2.2 Level AA (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`)
-- **Automated Engine:** `@axe-core/playwright` inside headless Google Chrome across Light & Dark themes
-- **Automated Result:** **`0` violations across all `15` light & dark scans** (`chat_light`, `modal_paste_light`, `landing_light`, `recovery_light`, `quiz_light`, `flashcards_light`, `mindmap_light`, `tutor_light`, `study_notes_light`, `documents_light`, `analytics_light`, `eval_lab_light`, `overview_light`, `overview_dark`, `chat_dark`).
+## 1. Keyboard Navigation, Focus Management & Dialog Semantics
 
----
+- **Flyout Menus (`FloatingNav.jsx`):** `Learning Studio` and `Insights` menus set `role="menu"`, menu items set `role="menuitem"`, arrow keys (`ArrowDown`, `ArrowUp`, `Home`, `End`) cycle cleanly across items, and `Escape` closes the menu while returning focus cleanly to the triggering button (verified in Vitest + Playwright).
+- **Modal Dialogs (`PasteNotesModal.jsx`):** Uses `role="dialog"`, `aria-modal="true"`, `aria-labelledby="paste-modal-title"`, `Tab` / `Shift+Tab` focus trapping, `Escape` closing (disabled during upload), and restoration of opener focus on unmount.
+- **Popovers (`ChatPanel.jsx`):** `EN · Balanced` options button opens `[role="dialog"][aria-label="Chat and RAG options"]`, supports `Escape` & outside-click close.
+- **Forms & Labels:** All auth (`#login-email`, `#login-password`, `#login-name`, `#reset-confirm-password`) and modal controls (`#pasted-notes-title`, `#pasted-notes-body`) pair explicit `<label htmlFor="...">` bindings with `aria-label` attributes on icon-only controls (`Expand/Collapse navigation rail`, `Close modal`, `More actions for ...`).
 
-## 1. Accessibility Architecture & Fixes Implemented in v5.0
+## 2. Color Contrast, Surface Readability & Reduced Motion
 
-1. **Contrast on Creative Bento Palette:**
-   - All pastel & bright surfaces (`#97B5FA` Periwinkle, `#EFBE50` Golden Yellow, `#E995F5` Orchid Pink, `#F78D2D` Orange, `#C7EBD7` Mint, `#E8DDFB` Lavender) enforce `--on-accent: #111111` ink (`>=7.8:1`–`14.5:1`), avoiding white-on-pastel failures.
-   - Dark theme (`[data-theme='dark']`) uses `#121722` elevated shell + `#F9FAFB` ink, `#F9FAFB` CTA fill with `#080808` label (`>18:1`), achieving `0` contrast failures across `overview_dark` & `chat_dark`.
-2. **Keyboard Navigation, Focus Trap & Restoration:**
-   - `PasteNotesModal.jsx` traps `Tab`/`Shift+Tab` inside the active modal dialog, closes cleanly on `Escape` or backdrop click, and restores focus to the triggering control upon close.
-   - `FloatingNav.jsx` dropdowns (`Learning Studio`, `Insights`, `Model ID`) close cleanly on `Escape` and outside pointer click; the mobile navigation drawer is **conditionally mounted (`{mobileMenuOpen && ...}`)** so closed drawers never emit offscreen DOM focus stops or duplicate landmark buttons.
-   - `FlashcardsView.jsx` supports `ArrowLeft` / `ArrowRight` card stepping alongside Space/Enter flip controls without CSS-hiding active text.
-3. **Non-Color State & Data Visualization Alternatives:**
-   - Quiz options (`QuizLabView.jsx`), Recovery steps (`RecoveryView.jsx`: `Completed` / `Current step` / `Upcoming`), and Citation chips use borders, check icons, and explicit status badges in addition to fill color.
-   - Charts (`OverviewDashboard.jsx` SVG Donut, `AnalyticsView.jsx`, `EvalLabView.jsx`) attach `role="img"` + contextual `aria-label` descriptions paired with visible pill/table summaries.
-   - Mind Map (`MindMapView.jsx`) provides a keyboard-operable collapsible `<details>` Concept Outline (`outline-node-pill` buttons) directly beneath the React Flow canvas.
-   - Decorative illustrations & AI Orb ambient rings carry `aria-hidden="true"`, while live status messages expose `role="status"` (`aria-live="polite"`).
-   - Dynamic answers in `ChatPanel.jsx` and `TutorNotesView.jsx` apply HTML `lang={language}` attributes for English (`en`), Telugu (`te`), and Hindi (`hi`).
-4. **Zoom, Reflow & Motion Protection:**
-   - **Responsive Matrix:** Verified **`0px` horizontal overflow** and **`0` visible clipped nodes** across `10` viewports (`1920`, `1440`, `1366`, `1280`, `1024`, `768`, `430`, `390`, `360`, `320`) across Chat, Overview, and Landing (`30/30` clean).
-   - Verified `200%` root font scaling and `320px` mobile citation reflow inside `frontend/e2e/browser_workflow.mjs`.
-   - `AIOrb.jsx` and `App.jsx` honor `@media (prefers-reduced-motion: reduce)` and `<MotionConfig reducedMotion="user">`.
+- **Opaque High-Contrast Surfaces:** Eliminated translucent background bleed-through on `.haven-rail-menu.studio-compact-menu`, popovers, and dialogs (`#ffffff` in Light mode with `#000000` ink; `#0f172a` in Dark mode with `#f8fafc` ink).
+- **Reduced Motion & Graphics Fallbacks:** `MotionPreferences.jsx` and `SpatialCanvasWrapper.jsx` honor `prefers-reduced-motion: reduce` and `[data-graphics="essential"]` settings by stopping continuous orbital animations and gracefully displaying 2D CSS/SVG fallbacks (`LoginRetroStage`, static Lab fallback).
+- **Zoom & Viewport Accessibility:** Tested at `320px` width and `125%` / `150%` zoom (`@container shellmain`) with **0 px** horizontal overflow across all tested breakpoints.
 
----
+## 3. Residual Accessibility Gaps
 
-## 2. Explicit Scope Boundaries
-
-- **Verified Automatically & Manually in Chrome:** `15/15` `axe-core` WCAG 2.2 AA scans, `30/30` viewport reflow checks, `200%` text scaling, keyboard dialog Escape/focus restoration, conditional mobile drawer mounting, and XSS-safe Markdown rendering (`MarkdownRenderer.jsx`).
-- **Not Executed:** An interactive manual session using desktop screen-reader software (NVDA, JAWS, or VoiceOver) was not performed in this environment and remains recommended before competition presentation.
+- Full automated `axe-core` WCAG 2.2 rule scan was not executed in CI; focus order and contrast improvements were verified via Playwright assertions, dark/light screenshots, and Vitest Testing Library queries (`getByRole` / `getByLabelText`).

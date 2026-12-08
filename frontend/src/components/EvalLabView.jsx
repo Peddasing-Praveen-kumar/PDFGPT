@@ -267,7 +267,7 @@ export default function EvalLabView({ theme = 'light' }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {results.cases.map((c) => (
+                    {(results.cases || []).map((c) => (
                       <tr key={c.id}>
                         <td><code>{c.id}</code></td>
                         <td>{c.category}</td>

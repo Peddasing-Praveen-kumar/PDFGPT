@@ -13,7 +13,7 @@
   body:not(.archive-active) {
     background-color: var(--pg-paper, #f0f4f8) !important;
     color: var(--text-primary, #0f172a) !important;
-    font-family: 'Fredoka', 'Geist Variable', sans-serif;
+    font-family: var(--font-sans);
     overflow-x: clip;
   }
 }
@@ -113,22 +113,22 @@
    Layer 2 — Typography Rules (Fredoka UI + Gochi Hand Accents + Geist AI Prose)
    -------------------------------------------------------------------------- */
 body:not(.archive-active) h1:not(.archive-headline),
-body:not(.archive-active) h2:not(.archive-headline),
-body:not(.archive-active) h3:not(.archive-headline),
 body:not(.archive-active) .overview-greeting-title,
 body:not(.archive-active) .retro-banner-title,
 body:not(.archive-active) .retro-login-display,
-body:not(.archive-active) .haven-page-header h1,
+body:not(.archive-active) .haven-page-header h1 {
+  font-family: var(--font-display) !important;
+}
+
+/* Crisp Manrope typography across UI controls, navigation, cards, subheadings, and long reading */
+body:not(.archive-active) h2:not(.archive-headline),
+body:not(.archive-active) h3:not(.archive-headline),
 body:not(.archive-active) .stat-tile-value,
 body:not(.archive-active) .kpi-value,
 body:not(.archive-active) .haven-rail-label,
 body:not(.archive-active) .retro-studio-nav-item,
 body:not(.archive-active) button,
-body:not(.archive-active) .field-label {
-  font-family: 'Fredoka', 'Geist Variable', sans-serif !important;
-}
-
-/* Keep long AI answers crisp & readable per Section 8 */
+body:not(.archive-active) .field-label,
 body:not(.archive-active) .msg-assistant,
 body:not(.archive-active) .msg-assistant .md-body,
 body:not(.archive-active) .msg-assistant p,
@@ -418,8 +418,16 @@ body:not(.archive-active) .env-relief-typography {
 
 /* Original Uilora Search Bar: recessed white translucent, border-transparent -> black + 4px shadow on focus */
 .retro-live-search-wrap {
-  width: 236px !important;
-  flex: 0 0 236px !important;
+  width: min(236px, 100%) !important;
+  flex: 0 1 236px !important;
+  min-width: 118px !important;
+}
+
+.haven-top-utility .status-pill {
+  max-width: 170px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 .haven-search-capsule.retro-glass-search {
@@ -452,7 +460,7 @@ body:not(.archive-active) .env-relief-typography {
 }
 
 .retro-search-live-input {
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 600 !important;
 }
 
@@ -464,7 +472,7 @@ body:not(.archive-active) .env-relief-typography {
   background: #ffffff !important;
   color: #000000 !important;
   box-shadow: 3px 3px 0px #000000 !important;
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 700 !important;
   transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease !important;
 }
@@ -522,14 +530,14 @@ body:not(.archive-active) .env-relief-typography {
   color: #000000 !important;
   border: none !important;
   border-radius: 13px !important;
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 700 !important;
 }
 
 .lwb-label-initial,
 .lwb-label-hover {
   color: #000000 !important;
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 700 !important;
 }
 
@@ -703,7 +711,7 @@ select.compact-select,
   border-radius: 16px !important;
   background-color: rgba(255, 255, 255, 0.85) !important;
   box-shadow: 2px 2px 0px #000000 !important;
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 600 !important;
 }
 
@@ -763,7 +771,7 @@ select.text-input:focus {
   background: #ffffff !important;
   color: #000000 !important;
   box-shadow: 2px 2px 0px #000000 !important;
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 700 !important;
 }
 
@@ -1045,7 +1053,7 @@ select.text-input:focus {
   padding: 9px 12px !important;
   border-radius: 14px !important;
   border: 2px solid transparent !important;
-  font-family: 'Fredoka', sans-serif !important;
+  font-family: var(--font-sans) !important;
   font-weight: 700 !important;
   font-size: 0.92rem !important;
   color: #0f172a !important;
@@ -1154,7 +1162,6 @@ body.archive-active {
 }
 
 /* Popover Position & Settings Active Pills */
-.haven-rail-menu.retro-glass,
 .haven-settings-popover.retro-glass,
 .haven-model-popover.retro-glass,
 .retro-live-search-panel.retro-glass {
@@ -1440,6 +1447,8 @@ select.compact-select {
 
 /* Compact Learning Studio Flyout (1 heading + separator + 6 enabled modules) */
 .haven-rail-menu.studio-compact-menu {
+  position: fixed !important;
+  z-index: 260 !important;
   width: 256px !important;
   max-height: calc(100dvh - 24px) !important;
   overflow-y: auto !important;
@@ -1447,6 +1456,15 @@ select.compact-select {
   display: flex !important;
   flex-direction: column !important;
   gap: 4px !important;
+  background: #ffffff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  opacity: 1 !important;
+  animation: none !important;
+}
+
+[data-theme='dark'] .haven-rail-menu.studio-compact-menu {
+  background: #0f172a !important;
 }
 
 .studio-compact-list {
@@ -2003,6 +2021,49 @@ select.compact-select {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 44px;
+}
+
+.haven-continue-strip {
+  min-height: 92px;
+}
+
+.shell-main-body {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  container-name: shellmain;
+}
+
+.haven-stat-card {
+  overflow: hidden;
+}
+
+@container shellmain (max-width: 860px) {
+  .haven-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container shellmain (max-width: 980px) {
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .workspace-grid .source-panel {
+    display: none !important;
+  }
+  .chat-knowledge-layout {
+    grid-template-columns: 204px minmax(280px, 1fr) !important;
+  }
+}
+
+@container shellmain (max-width: 680px) {
+  .chat-knowledge-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .chat-sources-rail {
+    display: none !important;
+  }
 }
 
 .haven-stat-bottom {
