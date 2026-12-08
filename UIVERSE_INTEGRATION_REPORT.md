@@ -12,7 +12,7 @@
 2. **Foreground Wave Crest (`viewBox="0 0 1440 320"`):** Preserves `#EF4444` crest sweep on hover/focus while enriching hovered warm wave backdrop gradient (`#e05212` -> `#c84a0a`) and `#FFFBF5` text contrast shadow so hovered white action labels remain high-contrast across all forms.
 3. **Optical Pointer Glint & Localized Click Ripple:** Added pointer-tracked `.lwb-optical-glint` (`--gx`, `--gy`) and `pointer-events: none` `.lg-click-ripple` feedback inside `.lwb-btn` (auto-disabled under `data-graphics="essential"` and `prefers-reduced-motion: reduce`).
 4. **Verified DOM & Accessibility Contracts:**
-   - Unique SVG gradient IDs (`uniqueGradIds: true`: `sssurf-grad-_r_o_`, `sssurf-grad-_r_p_`)
+   - Unique SVG gradient IDs (`uniqueGradIds: true`: `sssurf-grad-_r_l_`, `sssurf-grad-_r_m_`)
    - Non-interfering decorative wave hit-testing (`wavePointerEvents: "none"`)
    - Single accessible button name via `aria-label` + `.visually-hidden` node
    - Reduced-motion wave transition duration verified at `"0s"` under `--disable-webgl` + `reducedMotion: 'reduce'`

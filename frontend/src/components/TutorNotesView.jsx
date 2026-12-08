@@ -25,6 +25,7 @@ import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LiquidWaveButton from './retro/LiquidWaveButton';
+import { GlassButton } from './retro/LiquidGlass';
 import GenerationConfig from './studio/GenerationConfig';
 import { useSpeechSynthesis } from '../utils/speechController';
 
@@ -613,14 +614,12 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                 />
                 {studyNotes && (
                   <>
-                    <button type="button" className="btn btn-secondary" onClick={handleExportTxt}>
-                      <Download size={14} />
-                      <span>Export .txt</span>
-                    </button>
-                    <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
-                      <Printer size={14} />
-                      <span>Print / PDF</span>
-                    </button>
+                    <GlassButton size="sm" icon={<Download size={14} />} onClick={handleExportTxt}>
+                      Export .txt
+                    </GlassButton>
+                    <GlassButton size="sm" icon={<Printer size={14} />} onClick={() => window.print()}>
+                      Print / PDF
+                    </GlassButton>
                   </>
                 )}
               </div>
@@ -765,10 +764,15 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
               )}
 
               <div className="form-footer-row" style={{ marginTop: 12 }}>
-                <button type="submit" className="btn btn-primary" disabled={examLoading || (!activeDoc && documents.length === 0)}>
-                  {examLoading ? <Loader2 size={15} className="spin" /> : <Trophy size={15} />}
-                  <span>{examLoading ? 'Preparing Exam Coach…' : 'Run Exam Coach'}</span>
-                </button>
+                <LiquidWaveButton
+                  type="submit"
+                  disabled={examLoading || (!activeDoc && documents.length === 0)}
+                  loading={examLoading}
+                  initialLabel="Run Exam Coach"
+                  hoverLabel="Evaluate Answer"
+                  loadingLabel="Preparing Exam Coach…"
+                  icon={<Trophy size={15} />}
+                />
               </div>
             </form>
 
@@ -873,10 +877,15 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
               </div>
 
               <div className="form-footer-row" style={{ marginTop: 12 }}>
-                <button type="submit" className="btn btn-primary" disabled={podcastLoading || (!activeDoc && documents.length === 0)}>
-                  {podcastLoading ? <Loader2 size={15} className="spin" /> : <Radio size={15} />}
-                  <span>{podcastLoading ? 'Writing Grounded Script…' : 'Generate Audio Briefing'}</span>
-                </button>
+                <LiquidWaveButton
+                  type="submit"
+                  disabled={podcastLoading || (!activeDoc && documents.length === 0)}
+                  loading={podcastLoading}
+                  initialLabel="Generate Audio Briefing"
+                  hoverLabel="Create Briefing"
+                  loadingLabel="Writing Grounded Script…"
+                  icon={<Radio size={15} />}
+                />
                 <span className="muted-sm">Narrated using single browser speech voice (transparent single-voice TTS).</span>
               </div>
             </form>
@@ -986,9 +995,9 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                 <button type="button" className="btn btn-ghost btn-sm" onClick={handleClearWhiteboard}>
                   <RotateCcw size={13} /> Clear Canvas
                 </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportWhiteboardPng}>
-                  <Download size={13} /> Save PNG
-                </button>
+                <GlassButton size="sm" icon={<Download size={13} />} onClick={handleExportWhiteboardPng}>
+                  Save PNG
+                </GlassButton>
               </div>
             </div>
 
@@ -1014,10 +1023,15 @@ export default function TutorNotesView({ activeDoc, documents, defaultTab = 'tut
                   onChange={(e) => setWbPrompt(e.target.value)}
                   placeholder="Write an equation, algorithm problem, or question to solve alongside your sketch..."
                 />
-                <button type="submit" className="btn btn-primary" disabled={wbSolving || !wbPrompt.trim() || (!activeDoc && documents.length === 0)}>
-                  {wbSolving ? <Loader2 size={15} className="spin" /> : <GraduationCap size={15} />}
-                  <span>Step-by-Step Guide</span>
-                </button>
+                <LiquidWaveButton
+                  type="submit"
+                  disabled={wbSolving || !wbPrompt.trim() || (!activeDoc && documents.length === 0)}
+                  loading={wbSolving}
+                  initialLabel="Step-by-Step Guide"
+                  hoverLabel="Solve Sketch"
+                  loadingLabel="Solving Step-by-Step…"
+                  icon={<GraduationCap size={15} />}
+                />
               </div>
               {wbSolution && (
                 <div className="assistant-text" style={{ marginTop: 12 }}>

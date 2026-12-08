@@ -115,16 +115,24 @@ export default function SourcePanel({
 
   if (collapsed) {
     return (
-      <aside className="source-panel source-panel-collapsed retro-glass retro-glass--rail" aria-label="Cited passage viewer">
+      <aside
+        className="source-panel source-panel-collapsed retro-glass retro-glass--rail"
+        aria-label="Cited passage viewer"
+        data-testid="source-panel"
+      >
         <span className="retro-glass-bevel" aria-hidden="true" />
         <button
           type="button"
-          className="icon-pill-btn retro-glass-icon-btn"
+          className="icon-pill-btn retro-glass-icon-btn source-expand-btn"
           onClick={onToggleCollapse}
           aria-label="Expand source verification panel"
-          title="Expand Source Panel"
+          title="Expand Source Evidence"
+          data-testid="source-panel-expand"
         >
           <BookOpenCheck size={18} />
+          {answerCitations.length > 0 && (
+            <span className="source-rail-count mono-num">{answerCitations.length}</span>
+          )}
         </button>
       </aside>
     );
@@ -149,7 +157,12 @@ export default function SourcePanel({
   const currentTab = hasCitedTab ? activeTab : 'all';
 
   return (
-    <aside className="source-panel" aria-label="Cited passage viewer and learning actions">
+    <aside
+      className="source-panel source-panel-expanded retro-glass retro-glass--evidence"
+      aria-label="Cited passage viewer and learning actions"
+      data-testid="source-panel"
+    >
+      <span className="retro-glass-bevel" aria-hidden="true" />
       <div className="source-panel-header">
         <div className="source-panel-title">
           <BookOpenCheck size={18} />
@@ -164,10 +177,11 @@ export default function SourcePanel({
           {onToggleCollapse && (
             <button
               type="button"
-              className="icon-pill-btn"
+              className="icon-pill-btn retro-glass-icon-btn"
               onClick={onToggleCollapse}
               aria-label="Collapse source panel"
               title="Collapse source panel"
+              data-testid="source-panel-collapse"
             >
               <ChevronRight size={16} />
             </button>

@@ -348,6 +348,9 @@ export default function ChatPanel({
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      tts.stop();
+      mic.stop();
+      whisper.cancel();
     };
   }, []);
 
@@ -449,9 +452,9 @@ export default function ChatPanel({
 
   return (
     <div className={`chat-knowledge-layout ${sourcesRailOpen ? 'with-sources-rail' : 'rail-collapsed'}`}>
-      {/* Region 1 (Left Desktop Rail): Document Sources & Multi-Doc Selection */}
+      {/* Region 1 (Left Desktop Rail): Translucent Optical Glass Documents & Threads */}
       {sourcesRailOpen && (
-        <aside className="chat-sources-rail" aria-label="Handout sources and threads">
+        <aside className="chat-sources-rail retro-glass-rail-surface" aria-label="Handout sources and threads">
           <div className="rail-head">
             <div className="rail-title">
               <FolderOpen size={16} />
@@ -459,7 +462,7 @@ export default function ChatPanel({
             </div>
             <button
               type="button"
-              className="icon-pill-btn"
+              className="icon-pill-btn retro-glass-icon-btn"
               onClick={() => setSourcesRailOpen(false)}
               aria-label="Hide sources sidebar"
               title="Collapse sources list"
@@ -469,24 +472,23 @@ export default function ChatPanel({
           </div>
 
           <div className="rail-upload-actions">
-            <button
+            <LiquidWaveButton
               type="button"
-              className="btn btn-primary btn-sm"
+              size="sm"
+              initialLabel={activeDoc ? 'Replace' : 'Add PDF/TXT'}
+              hoverLabel="Upload Notes"
               onClick={() => dropFileInputRef.current?.click()}
               disabled={isUploading}
-            >
-              <Upload size={13} />
-              <span>{activeDoc ? 'Replace' : 'Add PDF/TXT'}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
+              icon={<Upload size={13} />}
+            />
+            <GlassButton
+              size="sm"
               onClick={onOpenPasteModal}
               disabled={isUploading}
+              icon={<ClipboardPaste size={13} />}
             >
-              <ClipboardPaste size={13} />
-              <span>Paste</span>
-            </button>
+              Paste
+            </GlassButton>
           </div>
 
           <div className="rail-docs-list">
@@ -905,32 +907,12 @@ export default function ChatPanel({
               </div>
             </div>
           ) : (
-            <div className="messages-list">
+            <div className="messages-list chat-reading-column">
               {activeDoc && messages.length === 0 && (
-                <div className="chat-loaded-welcome">
-                  <div className="system-divider" data-testid="system-divider">
-                    <span>
-                      Loaded {activeDoc.filename} ({activeDoc.passage_count} passages) — Ready for questions.
-                    </span>
-                  </div>
-                  <div className="welcome-starter-box">
-                    <p className="welcome-starter-hint">
-                      Ask a specific question or start from your indexed handout sections:
-                    </p>
-                    <div className="starter-chips-row">
-                      {starterQuestions.map((sq) => (
-                        <button
-                          key={sq}
-                          type="button"
-                          className="followup-pill"
-                          onClick={() => onAskQuestion(sq)}
-                          disabled={isAsking || !activeDoc || isUploading}
-                        >
-                          {sq}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="system-divider" data-testid="system-divider">
+                  <span>
+                    Loaded {activeDoc.filename} ({activeDoc.passage_count} passages) — Ready for questions.
+                  </span>
                 </div>
               )}
 
@@ -1325,6 +1307,29 @@ export default function ChatPanel({
                       )}
                     </div>
                     {streamingDraft && <pre className="stream-preview">{formatStreamingPreview(streamingDraft)}</pre>}
+                  </div>
+                </div>
+              )}
+
+              {activeDoc && !isAsking && !messages.some((m) => m.kind !== 'system') && starterQuestions.length > 0 && (
+                <div className="chat-loaded-welcome">
+                  <div className="welcome-starter-box">
+                    <p className="welcome-starter-hint">
+                      Ask a specific question or explore a grounded topic from your notes:
+                    </p>
+                    <div className="starter-chips-row">
+                      {starterQuestions.map((sq) => (
+                        <button
+                          key={sq}
+                          type="button"
+                          className="followup-pill"
+                          onClick={() => onAskQuestion(sq)}
+                          disabled={isAsking || !activeDoc || isUploading}
+                        >
+                          {sq}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

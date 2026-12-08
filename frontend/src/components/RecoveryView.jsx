@@ -16,7 +16,7 @@ import {
 } from '../api';
 import MarkdownRenderer from './MarkdownRenderer';
 import SourceCard from './SourceCard';
-import { MilestoneStarIllustration, RecoveryJourneyIllustration } from './bento/Illustrations';
+import LayeredIllustration from './retro/LayeredIllustration';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { AnimatedLine, MotionNumber, MotionText, ParticleBurst } from './motion/MotionEngine';
@@ -489,7 +489,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
                       active
                       triggerKey={`rec-complete-${activeSession.session_id}-${doneCount}`}
                     />
-                    <MilestoneStarIllustration className="complete-star-svg" />
+                    <LayeredIllustration variant="recovery" compact />
                     <div>
                       <strong>
                         <Award size={15} /> All {totalCount} milestones completed
@@ -641,7 +641,9 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
               </div>
             ) : (
               <div className="empty-bento-card">
-                <RecoveryJourneyIllustration className="empty-art-lg" />
+                <div className="docs-drop-art">
+                  <LayeredIllustration variant="recovery" compact />
+                </div>
                 <h2>No recovery roadmap active</h2>
                 <p>Configure your missed topic above to build a structured catch-up plan verified against your notes.</p>
               </div>

@@ -536,7 +536,8 @@ export default function FloatingNav({
             </button>
 
             {modelEditorOpen && (
-              <form className="haven-rail-menu haven-model-popover motion-modal-pop" onSubmit={handleSaveModel}>
+              <form className="haven-rail-menu haven-model-popover retro-glass retro-glass--menu motion-modal-pop" onSubmit={handleSaveModel}>
+                <span className="retro-glass-bevel" aria-hidden="true" />
                 <label htmlFor="model-id-input" className="popover-label">
                   Groq Model ID
                 </label>
@@ -565,9 +566,9 @@ export default function FloatingNav({
                   >
                     Default
                   </button>
-                  <button type="submit" className="btn btn-primary btn-sm">
+                  <GlassButton type="submit" size="sm">
                     Apply
-                  </button>
+                  </GlassButton>
                 </div>
               </form>
             )}

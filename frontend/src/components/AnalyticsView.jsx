@@ -14,6 +14,7 @@ import {
 import { fetchAnalytics } from '../api';
 import SpatialCard from './spatial/SpatialCard';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
+import { GlassButton } from './retro/LiquidGlass';
 
 export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }) {
   const [data, setData] = useState(null);
@@ -88,7 +89,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
             </div>
 
             <div className="analytics-grid">
-              <div className="chart-card">
+              <div className="chart-card retro-glass retro-glass--card">
                 <h2>Recorded Topic Quiz Accuracy</h2>
                 {data.topic_performance.length > 0 ? (
                   <>
@@ -131,7 +132,7 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                 )}
               </div>
 
-              <div className="chart-card">
+              <div className="chart-card retro-glass retro-glass--card">
                 <h2>Flashcard Recall Coverage &amp; Next Actions</h2>
                 {fcData.length > 0 ? (
                   <div className="analytics-donut-row">
@@ -178,13 +179,12 @@ export default function AnalyticsView({ activeDoc, theme = 'light', onNavigate }
                           <p className="muted-sm">{act.reason}</p>
                         </div>
                         {onNavigate && act.target_view && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
+                          <GlassButton
+                            size="sm"
                             onClick={() => onNavigate(act.target_view)}
                           >
                             Open {act.target_view}
-                          </button>
+                          </GlassButton>
                         )}
                       </div>
                     ))}

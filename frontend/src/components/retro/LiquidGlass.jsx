@@ -407,3 +407,38 @@ export function StudioLearningLogo({ size = 28, showWordmark = true, compact = f
     </span>
   );
 }
+
+/* Liquid Glass MAX 2.0 Unified Component Semantic Aliases */
+export function LiquidAppShell({ className = '', children, ...rest }) {
+  return (
+    <div className={`liquid-app-shell ${className}`.trim()} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+export function OpticalGlassLayer({ variant = 'surface', className = '', children, ...rest }) {
+  return (
+    <LiquidGlassSurface variant={variant} className={className} {...rest}>
+      {children}
+    </LiquidGlassSurface>
+  );
+}
+
+export function LiquidRipple({ hostRef }) {
+  void hostRef;
+  return null;
+}
+
+export function GlassSelect({ className = '', children, ...rest }) {
+  return (
+    <select className={`retro-glass-select select-compact ${className}`.trim()} {...rest}>
+      {children}
+    </select>
+  );
+}
+
+export const LiquidWaveBoundary = LiquidWaveEdge;
+export const GlassInput = LiquidGlassInput;
+export const GlassDialog = LiquidGlassDialog;
+export const LiquidThemeTransition = LiquidThemeSweep;

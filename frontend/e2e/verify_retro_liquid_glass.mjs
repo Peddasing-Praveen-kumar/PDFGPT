@@ -89,6 +89,9 @@ async function run() {
       pageErrors.push(err.message || String(err));
     });
     page.on('response', (res) => {
+      if (res.status() === 403 || res.status() >= 400) {
+        console.warn('[HTTP WARN]', res.status(), res.url());
+      }
       if (res.status() >= 500) {
         failedRequests.push(`${res.status()} ${res.url()}`);
       }
@@ -166,18 +169,34 @@ async function run() {
     }
 
     await page.locator('.overview-greeting-title').waitFor({ timeout: 12000 });
-    await page.waitForTimeout(720);
+    await page.locator('.haven-stat-card').first().waitFor({ timeout: 8000 });
+    await page.waitForTimeout(550);
 
-    // 2. Overview Verification + Liquid Glass StudioToolbar
+    // 2. Overview Verification + Liquid Glass StudioToolbar + Live Diagnostics
+    audit.diagnostics = await page.evaluate(async () => {
+      try {
+        const res = await fetch('/api/diagnostics');
+        return res.ok ? await res.json() : { status: res.status };
+      } catch (e) {
+        return { error: String(e) };
+      }
+    });
     audit.liquidGlass.overview = await page.evaluate(() => {
       const toolbar = document.querySelector('[data-testid="studio-toolbar"]');
       const tbStyle = toolbar ? getComputedStyle(toolbar) : null;
+      const appShell = document.querySelector('.creative-app-shell');
+      const envEl = document.querySelector('[data-testid="liquid-environment"]');
+      const statCards = [...document.querySelectorAll('.haven-stat-card')];
+      const visibleStatCards = statCards.filter((el) => parseFloat(getComputedStyle(el).opacity) > 0.9).length;
       const hasAssistant = Boolean(
         document.querySelector('[data-testid="overview-ai-assistant"]') ||
           document.body.innerText.includes('Ask AI Assistant')
       );
       const grads = Array.from(document.querySelectorAll('.lwb-wave-backdrop linearGradient')).map((g) => g.id);
       return {
+        liquidEnvironmentMounted: Boolean(envEl),
+        transparentAppShell: appShell ? getComputedStyle(appShell).backgroundColor === 'rgba(0, 0, 0, 0)' : false,
+        visibleStatCards,
         toolbarBg: tbStyle?.backgroundColor || null,
         toolbarBackdrop: tbStyle?.backdropFilter || tbStyle?.webkitBackdropFilter || null,
         hasAssistant,
@@ -380,23 +399,133 @@ async function run() {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
 
-    // 8. AI Chat View (Liquid Glass Composer + Continuous Optical SourcePanel + Citation Scroll)
+    // 8. AI Chat View (Liquid Glass Composer + Real Q&A + SourcePanel Toggle & Citation Auto-Open)
     await page.getByRole('button', { name: 'AI Chat' }).click();
     await page.locator('.composer-box').waitFor({ timeout: 8000 });
     await page.waitForTimeout(320);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '10_after_chat_1366.png') });
+
+    // Test Collapse -> Re-open & Real Chatbot Ask + Response Inspection
+    await page.getByTestId('source-panel-collapse').click();
+    await page.waitForTimeout(180);
+    const collapsedW = await page.evaluate(() => document.querySelector('[data-testid="source-panel"]')?.getBoundingClientRect().width || 0);
+
+    const starterChip = page.locator('.followup-pill').first();
+    let chatAnswered = false;
+    let chatLatencyMs = null;
+    if ((await starterChip.count()) > 0) {
+      const tStart = Date.now();
+      await starterChip.click();
+      await page.waitForSelector('.msg-row-assistant .msg-assistant:not(.msg-loading-card), [data-testid="groq-error-card"]', { timeout: 22000 }).catch(() => null);
+      chatLatencyMs = Date.now() - tStart;
+      await page.waitForTimeout(350);
+      chatAnswered = (await page.locator('.msg-row-assistant .msg-assistant:not(.msg-loading-card)').count()) > 0;
+    }
+
+    const firstCite = page.locator('.inline-citation-btn').first();
+    let citeClickedOpenedSource = false;
+    if ((await firstCite.count()) > 0) {
+      await firstCite.click();
+      await page.waitForTimeout(350);
+      const expW = await page.evaluate(() => document.querySelector('[data-testid="source-panel"]')?.getBoundingClientRect().width || 0);
+      citeClickedOpenedSource = expW >= 280;
+    } else {
+      await page.getByTestId('source-panel-expand').click();
+      await page.waitForTimeout(250);
+    }
+
     const sourcePanelMetrics = await page.evaluate(() => {
       const sp = document.querySelector('.source-panel');
+      const cp = document.querySelector('.chat-panel');
       const spStyle = sp ? getComputedStyle(sp) : null;
-      const firstPassage = document.querySelector('.indexed-passage-item');
+      const spRect = sp?.getBoundingClientRect();
+      const cpRect = cp?.getBoundingClientRect();
+      const firstPassage = document.querySelector('.indexed-passage-item, .source-cited-card');
       const passageBorder = firstPassage ? getComputedStyle(firstPassage).borderTopWidth : null;
+      const msgAssist = document.querySelector('.msg-assistant:not(.msg-loading-card)');
       return {
         sourcePanelVisible: Boolean(sp),
+        expandedWidth: spRect ? Math.round(spRect.width) : 0,
+        zeroOverlapWithChat: Boolean(spRect && cpRect && cpRect.right <= spRect.left + 4),
         sourceBackdrop: spStyle?.backdropFilter || spStyle?.webkitBackdropFilter || null,
         continuousZeroBoxBorder: passageBorder === '0px',
+        assistantFlatNoBox: msgAssist ? getComputedStyle(msgAssist).borderRadius === '0px' : null,
       };
     });
-    audit.liquidGlass.sourcePanel = sourcePanelMetrics;
-    await page.screenshot({ path: path.join(SHOTS_DIR, '10_after_chat_1366.png') });
+    // Multi-turn follow-up + markdown/citation/compact slide-over check
+    let multiTurnAnswered = false;
+    let compactSlideOverWidth = 0;
+    let citationHighlighted = false;
+    const composerInput = page.locator('.composer-textarea, textarea[aria-label*="Ask"], .composer-box textarea').first();
+    if (chatAnswered && (await composerInput.count()) > 0) {
+      const beforeAssistCount = await page.locator('.msg-row-assistant .msg-assistant:not(.msg-loading-card)').count();
+      await composerInput.fill('Give a 3-bullet structured breakdown citing exact metrics or stages.');
+      await composerInput.press('Enter');
+      await page
+        .waitForFunction(
+          (prev) => document.querySelectorAll('.msg-row-assistant .msg-assistant:not(.msg-loading-card)').length > prev,
+          beforeAssistCount,
+          { timeout: 22000 },
+        )
+        .catch(() => null);
+      await page.waitForTimeout(300);
+      const afterAssistCount = await page.locator('.msg-row-assistant .msg-assistant:not(.msg-loading-card)').count();
+      multiTurnAnswered = afterAssistCount > beforeAssistCount;
+    }
+
+    // Compact (768x1024) SourcePanel slide-over citation open check
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.waitForTimeout(200);
+    const collapseBtnCompact = page.getByTestId('source-panel-collapse');
+    if (await collapseBtnCompact.isVisible().catch(() => false)) {
+      await collapseBtnCompact.click();
+      await page.waitForTimeout(180);
+    }
+    if ((await firstCite.count()) > 0) {
+      await firstCite.click();
+      await page.waitForTimeout(280);
+    }
+    const compactCheck = await page.evaluate(() => {
+      const sp = document.querySelector('[data-testid="source-panel"]');
+      const activeCite = document.querySelector('[data-citation-active="true"]');
+      return {
+        width: sp ? Math.round(sp.getBoundingClientRect().width) : 0,
+        activeCite: Boolean(activeCite),
+      };
+    });
+    compactSlideOverWidth = compactCheck.width;
+    citationHighlighted = compactCheck.activeCite;
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForTimeout(240);
+
+    audit.liquidGlass.sourcePanel = {
+      ...sourcePanelMetrics,
+      collapsedWidth: Math.round(collapsedW),
+      chatAnswered,
+      multiTurnAnswered,
+      chatLatencyMs,
+      citeClickedOpenedSource,
+      compactSlideOverWidth,
+      citationHighlighted,
+    };
+    await page.screenshot({ path: path.join(SHOTS_DIR, '10b_after_chat_answer_citation_1366.png') });
+
+    // 8B. Document Library & Learning Analytics Optical Inspection
+    await page.locator('aside .sidebar-nav-item[aria-label^="Documents"]').click();
+    await page.locator('.docs-drop-bento').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(360);
+    audit.liquidGlass.docsDropZeroOverlap = await page.evaluate(() => {
+      const artSvg = document.querySelector('.docs-drop-art svg')?.getBoundingClientRect();
+      const copy = document.querySelector('.docs-drop-copy')?.getBoundingClientRect();
+      return Boolean(artSvg && copy && artSvg.right <= copy.left + 2);
+    });
+    await page.screenshot({ path: path.join(SHOTS_DIR, '16_after_documents_1366.png') });
+
+    await page.getByRole('button', { name: 'Insights' }).click();
+    await page.getByRole('menuitem', { name: 'Learning Analytics' }).click();
+    await page.locator('.chart-card').first().waitFor({ timeout: 8000 });
+    await page.waitForTimeout(380);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '17_after_analytics_1366.png') });
 
     // 9. Liquid Theme Sweep + Dark Theme Optical Inspection
     await page.getByRole('button', { name: /Switch to dark mode/i }).click();
@@ -433,6 +562,17 @@ async function run() {
       };
     });
     await page.getByTestId('graphics-mode-trigger').click();
+    await page.waitForTimeout(260);
+    audit.liquidGlass.settingsPopover = await page.evaluate(() => {
+      const pop = document.querySelector('.haven-settings-popover');
+      const footer = document.querySelector('.haven-rail-footer');
+      return {
+        position: pop ? getComputedStyle(pop).position : null,
+        footerWidth: footer ? Math.round(footer.getBoundingClientRect().width) : 0,
+        visible: Boolean(pop && pop.getBoundingClientRect().width >= 200),
+      };
+    });
+    await page.screenshot({ path: path.join(SHOTS_DIR, '18_after_settings_1366.png') });
     const maxLabel = await page.getByTestId('graphics-mode-immersive').innerText();
     await page.getByTestId('graphics-mode-immersive').click();
     await page.waitForTimeout(240);
@@ -465,6 +605,12 @@ async function run() {
         await page.screenshot({ path: path.join(SHOTS_DIR, '12_after_flashcards_mobile_390x844.png') });
       }
       if (vp.name === '320x720') {
+        const mobileOverlapCheck = await page.evaluate(() => {
+          const trg = document.querySelector('.mobile-nav-trigger')?.getBoundingClientRect();
+          const srch = document.querySelector('.retro-live-search-wrap')?.getBoundingClientRect();
+          return Boolean(trg && srch && trg.right <= srch.left + 1);
+        });
+        audit.liquidGlass.mobile320ToolbarNoOverlap = mobileOverlapCheck;
         await page.screenshot({ path: path.join(SHOTS_DIR, '13_after_mobile_320x720.png') });
       }
     }

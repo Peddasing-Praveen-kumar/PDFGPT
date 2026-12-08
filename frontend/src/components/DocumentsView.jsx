@@ -23,7 +23,7 @@ import {
   fetchDocumentById,
   renameDocument,
 } from '../api';
-import { EmptyLibraryIllustration } from './bento/Illustrations';
+import LayeredIllustration from './retro/LayeredIllustration';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { GlassButton } from './retro/LiquidGlass';
@@ -227,9 +227,9 @@ export default function DocumentsView({
           }
         />
 
-        {/* Clean Dropzone Strip */}
+        {/* Optical Glass Dropzone Strip */}
         <div
-          className={`docs-drop-bento ${isDragging ? 'dragging' : ''}`}
+          className={`docs-drop-bento retro-glass retro-glass--card ${isDragging ? 'dragging' : ''}`}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
@@ -237,7 +237,10 @@ export default function DocumentsView({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
         >
-          <EmptyLibraryIllustration className="docs-drop-art" />
+          <span className="retro-glass-bevel" aria-hidden="true" />
+          <div className="docs-drop-art">
+            <LayeredIllustration variant="notes" compact />
+          </div>
           <div className="docs-drop-copy">
             <strong>Drop a workshop handout here to index or add to library</strong>
             <span>Supports text-based .pdf and .txt files with automatic SHA-256 deduplication and passage mapping.</span>
@@ -579,12 +582,13 @@ export default function DocumentsView({
               }
             }}
           >
-            <MotionModal className="modal-card">
+            <MotionModal className="modal-card retro-glass retro-glass--dialog">
+              <span className="retro-glass-bevel" aria-hidden="true" />
               <div className="modal-header">
                 <h2 id="delete-modal-title">Delete Handout?</h2>
                 <button
                   type="button"
-                  className="icon-pill-btn motion-btn"
+                  className="icon-pill-btn motion-btn retro-glass-icon-btn"
                   onClick={() => setConfirmDeleteDoc(null)}
                   disabled={Boolean(busyDocId)}
                   aria-label="Close confirmation modal"
@@ -597,14 +601,12 @@ export default function DocumentsView({
                 removes it from your document library and search index.
               </p>
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary motion-btn"
+                <GlassButton
                   onClick={() => setConfirmDeleteDoc(null)}
                   disabled={Boolean(busyDocId)}
                 >
                   Cancel
-                </button>
+                </GlassButton>
                 <button
                   type="button"
                   className="btn btn-danger motion-btn"

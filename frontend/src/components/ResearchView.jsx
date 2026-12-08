@@ -181,7 +181,7 @@ export default function ResearchView({ activeDoc }) {
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="btn btn-secondary btn-sm"
+                            className="retro-glass-btn btn-sm"
                           >
                             <ExternalLink size={13} />
                             <span>Open Record</span>
@@ -220,10 +220,16 @@ export default function ResearchView({ activeDoc }) {
                   aria-label="Glossary term"
                   data-testid="glossary-term-input"
                 />
-                <button type="submit" className="btn btn-primary" disabled={glossaryLoading || !term.trim()}>
-                  {glossaryLoading ? <Loader2 size={15} className="spin" /> : <BookOpen size={15} />}
-                  <span>Define</span>
-                </button>
+                <LiquidWaveButton
+                  type="submit"
+                  size="sm"
+                  disabled={glossaryLoading || !term.trim()}
+                  loading={glossaryLoading}
+                  initialLabel="Define"
+                  hoverLabel="Look Up"
+                  loadingLabel="Defining…"
+                  icon={<BookOpen size={15} />}
+                />
               </div>
             </form>
 

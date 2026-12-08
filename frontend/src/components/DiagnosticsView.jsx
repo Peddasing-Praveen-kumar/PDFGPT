@@ -238,14 +238,13 @@ export default function DiagnosticsView({ modelId, onSelectModel }) {
                           : 'Unverified'}
                     </span>
                     {onSelectModel && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
+                      <GlassButton
+                        size="sm"
                         onClick={() => onSelectModel(cand.id)}
                         disabled={modelId === cand.id}
                       >
                         {modelId === cand.id ? 'Selected' : 'Use'}
-                      </button>
+                      </GlassButton>
                     )}
                   </div>
                 </div>

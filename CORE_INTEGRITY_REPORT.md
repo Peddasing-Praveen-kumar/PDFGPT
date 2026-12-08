@@ -1,4 +1,4 @@
-# Core Integrity & Protection Report — Workshop AI LIQUID GLASS MAX
+# Core Integrity & Protection Report — Workshop AI LIQUID GLASS MAX 2.0
 
 **Baseline Reference Commit:** `5bb90a5` (branch created cleanly off `79a3228`)  
 **Active Branch:** `design/workshop-ai-liquid-glass-max`  

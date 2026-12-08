@@ -9,6 +9,7 @@
 
 | Motion System | Mechanism & Timing | Target Surfaces | Essential / Reduced-Motion Behavior |
 | :--- | :--- | :--- | :--- |
+| Dimensional `LiquidEnvironment` Layer | Pointer-parallax `--env-x`/`--env-y` (`<=14px`), architectural grid, warm sun/amber orbs & subtle `WORKSHOP STUDIO` background relief | [`AmbientBackground.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/spatial/AmbientBackground.jsx) (`data-testid="liquid-environment"`) | Parallax frozen (`transform: none`) in `essential` & `reducedMotion` |
 | GLSL Optical Liquid Shader (`OpticalLiquidPlane`) | 60fps `useFrame` uniform `uTime` + damped `uPointer` ripples (`THREE.ShaderMaterial`) | [`StudioHeroScene3D.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/components/retro/StudioHeroScene3D.jsx) (`StudioHero` + `Login`) | Unmounted cleanly via `SpatialCanvasWrapper` fallback |
 | Flowing Meniscus Crest & Specular Droplet (`LiquidWaveEdge`) | SVG boundary `<filter id="liquid-meniscus-refract">` (`scale="5"`) + `7.5s` alternate droplet glide | Hero horizons & Login stage horizon | Filter & animation disabled (`animation: none`) |
 | Light <-> Dark Liquid Theme Sweep (`LiquidThemeSweep`) | Fixed non-blocking SVG wave curtain sweeping viewport over `600ms` on theme toggle | [`App.jsx`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/App.jsx) `handleToggleTheme` | Instant `20ms` switch in `essential` / `reduce` |

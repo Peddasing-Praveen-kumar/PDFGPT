@@ -609,9 +609,15 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
               );
             })}
 
-            <button type="submit" className="btn btn-primary motion-btn" disabled={submitting || quiz.questions.length === 0}>
-              {submitting ? 'Grading…' : 'Submit Quiz Answers'}
-            </button>
+            <LiquidWaveButton
+              type="submit"
+              disabled={submitting || quiz.questions.length === 0}
+              loading={submitting}
+              initialLabel="Submit Quiz Answers"
+              hoverLabel="Grade Quiz"
+              loadingLabel="Grading…"
+              icon={<CheckCircle2 size={15} />}
+            />
           </form>
         )}
 

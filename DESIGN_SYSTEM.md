@@ -1,4 +1,4 @@
-# Workshop AI — LIQUID GLASS MAX Design System
+# Workshop AI — LIQUID GLASS MAX 2.0 Design System
 
 **Branch:** `design/workshop-ai-liquid-glass-max` (branched from `79a3228`, core parity checked back to baseline `5bb90a5`)  
 **Scope:** Application presentation layer (`body:not(.archive-active)`); `/explorer` (`Knowledge Explorer`) remains strictly isolated under `.archive-active`.  
@@ -13,15 +13,15 @@
 
 | Role | CSS Custom Property | Light Mode Hex | Dark Mode Hex (`[data-theme='dark']`) |
 | :--- | :--- | :--- | :--- |
-| Primary Warm Canvas | `--canvas` | `#F4EFE7` | `#091326` |
-| Warm Ivory Optical Tint | `--ivory` | `#FFF9EF` | `#162848` |
-| Elevated Paper Surface | `--paper` | `#FDFBF7` | `#0F1D36` |
-| Card / Input Surface | `--surface` | `#FDFBF7` | `#132340` |
+| Primary Warm Canvas | `--canvas` | `#F5F1EB` | `#111113` |
+| Warm Ivory / Smoked Paper | `--ivory` / `--paper` | `#FFF9EF` | `#16181F` |
+| Warm Sand & Stone Architecture | `--sand` / `--stone` | `#D8C3A8` / `#A48E78` | `rgba(216,195,168,0.18)` / `#A48E78` |
 | Deep Maritime Navy Contrast | `--navy` | `#102344` | `#FFF9EF` (foreground ink) |
-| Dark Graphite Ink | `--graphite-ink` | `#20252D` | `#FFF9EF` |
-| Signature Ember Orange | `--orange` | `#FF7918` | `#FF861F` |
-| Amber Optical Glass Rim | `--amber-glass` | `#FFB86B` | `rgba(255, 184, 107, 0.34)` |
-| Accessible Burnt Orange | `--orange-dark` | `#C84A0A` | `#FFC27D` |
+| Dark Graphite Ink | `--graphite-ink` | `#20252D` | `#D8C3A8` |
+| Signature Ember Orange | `--orange` | `#FF7918` | `#FF7918` |
+| Amber Optical Glass Rim | `--amber-glass` | `#FFB86B` | `#FFB86B` |
+| Accessible Burnt Orange | `--orange-dark` | `#C84A0A` | `#FFB86B` |
+| Outer Shell Backdrop | `--shell-bg` | `transparent` | `transparent` |
 
 Semantic greens (`#15803D`) and error reds (`#B42318`) are strictly reserved for genuine status, verification, and SM-2 correctness feedback. Zero decorative purple or AI-generic glow gradients exist in the active UI.
 

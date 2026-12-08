@@ -429,12 +429,15 @@ export default function OverviewDashboard({
                   </span>
                 </div>
                 <div className="mini-action-row" style={{ marginTop: 12 }}>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate('recovery')}>
-                    Start Recovery Roadmap
-                  </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate('quiz')}>
+                  <LiquidWaveButton
+                    size="sm"
+                    initialLabel="Start Recovery Roadmap"
+                    hoverLabel="Open Roadmap"
+                    onClick={() => onNavigate('recovery')}
+                  />
+                  <GlassButton size="sm" onClick={() => onNavigate('quiz')}>
                     Practice Quiz
-                  </button>
+                  </GlassButton>
                 </div>
               </div>
             ) : (

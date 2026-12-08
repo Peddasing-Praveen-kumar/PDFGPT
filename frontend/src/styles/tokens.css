@@ -8,15 +8,18 @@
  */
 
 :root {
-  /* Section 18 Core Liquid Glass Max Color Palette */
-  --canvas: #f4efe7;
+  /* Section 10 Warm Pearl + Champagne + Warm Taupe + Liquid Glass MAX 2.0 Palette */
+  --canvas: #f5f1eb;
   --ivory: #fff9ef;
-  --paper: #fdfbf7;
-  --surface: #fdfbf7;
-  --surface-warm: #faefe1;
+  --champagne: #d8c3a8;
+  --taupe: #a48e78;
+  --paper: #fdfaf5;
+  --surface: rgba(255, 249, 239, 0.56);
+  --surface-warm: #efe4d6;
   --navy: #102344;
   --navy-deep: #0b1932;
   --graphite-ink: #20252d;
+  --cinematic-black: #111113;
   --ocean-blue: #355d8c;
   --orange: #ff7918;
   --orange-bright: #ff8a2b;
@@ -24,9 +27,9 @@
   --amber-glass: #ffb86b;
   --peach: #ffe3bf;
   --text-primary: #20252d;
-  --text-secondary: #4c586b;
-  --text-muted: #616d80;
-  --border: rgba(16, 35, 68, 0.16);
+  --text-secondary: #535b67;
+  --text-muted: #766d63;
+  --border: rgba(16, 35, 68, 0.14);
 
   /* Brand Accent Compatibility Aliases (Zero Legacy Purple/Green) */
   --brand-orange: var(--orange);
@@ -36,24 +39,24 @@
   --brand-amber: var(--amber-glass);
   --brand-peach: var(--peach);
   --graphite: var(--graphite-ink);
-  --deep-black: var(--navy-deep);
+  --deep-black: var(--cinematic-black);
 
-  /* Optical Liquid Glass Materials */
-  --glass-surface: rgba(255, 249, 239, 0.58);
-  --glass-surface-strong: rgba(253, 251, 247, 0.82);
-  --glass-highlight: rgba(255, 255, 255, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.78);
-  --glass-rim-amber: rgba(255, 184, 107, 0.42);
-  --glass-shadow: rgba(16, 35, 68, 0.12);
-  --glass-recessed: rgba(244, 239, 231, 0.72);
-  --glass-blur: blur(18px) saturate(148%);
+  /* Multilayer Optical Liquid Glass Materials */
+  --glass-surface: rgba(255, 249, 239, 0.44);
+  --glass-surface-strong: rgba(255, 249, 239, 0.72);
+  --glass-highlight: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.76);
+  --glass-rim-amber: rgba(255, 184, 107, 0.46);
+  --glass-shadow: rgba(16, 35, 68, 0.11);
+  --glass-recessed: rgba(216, 195, 168, 0.24);
+  --glass-blur: blur(22px) saturate(165%);
 
-  /* App Shell Surface Tokens */
+  /* App Shell Surface Tokens (Transparent Shell Over Dimensional LiquidEnvironment) */
   --canvas-bg: var(--canvas);
-  --shell-bg: var(--canvas);
-  --surface-subtle: var(--paper);
-  --surface-elevated: #fffdf8;
-  --surface-muted: #ece3d5;
+  --shell-bg: transparent;
+  --surface-subtle: rgba(253, 250, 245, 0.58);
+  --surface-elevated: rgba(255, 253, 248, 0.78);
+  --surface-muted: #e6dacb;
   --text: var(--text-primary);
   --text-on-subtle-muted: var(--text-secondary);
   --border-hairline: rgba(16, 35, 68, 0.10);
@@ -215,37 +218,39 @@
   --focus-ring: 0 0 0 2.5px rgba(255, 121, 24, 0.65);
 }
 
-/* Accessible Maritime Navy & Smoked Optical Glass Dark Mode */
+/* Smoked Cinematic Black & Maritime Navy Optical Glass Dark Mode */
 [data-theme='dark'] {
-  --canvas: #091326;
-  --ivory: #162848;
-  --paper: #0f1d36;
-  --surface: #132340;
-  --surface-warm: #0d1a31;
+  --canvas: #111113;
+  --ivory: #1a1e26;
+  --champagne: #d8c3a8;
+  --taupe: #a48e78;
+  --paper: #16181f;
+  --surface: rgba(24, 27, 34, 0.62);
+  --surface-warm: #14171d;
   --text-primary: #fff9ef;
-  --text-secondary: #c1cfe0;
-  --text-muted: #98abc4;
-  --border: rgba(255, 249, 239, 0.18);
-  --graphite: #182b4b;
-  --deep-black: #060d1b;
+  --text-secondary: #d8c3a8;
+  --text-muted: #a48e78;
+  --border: rgba(255, 249, 239, 0.14);
+  --graphite: #20252d;
+  --deep-black: #111113;
 
-  --canvas-bg: #091326;
-  --shell-bg: #091326;
-  --surface-subtle: #0f1d36;
-  --surface-elevated: #172b4d;
-  --surface-muted: #1b335c;
+  --canvas-bg: #111113;
+  --shell-bg: transparent;
+  --surface-subtle: rgba(22, 24, 31, 0.62);
+  --surface-elevated: rgba(30, 34, 43, 0.76);
+  --surface-muted: #20252d;
   --text: #fff9ef;
-  --text-on-subtle-muted: #c1cfe0;
-  --border-hairline: rgba(255, 249, 239, 0.12);
-  --border-strong: rgba(255, 249, 239, 0.28);
+  --text-on-subtle-muted: #d8c3a8;
+  --border-hairline: rgba(255, 249, 239, 0.11);
+  --border-strong: rgba(255, 184, 107, 0.28);
 
-  --glass-surface: rgba(15, 29, 54, 0.68);
-  --glass-surface-strong: rgba(19, 35, 64, 0.86);
-  --glass-highlight: rgba(255, 249, 239, 0.16);
-  --glass-border: rgba(255, 249, 239, 0.22);
-  --glass-rim-amber: rgba(255, 184, 107, 0.34);
-  --glass-shadow: rgba(3, 8, 18, 0.56);
-  --glass-recessed: rgba(8, 17, 34, 0.72);
+  --glass-surface: rgba(22, 25, 33, 0.56);
+  --glass-surface-strong: rgba(28, 32, 42, 0.80);
+  --glass-highlight: rgba(255, 249, 239, 0.18);
+  --glass-border: rgba(255, 249, 239, 0.20);
+  --glass-rim-amber: rgba(255, 184, 107, 0.36);
+  --glass-shadow: rgba(0, 0, 0, 0.58);
+  --glass-recessed: rgba(12, 13, 17, 0.68);
 
   --amber-tint: #231915;
   --peach-soft: #2e2017;

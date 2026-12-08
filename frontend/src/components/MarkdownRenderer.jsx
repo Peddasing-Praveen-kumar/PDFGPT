@@ -101,8 +101,15 @@ function CodeBlock({ lang, code }) {
     <div className="md-code-block">
       <div className="md-code-head">
         <span>{lang || 'code'}</span>
-        <button type="button" className="icon-btn" onClick={handleCopy} title="Copy code">
+        <button
+          type="button"
+          className="icon-btn md-copy-btn"
+          onClick={handleCopy}
+          title="Copy code"
+          aria-label={copied ? 'Copied code' : 'Copy code'}
+        >
           {copied ? <Check size={13} /> : <Copy size={13} />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
       <pre>
@@ -142,6 +149,26 @@ export default function MarkdownRenderer({
         let listBuffer = [];
         let listType = null;
         let tableBuffer = [];
+        let quoteBuffer = [];
+        let mathLines = null;
+
+        const flushQuote = (keySuffix) => {
+          if (quoteBuffer.length === 0) return;
+          elements.push(
+            <blockquote key={`bq-${segIdx}-${keySuffix}`} className="md-blockquote">
+              {renderInlineSegments({
+                text: quoteBuffer.join(' '),
+                citations,
+                messageId,
+                messageDocId,
+                selectedCitation,
+                onSelectCitation,
+                keyPrefix: `bq-${segIdx}-${keySuffix}`,
+              })}
+            </blockquote>
+          );
+          quoteBuffer = [];
+        };
 
         const flushList = (keySuffix) => {
           if (listBuffer.length === 0) return;
@@ -246,11 +273,42 @@ export default function MarkdownRenderer({
 
         lines.forEach((line, lnIdx) => {
           const trimmed = line.trim();
+          if (mathLines !== null) {
+            if (trimmed === '$$') {
+              elements.push(
+                <div key={`mathblk-${segIdx}-${lnIdx}`} className="md-math-block">
+                  {mathLines.join('\n')}
+                </div>
+              );
+              mathLines = null;
+            } else {
+              mathLines.push(line);
+            }
+            return;
+          }
+          if (trimmed === '$$') {
+            flushList(lnIdx);
+            flushTable(lnIdx);
+            flushQuote(lnIdx);
+            mathLines = [];
+            return;
+          }
+
           if (!trimmed) {
             flushList(lnIdx);
             flushTable(lnIdx);
+            flushQuote(lnIdx);
             return;
           }
+
+          const bqMatch = trimmed.match(/^>\s?(.*)$/);
+          if (bqMatch) {
+            flushList(lnIdx);
+            flushTable(lnIdx);
+            quoteBuffer.push(bqMatch[1]);
+            return;
+          }
+          flushQuote(lnIdx);
 
           if (trimmed.startsWith('|') && trimmed.includes('|', 1)) {
             flushList(lnIdx);
@@ -320,6 +378,14 @@ export default function MarkdownRenderer({
           );
         });
 
+        if (mathLines !== null && mathLines.length > 0) {
+          elements.push(
+            <div key={`mathblk-${segIdx}-end`} className="md-math-block">
+              {mathLines.join('\n')}
+            </div>
+          );
+        }
+        flushQuote('end');
         flushList('end');
         flushTable('end');
         return <React.Fragment key={`seg-${segIdx}`}>{elements}</React.Fragment>;
