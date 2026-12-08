@@ -49,6 +49,7 @@ import AIOrb from './bento/AIOrb';
 import { MotionIcon } from './motion/MotionEngine';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { GlassButton } from './retro/LiquidGlass';
+import { PaperGlassChatComposer } from './ui/PaperGlass';
 const VisualExplanationRenderer = lazy(() => import('./visuals/VisualExplanationRenderer'));
 import { fetchDocumentSuggestions, generateVisualExplanation } from '../api';
 
@@ -1440,8 +1441,7 @@ export default function ChatPanel({
               <span className="composer-shortcut-hint">Enter to send · Shift+Enter for new line</span>
             </div>
           </div>
-          <div className="composer-box retro-glass retro-glass--composer">
-            <span className="retro-glass-bevel" aria-hidden="true" />
+          <PaperGlassChatComposer className="composer-box retro-glass retro-glass--composer">
             <input
               ref={composerFileInputRef}
               type="file"
@@ -1542,7 +1542,7 @@ export default function ChatPanel({
                 </MotionIcon>
               </button>
             )}
-          </div>
+          </PaperGlassChatComposer>
           <div className="privacy-footnote">
             Retrieved passages from your selected handouts are sent to Groq (
             {activeDoc ? 'active notes only' : 'when uploaded'}) solely to answer your request.

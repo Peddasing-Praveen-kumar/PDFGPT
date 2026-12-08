@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LayeredIllustration from './retro/LayeredIllustration';
-import { GlassButton, LiquidGlassSurface } from './retro/LiquidGlass';
+import { HybridCard, PaperGlassButton } from './ui/PaperGlass';
 
 const STUDIO_MODULES = [
   {
@@ -122,8 +122,10 @@ export default function LearningStudioView({
         />
 
         <div className="retro-studio-hub-grid">
-          {modules.map((mod) => {
+          {modules.map((mod, mIdx) => {
             const Icon = mod.icon;
+            const tints = ['default', 'blue', 'pink', 'yellow'];
+            const tint = tints[mIdx % tints.length];
             const handleOpen = () => {
               if (mod.view === 'studio' && onSelectStudioTab) {
                 onSelectStudioTab(mod.studioTab || 'tutor');
@@ -132,10 +134,10 @@ export default function LearningStudioView({
               }
             };
             return (
-              <LiquidGlassSurface
+              <HybridCard
                 key={mod.id}
-                variant="card"
-                rippleOnClick
+                tint={tint}
+                delay={Math.min(mIdx * 0.04, 0.25)}
                 className="retro-studio-hub-card"
               >
                 <div className="retro-hub-art-stage" aria-hidden="true">
@@ -144,21 +146,22 @@ export default function LearningStudioView({
                 <div className="retro-hub-card-body">
                   <div className="retro-hub-card-head">
                     <span className="retro-hub-icon-pill" aria-hidden="true">
-                      <Icon size={16} strokeWidth={1.75} />
+                      <Icon size={16} strokeWidth={2.2} />
                     </span>
                     <h2>{mod.title}</h2>
                   </div>
                   <p>{mod.description}</p>
-                  <GlassButton
+                  <PaperGlassButton
                     size="sm"
+                    variant="secondary"
                     className="retro-hub-card-cta"
                     onClick={handleOpen}
                   >
                     <span>{mod.cta}</span>
                     <ArrowRight size={14} />
-                  </GlassButton>
+                  </PaperGlassButton>
                 </div>
-              </LiquidGlassSurface>
+              </HybridCard>
             );
           })}
         </div>

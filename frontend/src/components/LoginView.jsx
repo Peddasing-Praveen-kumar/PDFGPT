@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserPlus } from 'lucide-react';
-import { StudioLearningLogo, LiquidGlassSurface, LiquidWaveEdge } from './retro/LiquidGlass';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
+import { StudioLearningLogo } from './retro/LiquidGlass';
+import { HybridCard, PaperGlassLogin, Sticker } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
-import { RetroStripedSunset } from './retro/LayeredIllustration';
+import { LayeredIllustration } from './retro/LayeredIllustration';
 import { MotionIcon, MotionText, useMotionPreferences } from './motion/MotionEngine';
 
 const IS_TEST_ENV =
@@ -64,8 +65,8 @@ function LoginRetroStage() {
         setTilt({ x: -6, y: 12 });
       }}
     >
-      <div className="retro-login-sunset-wrap" aria-hidden="true">
-        <RetroStripedSunset size={210} />
+      <div className="mx-auto w-full max-w-[140px]" aria-hidden="true">
+        <LayeredIllustration variant="flashcards" compact />
       </div>
 
       <div
@@ -75,8 +76,8 @@ function LoginRetroStage() {
         }}
         aria-hidden="true"
       >
-        <div className="retro-3d-card retro-card-back">
-          <div className="retro-3d-card-kicker">MIND MAP</div>
+        <div className="retro-3d-card retro-card-back bg-[#60A5FA] border-[3px] border-black shadow-[4px_4px_0px_#000]">
+          <div className="retro-3d-card-kicker text-black font-bold">MIND MAP</div>
           <div className="retro-3d-mini-nodes">
             <span className="n-hub" />
             <span className="n-sat s1" />
@@ -85,8 +86,8 @@ function LoginRetroStage() {
           </div>
         </div>
 
-        <div className="retro-3d-card retro-card-mid">
-          <div className="retro-3d-card-kicker">VISUAL STUDIO</div>
+        <div className="retro-3d-card retro-card-mid bg-[#FACC15] border-[3px] border-black shadow-[4px_4px_0px_#000]">
+          <div className="retro-3d-card-kicker text-black font-bold">QUIZ LAB</div>
           <div className="retro-3d-bars">
             <span />
             <span />
@@ -94,10 +95,10 @@ function LoginRetroStage() {
           </div>
         </div>
 
-        <div className="retro-3d-card retro-card-front">
+        <div className="retro-3d-card retro-card-front bg-white border-[3px] border-black shadow-[4px_4px_0px_#000]">
           <div className="retro-3d-card-top">
-            <span className="retro-3d-card-kicker">PDF</span>
-            <span className="retro-3d-starburst">✶</span>
+            <span className="retro-3d-card-kicker text-black font-bold">PDF</span>
+            <span className="retro-3d-starburst text-[#F472B6]">✶</span>
           </div>
           <div className="retro-3d-lines">
             <span />
@@ -106,8 +107,6 @@ function LoginRetroStage() {
           </div>
         </div>
       </div>
-
-      <LiquidWaveEdge position="bottom" className="retro-login-wave" />
     </div>
   );
 }
@@ -177,61 +176,71 @@ export default function LoginView({
   };
 
   return (
-    <div className="login-spatial-shell retro-login-shell" data-testid="login-view">
-      <div className="login-split-card retro-login-split depth-level-3">
-        {/* Left Atmospheric Optical Glass Showcase Pane */}
-        <section className="login-visual-panel retro-login-visual" aria-label="Workshop AI spatial workspace preview">
-          <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
-            <StudioLearningLogo compact />
-          </div>
+    <PaperGlassLogin className="min-h-screen w-full flex items-center justify-center p-4 bg-dots relative overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <div className="pg-blob pg-blob--blue pg-blob-pulse" />
+        <div className="pg-blob pg-blob--pink pg-blob-pulse-delayed" />
+      </div>
+      <div className="login-spatial-shell retro-login-shell relative z-10" data-testid="login-view">
+        <Sticker className="h-9 px-3 bg-[#FACC15] text-black font-[Fredoka] text-xs font-bold -top-3 right-6" rotate={6}>
+          <Sparkles className="w-3.5 h-3.5 mr-1 text-black fill-[#FF7918]" />
+          <span>PAPER GLASS</span>
+        </Sticker>
+        <div className="login-split-card retro-login-split depth-level-3">
+          {/* Left Paper Glass Showcase Pane */}
+          <section className="login-visual-panel retro-login-visual bg-[#EFF6FF]/70 dark:bg-slate-900/75" aria-label="Workshop AI spatial workspace preview">
+            <div className="login-brand-row login-stagger-item" style={{ '--login-step': 0 }}>
+              <StudioLearningLogo compact />
+            </div>
 
-          <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
-            <h1 className="retro-login-display">
-              <MotionText variant="mask" delayMs={280}>
-                LEARN BEYOND <span className="retro-accent-orange">THE NOTES.</span>
-              </MotionText>
-            </h1>
-            <p className="login-core-assurance">Your notes. Your scores. Only yours.</p>
-          </div>
+            <div className="login-hero-copy login-ember-framed-copy login-stagger-item" style={{ '--login-step': 1 }}>
+              <h1 className="retro-login-display text-black dark:text-white">
+                <MotionText variant="mask" delayMs={180}>
+                  LEARN BEYOND <span className="retro-accent-orange">THE NOTES.</span>
+                </MotionText>
+              </h1>
+              <p className="login-core-assurance font-sketch text-lg text-slate-600 dark:text-slate-300 relative inline-block">
+                Your notes. Your scores. Only yours.
+              </p>
+            </div>
 
-          <div
-            className="login-three-wrap login-3d-entrance"
-            data-testid="login-fibonacci-stage"
+            <div
+              className="login-three-wrap login-3d-entrance rounded-3xl border-[3px] border-black bg-white/75 p-2 shadow-[4px_4px_0px_#000]"
+              data-testid="login-fibonacci-stage"
+            >
+              {useWebGLLogin ? (
+                <Suspense fallback={<LoginRetroStage />}>
+                  <LazyLoginLiquidScene3D
+                    submitting={submitting}
+                    fallback={<LoginRetroStage />}
+                  />
+                </Suspense>
+              ) : (
+                <LoginRetroStage />
+              )}
+            </div>
+
+            <div className="login-quiet-caption mono-num rounded-2xl border-2 border-black bg-[#FEFCE8] px-3 py-1.5 shadow-[2px_2px_0px_#000] text-black" aria-label="Workspace highlights">
+              <span>PDF</span>
+              <span>·</span>
+              <span>Q&amp;A</span>
+              <span>·</span>
+              <span>Review</span>
+              <span>·</span>
+              <span>Argon2id</span>
+              <span>·</span>
+              <span>{LOGIN_MINI_ITEMS.length} Studios</span>
+            </div>
+          </section>
+
+          {/* Right Uilora Paper Glass HybridCard Authentication Panel */}
+          <HybridCard
+            as="section"
+            interactive={false}
+            delay={0.08}
+            className="login-auth-panel retro-login-form-pane bg-white/85 dark:bg-slate-900/90"
+            aria-label="Student authentication"
           >
-            {useWebGLLogin ? (
-              <Suspense fallback={<LoginRetroStage />}>
-                <LazyLoginLiquidScene3D
-                  submitting={submitting}
-                  fallback={<LoginRetroStage />}
-                />
-              </Suspense>
-            ) : (
-              <LoginRetroStage />
-            )}
-            <LiquidWaveEdge position="bottom" className="login-stage-bottom-wave" />
-          </div>
-
-          <div className="login-quiet-caption mono-num" aria-label="Workspace highlights">
-            <span>PDF</span>
-            <span>·</span>
-            <span>Q&amp;A</span>
-            <span>·</span>
-            <span>Review</span>
-            <span>·</span>
-            <span>Argon2id</span>
-            <span>·</span>
-            <span>{LOGIN_MINI_ITEMS.length} Studios</span>
-          </div>
-        </section>
-
-        {/* Right Liquid Glass Authentication Panel */}
-        <LiquidGlassSurface
-          as="section"
-          variant="dialog"
-          rippleOnClick
-          className="login-auth-panel retro-login-form-pane"
-          aria-label="Student authentication"
-        >
           <div className="login-auth-header">
             <div className="login-mode-tabs" role="tablist" aria-label="Authentication mode">
               <button
@@ -408,8 +417,9 @@ export default function LoginView({
               </button>
             </div>
           )}
-        </LiquidGlassSurface>
+          </HybridCard>
+        </div>
       </div>
-    </div>
+    </PaperGlassLogin>
   );
 }

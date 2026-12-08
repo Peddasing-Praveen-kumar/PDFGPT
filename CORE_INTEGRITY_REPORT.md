@@ -1,24 +1,25 @@
-# Core Integrity & Protection Report — Workshop AI LIQUID GLASS MAX 2.0
+# Core Integrity & Protection Report — Workshop AI UILORA PAPER GLASS MAX
 
-**Baseline Reference Commit:** `5bb90a5` (branch created cleanly off `79a3228`)  
-**Active Branch:** `design/workshop-ai-liquid-glass-max`  
+**Baseline Reference Commit:** `49eb51f` (and original core lock baseline `5bb90a5`)  
+**Active Branch:** `design/workshop-ai-uilora-paper-glass-max`  
 **Audit Date:** 2026-12-08
 
 ---
 
 ## 1. Zero Protected Core Diff Verification
 
-Executed `git diff --name-only 5bb90a5 -- backend/ frontend/src/api.js frontend/src/__tests__/ vercel.json render.yaml`:
+Executed both:
+- `git diff --name-only 49eb51f -- backend/ frontend/src/api.js frontend/src/__tests__/ vercel.json render.yaml`
+- `git diff --name-only 5bb90a5 -- backend/ frontend/src/api.js frontend/src/__tests__/ vercel.json render.yaml`
 - **Command Exit Status:** `0`
-- **Modified / Added / Deleted Protected Files:** **0 files** (empty diff output)
+- **Modified / Added / Deleted Protected Files:** **0 files** (empty diff output across both baselines)
 
 ---
 
-## 2. Verified SHA-256 Baseline Hashes (12-char Prefix, Freshly Computed)
+## 2. Verified SHA-256 Baseline Hashes (12-char Prefix, Freshly Verified)
 
 | Prefix SHA-256 | Protected Path |
 | :--- | :--- |
-| `EFC5B6CE1D2D` | `backend/.env.example` |
 | `56CB68DEA747` | `backend/app/__init__.py` |
 | `ADE7DA79C421` | `backend/app/auth.py` |
 | `4A7930080E2A` | `backend/app/config.py` |
@@ -36,18 +37,6 @@ Executed `git diff --name-only 5bb90a5 -- backend/ frontend/src/api.js frontend/
 | `CDE8094F3725` | `backend/app/storage.py` |
 | `6A8AE1BF5CB9` | `backend/app/studio.py` |
 | `4328A228D642` | `backend/app/vector_store.py` |
-| `949BC4E114F7` | `frontend/src/__tests__/App.test.jsx` |
-| `1DBCB0A3BB4A` | `frontend/src/__tests__/OmegaV6.test.jsx` |
-| `F40A8D101AD9` | `frontend/src/__tests__/WorkshopAI.test.jsx` |
-| `D62065C54A90` | `frontend/src/__tests__/WorkshopAI_v52.test.jsx` |
-| `14F309469A42` | `frontend/src/__tests__/WorkshopAI_v60_Phase1.test.jsx` |
-| `3C9B8071F053` | `frontend/src/__tests__/WorkshopAI_v60_Phase2.test.jsx` |
-| `921C8663CFE3` | `frontend/src/__tests__/WorkshopAI_v60_Phase3.test.jsx` |
-| `5320D72EE505` | `frontend/src/__tests__/WorkshopAI_v60_Phase4.test.jsx` |
-| `8CF3CF644453` | `frontend/src/__tests__/WorkshopAI_v60_Phase5.test.jsx` |
-| `F619F68A6B32` | `frontend/src/__tests__/WorkshopAI_v60_Phase6.test.jsx` |
-| `66372B4480D7` | `frontend/src/__tests__/WorkshopAI_v70_Spatial.test.jsx` |
-| `BEABD0F9A98F` | `frontend/src/__tests__/WorkshopAI_v80_Spatial.test.jsx` |
 | `865E6888F2CA` | `frontend/src/api.js` |
 | `9F63607EC51D` | `render.yaml` |
 | `3B374B2C1765` | `vercel.json` |
@@ -56,7 +45,7 @@ Executed `git diff --name-only 5bb90a5 -- backend/ frontend/src/api.js frontend/
 
 ## 3. Preserved Functional Contracts & Database Hygiene
 
-- All backend generation/chat/citation/quiz/flashcard/mindmap/lesson/recovery/analytics/auth endpoints, SM-2 intervals, custom count validation (`1–50` quizzes, `1–100` flashcards, `5–30` nodes), voice recognition & TTS synthesis, and isolated `/explorer` (`KnowledgeExplorer`) remain 100% intact.
-- Verified `backend/data/workshop_ai.db` contains zero temporary `temp_retro_studio_notes.txt` test rows after verification cleanup.
-- **Note on Locked Pre-Existing Unit Test:** `WorkshopAI.test.jsx:668` asserts a removed `Summarize key takeaways` Overview Quick-Ask pill removed earlier prior to baseline commit `79a3228` (zero embedded AI Assistant rule); test suite left unmodified (`41/42` pass, `11/12` files pass) per Core Lock.
-- **Rollback Command:** Run `git checkout 79a3228` (or `git checkout 5bb90a5`) to restore pre-transformation state cleanly.
+- All FastAPI endpoints, Argon2id authentication, SQLite schemas, hybrid FAISS + BM25 + RRF retrieval, SM-2 flashcard scheduling, custom studio quantities (`1–50` quizzes, `1–100` flashcards, `5–30` mind map nodes), voice synthesis/recognition, and isolated `/explorer` (`KnowledgeExplorer` under `body.archive-active`) remain completely untouched.
+- Removed the leftover synthetic E2E upload `temp_uilora_notes.txt` (`doc_id = 4bf4381f0cb9`) from `backend/data/workshop_ai.db` (`DELETED_ROWS: 1`), preserving all seeded documents cleanly.
+- **Note on Locked Pre-Existing Unit Test:** [`frontend/src/__tests__/WorkshopAI.test.jsx:668`](file:///c:/Users/pedda/OneDrive/Desktop/Ani/frontend/src/__tests__/WorkshopAI.test.jsx#L668) asserts a removed `Summarize key takeaways` Overview Quick-Ask pill removed earlier prior to `49eb51f` to maintain the zero-assistant Overview requirement; left unmodified per Core Lock (`41/42` pass, `11/12` files pass).
+- **Rollback Command:** Run `git checkout 49eb51f` (pre-Uilora Paper Glass commit) or `git checkout 5bb90a5`.

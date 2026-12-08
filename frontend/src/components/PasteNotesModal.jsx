@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { MotionModal } from './motion/MotionEngine';
-import { GlassButton } from './retro/LiquidGlass';
+import { PaperGlassButton } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 
 export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmit }) {
@@ -73,7 +73,6 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
       }}
     >
       <MotionModal className="modal-card retro-glass retro-glass--dialog" ref={dialogRef}>
-        <span className="retro-glass-bevel" aria-hidden="true" />
         <div className="modal-header">
           <h2 id="paste-modal-title">Paste Workshop Notes</h2>
           <button
@@ -115,9 +114,9 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
           />
 
           <div className="modal-actions">
-            <GlassButton type="button" onClick={onClose} disabled={isSubmitting}>
+            <PaperGlassButton type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </GlassButton>
+            </PaperGlassButton>
             <LiquidWaveButton
               type="submit"
               disabled={isSubmitting || !text.trim()}

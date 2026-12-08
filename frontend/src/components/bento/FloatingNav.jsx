@@ -37,7 +37,8 @@ import {
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
 import LiquidWaveButton from '../retro/LiquidWaveButton';
-import { GlassButton, StudioLearningLogo } from '../retro/LiquidGlass';
+import { cn } from '../../lib/utils';
+import { DoodleButton, PaperGlassButton, PaperGlassSearch, Sticker } from '../ui/PaperGlass';
 import {
   GRAPHICS_MODES,
   MotionIcon,
@@ -234,17 +235,30 @@ export default function FloatingNav({
         className={`haven-rail-col ember-graphite-rail ${railExpanded ? 'expanded' : ''}`}
         aria-label="Primary vertical navigation"
       >
-        {/* Top Precision Aperture Logo + Expand Toggle */}
-        <div className="haven-rail-brand-row">
+        {/* Top Paper Glass Mark + Expand Toggle */}
+        <div className="haven-rail-brand-row relative">
           <button
             type="button"
-            className="haven-brand-btn"
+            className="haven-brand-btn flex items-center gap-2.5"
             onClick={onOpenLanding}
             aria-label="View Workshop AI landing tour"
             title="View Workshop AI landing tour"
           >
-            <WorkshopLogo size={30} showWordmark={railExpanded} inverted />
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-black bg-[#FACC15] shadow-[2px_2px_0px_#000]">
+              <Sparkles className="h-4 w-4 text-black fill-white" />
+            </span>
+            {railExpanded && (
+              <span className="font-[Fredoka] text-xl font-bold tracking-tight text-black dark:text-white leading-none">
+                workshop<span className="text-[#FF7918]">.</span>
+              </span>
+            )}
           </button>
+
+          {railExpanded && (
+            <Sticker className="h-5 px-2 -top-2 right-8 bg-[#F472B6] text-[10px] font-bold text-black rotate-6" rotate={6}>
+              NOTES
+            </Sticker>
+          )}
 
           <button
             type="button"
@@ -258,85 +272,96 @@ export default function FloatingNav({
           </button>
         </div>
 
-        {/* Main Vertical Pill Dock */}
+        {/* Main Floating Paper Glass DoodleButton Dock */}
         <nav className="haven-vertical-rail" aria-label="Workspace views">
-          <button
-            type="button"
-            className={`haven-rail-item sidebar-nav-item ${activeView === 'overview' ? 'active' : ''}`}
+          <DoodleButton
+            active={activeView === 'overview'}
+            icon={LayoutGrid}
+            className={cn(
+              'haven-rail-item sidebar-nav-item',
+              activeView === 'overview' && 'active',
+              !railExpanded && 'w-11 justify-center px-0',
+              railExpanded && 'w-full justify-start',
+            )}
             onClick={() => handleSelectNav('overview')}
             aria-label="Overview"
             title="Overview Dashboard"
             aria-current={activeView === 'overview' ? 'page' : undefined}
           >
-            {activeView === 'overview' && (
-              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-            )}
-            <span className="haven-rail-icon-box">
-              <LayoutGrid size={18} strokeWidth={1.65} />
-            </span>
             <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Overview</span>
-          </button>
+          </DoodleButton>
 
-          <button
-            type="button"
-            className={`haven-rail-item sidebar-nav-item ${activeView === 'explorer' ? 'active' : ''}`}
+          <DoodleButton
+            active={activeView === 'explorer'}
+            icon={Compass}
+            className={cn(
+              'haven-rail-item sidebar-nav-item',
+              activeView === 'explorer' && 'active',
+              !railExpanded && 'w-11 justify-center px-0',
+              railExpanded && 'w-full justify-start',
+            )}
             onClick={() => handleSelectNav('explorer')}
             aria-label="Knowledge Explorer"
             title="3D Knowledge Archive & Fibonacci Sphere"
             aria-current={activeView === 'explorer' ? 'page' : undefined}
             data-testid="nav-explorer-btn"
           >
-            {activeView === 'explorer' && (
-              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-            )}
-            <span className="haven-rail-icon-box">
-              <Compass size={18} strokeWidth={1.65} />
-            </span>
             <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Knowledge Explorer</span>
-          </button>
+          </DoodleButton>
 
-          <button
-            type="button"
-            className={`haven-rail-item sidebar-nav-item ${activeView === 'documents' ? 'active' : ''}`}
+          <DoodleButton
+            active={activeView === 'documents'}
+            icon={FolderOpen}
+            className={cn(
+              'haven-rail-item sidebar-nav-item relative',
+              activeView === 'documents' && 'active',
+              !railExpanded && 'w-11 justify-center px-0',
+              railExpanded && 'w-full justify-start',
+            )}
             onClick={() => handleSelectNav('documents')}
             aria-label={docCount > 0 ? `Documents (${docCount})` : 'Documents'}
             title={`Document Library (${docCount})`}
             aria-current={activeView === 'documents' ? 'page' : undefined}
+            badge={
+              docCount > 0 ? (
+                !railExpanded ? (
+                  <span className="haven-rail-count" aria-hidden="true">{docCount}</span>
+                ) : (
+                  <span className="nav-pill-badge">{docCount}</span>
+                )
+              ) : null
+            }
           >
             <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Documents</span>
-            {activeView === 'documents' && (
-              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-            )}
-            <span className="haven-rail-icon-box">
-              <FolderOpen size={18} strokeWidth={1.65} />
-              {docCount > 0 && !railExpanded && (
-                <span className="haven-rail-count" aria-hidden="true">{docCount}</span>
-              )}
-            </span>
-            {railExpanded && docCount > 0 && <span className="nav-pill-badge">{docCount}</span>}
-          </button>
+          </DoodleButton>
 
-          <button
-            type="button"
-            className={`haven-rail-item sidebar-nav-item ${activeView === 'chat' ? 'active' : ''}`}
+          <DoodleButton
+            active={activeView === 'chat'}
+            icon={MessageSquareText}
+            className={cn(
+              'haven-rail-item sidebar-nav-item',
+              activeView === 'chat' && 'active',
+              !railExpanded && 'w-11 justify-center px-0',
+              railExpanded && 'w-full justify-start',
+            )}
             onClick={() => handleSelectNav('chat')}
             aria-label="AI Chat"
             title="AI Chat & Evidence Explorer"
             aria-current={activeView === 'chat' ? 'page' : undefined}
           >
-            {activeView === 'chat' && (
-              <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-            )}
-            <span className="haven-rail-icon-box">
-              <MessageSquareText size={18} strokeWidth={1.65} />
-            </span>
             <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>AI Chat</span>
-          </button>
+          </DoodleButton>
 
           <div className="haven-rail-popover-wrap" ref={studioWrapperRef}>
-            <button
-              type="button"
-              className={`haven-rail-item ${isStudioActive ? 'active' : ''}`}
+            <DoodleButton
+              active={isStudioActive}
+              icon={GraduationCap}
+              className={cn(
+                'haven-rail-item',
+                isStudioActive && 'active',
+                !railExpanded && 'w-11 justify-center px-0',
+                railExpanded && 'w-full justify-start',
+              )}
               onClick={() => {
                 setInsightsOpen(false);
                 setStudioOpen((o) => !o);
@@ -345,25 +370,14 @@ export default function FloatingNav({
               title="Learning Studio modules"
               aria-expanded={studioOpen}
               aria-haspopup="menu"
+              badge={railExpanded ? <ChevronRight size={14} className="haven-rail-chev ml-auto" /> : null}
             >
-              {isStudioActive && (
-                <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-              )}
-              <span className="haven-rail-icon-box">
-                <GraduationCap size={18} strokeWidth={1.65} />
-              </span>
-              {railExpanded && (
-                <>
-                  <span className="haven-rail-label">Learning Studio</span>
-                  <ChevronRight size={14} className="haven-rail-chev" />
-                </>
-              )}
-            </button>
+              {railExpanded && <span className="haven-rail-label">Learning Studio</span>}
+            </DoodleButton>
 
             {studioOpen && (
               <div className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Learning Studio modules">
-                <span className="retro-glass-bevel" aria-hidden="true" />
-                <div className="haven-menu-caption">Learning Studio</div>
+                <div className="haven-menu-caption font-sketch text-sm">Learning Studio</div>
                 {studioItems.map((item, sIdx) => {
                   const Icon = item.icon;
                   const active =
@@ -380,7 +394,7 @@ export default function FloatingNav({
                       onClick={() => navigateStudioItem(item)}
                     >
                       <span className={`dropdown-accent-dot dot-${item.accent}`} aria-hidden="true">
-                        <Icon size={14} strokeWidth={1.6} />
+                        <Icon size={14} strokeWidth={2} />
                       </span>
                       <span>{item.label}</span>
                     </button>
@@ -391,9 +405,15 @@ export default function FloatingNav({
           </div>
 
           <div className="haven-rail-popover-wrap" ref={insightsWrapperRef}>
-            <button
-              type="button"
-              className={`haven-rail-item ${isInsightsActive ? 'active' : ''}`}
+            <DoodleButton
+              active={isInsightsActive}
+              icon={BarChart3}
+              className={cn(
+                'haven-rail-item',
+                isInsightsActive && 'active',
+                !railExpanded && 'w-11 justify-center px-0',
+                railExpanded && 'w-full justify-start',
+              )}
               onClick={() => {
                 setStudioOpen(false);
                 setInsightsOpen((o) => !o);
@@ -402,25 +422,14 @@ export default function FloatingNav({
               title="Insights, Analytics & RAG Eval"
               aria-expanded={insightsOpen}
               aria-haspopup="menu"
+              badge={railExpanded ? <ChevronRight size={14} className="haven-rail-chev ml-auto" /> : null}
             >
-              {isInsightsActive && (
-                <MotionNavIndicator layoutId="haven-rail-active" className="haven-rail-active-pill" />
-              )}
-              <span className="haven-rail-icon-box">
-                <BarChart3 size={18} strokeWidth={1.65} />
-              </span>
-              {railExpanded && (
-                <>
-                  <span className="haven-rail-label">Insights</span>
-                  <ChevronRight size={14} className="haven-rail-chev" />
-                </>
-              )}
-            </button>
+              {railExpanded && <span className="haven-rail-label">Insights</span>}
+            </DoodleButton>
 
             {insightsOpen && (
               <div className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop" role="menu" aria-label="Insights modules">
-                <span className="retro-glass-bevel" aria-hidden="true" />
-                <div className="haven-menu-caption">Insights &amp; Telemetry</div>
+                <div className="haven-menu-caption font-sketch text-sm">Insights &amp; Telemetry</div>
                 {insightsItems.map((item) => {
                   const Icon = item.icon;
                   const active = activeView === item.id;
@@ -435,7 +444,7 @@ export default function FloatingNav({
                         onSelectView(item.id);
                       }}
                     >
-                      <Icon size={15} strokeWidth={1.6} />
+                      <Icon size={15} strokeWidth={2} />
                       <span>{item.label}</span>
                     </button>
                   );
@@ -552,11 +561,16 @@ export default function FloatingNav({
                 />
                 <datalist id="groq-model-suggestions">
                   <option value={defaultModelId} />
-                  {availableModels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label || m.id}
-                    </option>
-                  ))}
+                  {availableModels.map((m) => {
+                    const modelVal = typeof m === 'string' ? m : m?.id;
+                    const modelLabel = typeof m === 'string' ? m : (m?.label || m?.id);
+                    if (!modelVal || modelVal === defaultModelId) return null;
+                    return (
+                      <option key={modelVal} value={modelVal}>
+                        {modelLabel}
+                      </option>
+                    );
+                  })}
                 </datalist>
                 <div className="popover-actions">
                   <button
@@ -566,9 +580,9 @@ export default function FloatingNav({
                   >
                     Default
                   </button>
-                  <GlassButton type="submit" size="sm">
+                  <PaperGlassButton type="submit" variant="primary" size="sm">
                     Apply
-                  </GlassButton>
+                  </PaperGlassButton>
                 </div>
               </form>
             )}
@@ -639,13 +653,13 @@ export default function FloatingNav({
 
           <button
             type="button"
-            className="retro-toolbar-brand-btn"
+            className="retro-toolbar-brand-btn flex items-center gap-2"
             onClick={() => handleSelectNav('studio_hub')}
             title="Open Studio Hub"
             aria-label="Open Studio Hub"
           >
-            <span aria-hidden="true">
-              <StudioLearningLogo size={26} showWordmark />
+            <span aria-hidden="true" className="font-[Fredoka] text-lg font-bold tracking-tight text-black dark:text-white">
+              workshop<span className="text-[#FF7918]">.</span>
             </span>
           </button>
 
@@ -739,7 +753,7 @@ export default function FloatingNav({
               <div className="retro-live-search-wrap" ref={searchWrapRef}>
                 <div className="haven-search-capsule retro-glass-search">
                   <span className="haven-search-circle-btn retro-search-icon-inline" aria-hidden="true">
-                    <Search size={14} />
+                    <Search size={15} strokeWidth={2.5} />
                   </span>
                   <input
                     type="search"
@@ -807,7 +821,6 @@ export default function FloatingNav({
                     aria-label="Quick search results"
                     data-testid="toolbar-search-results"
                   >
-                    <span className="retro-glass-bevel" aria-hidden="true" />
                     {filteredResults.length === 0 ? (
                       <div className="retro-search-empty">No matches for &ldquo;{searchQuery}&rdquo;</div>
                     ) : (
@@ -864,10 +877,11 @@ export default function FloatingNav({
             data-testid="toolbar-upload-btn"
           />
 
-          <GlassButton
+          <PaperGlassButton
             type="button"
             size="sm"
-            className="topbar-paste-btn"
+            variant="secondary"
+            className="topbar-paste-btn retro-glass-btn btn-sm"
             onClick={onOpenPasteModal}
             disabled={isUploading}
             icon={<ClipboardPaste size={14} />}
@@ -875,7 +889,7 @@ export default function FloatingNav({
             title="Paste workshop notes"
           >
             <span className="hide-compact-label">Paste Notes</span>
-          </GlassButton>
+          </PaperGlassButton>
 
           {authUser && (
             <span className="haven-user-chip retro-glass-chip hide-compact" title={authUser.email}>

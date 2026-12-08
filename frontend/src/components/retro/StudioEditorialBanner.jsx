@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
-import LayeredIllustration, { RetroStripedSunset } from './LayeredIllustration';
-import { LiquidGlassSurface, LiquidWaveEdge } from './LiquidGlass';
+import LayeredIllustration from './LayeredIllustration';
+import { HybridCard, Sticker } from '../ui/PaperGlass';
+import { Sparkles } from 'lucide-react';
 import { useMotionPreferences } from '../motion/MotionEngine';
 
 const IS_TEST_ENV =
@@ -10,12 +11,10 @@ const IS_TEST_ENV =
 const LazyStudioHeroScene3D = lazy(() => import('./StudioHeroScene3D'));
 
 /**
- * Optical Liquid Glass Max Editorial Studio Banner.
- * Features:
- *  - Pointer-lit translucent LiquidGlassSurface hero plane (#FFF9EF / #FDFBF7 or smoked dark glass)
- *  - Interactive Three.js MeshPhysicalMaterial + GLSL OpticalLiquidPlane scene (with static fallback)
- *  - Space Grotesk Variable kinetic display headline with zero distortion on text nodes
- *  - Flowing LiquidWaveEdge optical meniscus crest + specular droplet horizon
+ * Uilora Paper Glass StudioHero Banner.
+ * Features HybridCard translucent white/pastel surface, 3px black border, hard 6px offset shadow,
+ * Fredoka display title, Gochi Hand handwritten sub-label accent, and draggable Paper Glass Sticker.
+ * Automatically simplifies when `compact` after generation results appear.
  */
 export default function StudioEditorialBanner({
   titlePrimary,
@@ -29,32 +28,37 @@ export default function StudioEditorialBanner({
 }) {
   const { allowHeroWebGL, reducedMotion } = useMotionPreferences();
   const useWebGLHero = !compact && allowHeroWebGL && !reducedMotion && !IS_TEST_ENV;
-  const isDark =
-    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
 
   const fallbackArtwork = (
     <LayeredIllustration variant={illustration} compact={compact} />
   );
 
   return (
-    <LiquidGlassSurface
+    <HybridCard
       as="header"
-      variant="hero"
-      className={`retro-studio-banner ${compact ? 'retro-studio-banner--compact' : 'retro-hero-liquid-enter'} ${className}`.trim()}
+      interactive={false}
+      delay={0.04}
+      className={`retro-studio-banner pg-studio-hero ${compact ? 'retro-studio-banner--compact' : ''} ${className}`.trim()}
       data-testid={dataTestId}
     >
-      {/* Subtle static optical warmth mist (pointer-events: none) */}
-      <div className="retro-banner-grain" aria-hidden="true" />
+      {!compact && (
+        <Sticker
+          className="h-9 px-3 bg-[#F472B6] text-black font-[Fredoka] text-xs font-bold -top-1 right-6"
+          rotate={8}
+        >
+          <Sparkles className="w-3.5 h-3.5 mr-1 fill-[#FACC15] text-black" />
+          <span>STUDIO</span>
+        </Sticker>
+      )}
 
-      {/* Optical Sunset & Interactive 3D Liquid Glass / SVG Artwork */}
+      {/* Dimensional Paper Glass SVG / Optional Three.js Sculpture */}
       <div className="retro-banner-visuals" aria-hidden="true">
-        <RetroStripedSunset className="retro-banner-sunset" />
         {useWebGLHero ? (
           <Suspense fallback={fallbackArtwork}>
             <LazyStudioHeroScene3D
               variant={illustration}
               fallback={fallbackArtwork}
-              minHeight={176}
+              minHeight={156}
             />
           </Suspense>
         ) : (
@@ -62,7 +66,7 @@ export default function StudioEditorialBanner({
         )}
       </div>
 
-      {/* Sharp Display Headline (Never filtered or warped) */}
+      {/* Sharp Fredoka Display Headline */}
       <div className="retro-banner-content">
         <div className="retro-banner-head-row">
           <h1 className="retro-banner-title">
@@ -73,7 +77,7 @@ export default function StudioEditorialBanner({
               <span className="retro-title-navy">{titlePrimary}</span>
               {titleAccent && (
                 <>
-                  <br />
+                  {' '}
                   <span className="retro-title-orange">{titleAccent}</span>
                 </>
               )}
@@ -81,22 +85,12 @@ export default function StudioEditorialBanner({
           </h1>
           {action && <div className="retro-banner-action">{action}</div>}
         </div>
+        {description && (
+          <p className={`mt-2 max-w-2xl text-sm md:text-base font-medium text-slate-700 dark:text-slate-200 ${!compact ? 'font-sketch text-lg' : ''}`}>
+            {description}
+          </p>
+        )}
       </div>
-
-      {/* Optical Meniscus Wave Crest Matching Reference Liquid Horizon */}
-      <LiquidWaveEdge
-        position="bottom"
-        dark={isDark}
-        subtle={compact}
-        className="retro-banner-meniscus-edge"
-      />
-
-      {/* Deep Horizon Band with Crisp Optical Summary */}
-      {description && (
-        <div className="retro-banner-sub-bar">
-          <p className="retro-banner-desc">{description}</p>
-        </div>
-      )}
-    </LiquidGlassSurface>
+    </HybridCard>
   );
 }

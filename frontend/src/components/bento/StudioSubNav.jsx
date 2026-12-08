@@ -12,7 +12,8 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
-import { MotionNavIndicator } from '../motion/MotionEngine';
+import { cn } from '../../lib/utils';
+import { DoodleButton } from '../ui/PaperGlass';
 
 /**
  * Learning Studio Navigation Sidebar matching the supplied Retro reference screenshots:
@@ -62,10 +63,15 @@ export default function StudioSubNav({
               : activeView === tab.id;
 
           return (
-            <button
+            <DoodleButton
               key={tab.id}
-              type="button"
-              className={`studio-subpill retro-studio-nav-item ${active ? 'active is-motion-indicated' : ''}`}
+              active={active}
+              icon={Icon}
+              className={cn(
+                'studio-subpill retro-studio-nav-item',
+                active && 'active',
+                collapsed ? 'w-10 justify-center px-0' : 'w-full justify-start',
+              )}
               onClick={() => {
                 if (isTutor || isNotes) {
                   onSelectStudioTab?.(tab.id);
@@ -76,17 +82,8 @@ export default function StudioSubNav({
               aria-current={active ? 'page' : undefined}
               title={tab.label}
             >
-              {active && (
-                <MotionNavIndicator
-                  layoutId="studio-subnav-pill"
-                  className="studio-subpill-indicator retro-nav-active-shape"
-                />
-              )}
-              <span className="retro-nav-icon-box" aria-hidden="true">
-                <Icon size={17} strokeWidth={1.65} />
-              </span>
               {!collapsed && <span className="nav-pill-content">{tab.label}</span>}
-            </button>
+            </DoodleButton>
           );
         })}
       </div>

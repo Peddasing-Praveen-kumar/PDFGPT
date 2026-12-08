@@ -1,60 +1,39 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMotionPreferences } from './MotionPreferences';
 
 /**
- * Layer 1 — LiquidEnvironment (Dimensional Architectural Studio Backdrop).
- * Provides rich warm champagne, warm taupe, amber sun, architectural pillars, and
- * monumental relief display typography behind translucent Liquid Glass surfaces so
- * backdrop-filter blur, transmission, and optical liquid waves remain distinctly visible.
- * Pointer parallax operates cleanly via CSS variables (--env-x, --env-y) on RAF.
+ * Layer 1 — Uilora Paper Glass Dotted Environment & Blurred Color Blobs.
+ * Preserves exact dotted paper pattern (radial-gradient #cbd5e1 2px / 30px),
+ * blue upper-left blob, pink lower-right blob, and subtle Workshop AI orange highlight.
+ * Automatically pauses animations when tab is hidden, reduced-motion is preferred, or graphics mode is Essential.
  */
-export function LiquidEnvironment() {
+export function PaperGlassEnvironment() {
   const { effectiveMode, reducedMotion } = useMotionPreferences();
-  const backdropRef = useRef(null);
-  const rafRef = useRef(0);
-  const animated = effectiveMode !== 'essential' && !reducedMotion;
+  const [tabHidden, setTabHidden] = useState(() =>
+    typeof document !== 'undefined' ? Boolean(document.hidden) : false,
+  );
 
   useEffect(() => {
-    if (!animated || typeof window === 'undefined') return undefined;
-    const onMove = (e) => {
-      if (rafRef.current) return;
-      const x = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 28;
-      const y = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 18;
-      rafRef.current = window.requestAnimationFrame(() => {
-        rafRef.current = 0;
-        if (backdropRef.current) {
-          backdropRef.current.style.setProperty('--env-x', `${x.toFixed(1)}px`);
-          backdropRef.current.style.setProperty('--env-y', `${y.toFixed(1)}px`);
-        }
-      });
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
-    };
-  }, [animated]);
+    if (typeof document === 'undefined') return undefined;
+    const onVis = () => setTabHidden(Boolean(document.hidden));
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  const animateBlobs = effectiveMode !== 'essential' && !reducedMotion && !tabHidden;
 
   return (
     <div
-      ref={backdropRef}
-      className={`ember-ambient-backdrop liquid-environment ${!animated ? 'static' : ''}`.trim()}
-      data-testid="liquid-environment"
+      className={`ember-ambient-backdrop pg-environment bg-dots ${!animateBlobs ? 'is-paused' : ''}`.trim()}
+      data-testid="paper-glass-environment"
       aria-hidden="true"
     >
-      {/* Dimensional Architectural Studio Silhouettes & Refraction Depth Curves */}
-      <div className="env-architectural-grid" />
-      <div className="env-warm-sun-orb" />
-      <div className="env-amber-caustic-orb" />
-      <div className="env-navy-depth-shelf" />
-
-      {/* Monumental Background Relief Type (seen refracted behind lower translucent glass panels) */}
-      <div className="env-relief-typography">
-        <span>WORKSHOP</span>
-        <span className="env-relief-accent">STUDIO</span>
-      </div>
+      {/* Uilora Glass Source Environmental Blobs (non-interactive) */}
+      <div className={`pg-blob pg-blob--blue ${animateBlobs ? 'pg-blob-pulse' : ''}`} />
+      <div className={`pg-blob pg-blob--pink ${animateBlobs ? 'pg-blob-pulse-delayed' : ''}`} />
+      <div className="pg-blob pg-blob--orange" />
     </div>
   );
 }
 
-export default LiquidEnvironment;
+export default PaperGlassEnvironment;

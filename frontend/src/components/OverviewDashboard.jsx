@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { fetchAnalytics } from '../api';
 import { MotionCard, MotionNumber, MotionText } from './motion/MotionEngine';
-import { GlassButton } from './retro/LiquidGlass';
+import { HybridCard, PaperGlassButton, Sticker } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import ProgressRing from './spatial/ProgressRing';
 import WeeklyActivityChart from './spatial/WeeklyActivityChart';
@@ -146,27 +146,33 @@ export default function OverviewDashboard({
                     : 'Workshop Overview'}
               </MotionText>
             </h1>
-            <p className="overview-greeting-sub">Master every workshop.</p>
+            <p className="overview-greeting-sub font-sketch text-lg text-slate-500 relative inline-block">
+              Master every workshop.
+              <svg className="w-full h-2.5 text-[#60A5FA] opacity-75 block -mt-0.5" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 5 Q 60 10 120 5" stroke="currentColor" strokeWidth="3" fill="none" />
+              </svg>
+            </p>
           </div>
 
           <div className="greeting-actions-bar">
             {activeDoc ? (
-              <span className="pill-subtle mono-num" title={`Indexed from ${activeDoc.filename}`}>
+              <span className="pill-subtle mono-num rounded-xl border-2 border-black bg-[#FEFCE8] px-3 py-1 font-bold text-black shadow-[2px_2px_0px_#000]" title={`Indexed from ${activeDoc.filename}`}>
                 {activeDoc.passage_count} passages indexed
                 {activeDoc.uploaded_at ? ` · ${formatDocDate(activeDoc.uploaded_at)}` : ''}
               </span>
             ) : (
-              <span className="pill-subtle">No handout indexed</span>
+              <span className="pill-subtle rounded-xl border-2 border-black bg-white/80 px-3 py-1 font-bold">No handout indexed</span>
             )}
-            <GlassButton
+            <PaperGlassButton
               type="button"
               size="sm"
+              variant="secondary"
               data-testid="overview-open-explorer"
               icon={<Compass size={14} />}
               onClick={() => onNavigate('explorer')}
             >
               3D Knowledge Explorer
-            </GlassButton>
+            </PaperGlassButton>
           </div>
         </header>
 
@@ -281,11 +287,20 @@ export default function OverviewDashboard({
           </MotionCard>
         </section>
 
-        {/* Row 2: Dedicated Continue Learning / Recommended Next Action Banner */}
-        <section
+        {/* Row 2: Dedicated Continue Learning / Recommended Next Action Banner (HybridCard) */}
+        <HybridCard
+          as="section"
+          interactive={false}
+          delay={0.14}
+          tint={weakTopic || adaptiveAction || latestRecovery ? 'orange' : 'yellow'}
           className={`haven-card haven-continue-strip ${(weakTopic || adaptiveAction || latestRecovery) ? 'ember-spotlight-card' : 'haven-continue-empty'}`}
           aria-label="Continue learning and recommended action"
         >
+          {(weakTopic || adaptiveAction || latestRecovery) && (
+            <Sticker className="h-6 px-2.5 -top-1 right-6 bg-[#FEFCE8] text-black font-[Fredoka] text-[11px] font-bold" rotate={6}>
+              NEXT STEP
+            </Sticker>
+          )}
           <div className="haven-continue-copy">
             <span className="haven-tag-quiet">
               {weakTopic || adaptiveAction
@@ -346,13 +361,14 @@ export default function OverviewDashboard({
                   icon={<ArrowUpRight size={14} />}
                   onClick={() => onNavigate('recovery')}
                 />
-                <GlassButton
+                <PaperGlassButton
                   type="button"
                   size="sm"
+                  variant="secondary"
                   onClick={() => onNavigate('chat')}
                 >
                   <span>Open AI Chat</span>
-                </GlassButton>
+                </PaperGlassButton>
               </>
             ) : (
               <>
@@ -364,15 +380,14 @@ export default function OverviewDashboard({
                   onClick={onTriggerUpload}
                 />
                 {onOpenPasteModal && (
-                  <GlassButton type="button" size="sm" onClick={onOpenPasteModal}>
-                    <ClipboardPaste size={14} />
+                  <PaperGlassButton type="button" size="sm" variant="secondary" icon={<ClipboardPaste size={14} />} onClick={onOpenPasteModal}>
                     <span>Paste Notes</span>
-                  </GlassButton>
+                  </PaperGlassButton>
                 )}
               </>
             )}
           </div>
-        </section>
+        </HybridCard>
 
         {/* Row 3: Learning Activity Bar Chart (~62%) + Progress / Source Readiness (~38%) */}
         <div className="haven-charts-grid">
@@ -435,9 +450,9 @@ export default function OverviewDashboard({
                     hoverLabel="Open Roadmap"
                     onClick={() => onNavigate('recovery')}
                   />
-                  <GlassButton size="sm" onClick={() => onNavigate('quiz')}>
+                  <PaperGlassButton size="sm" variant="yellow" onClick={() => onNavigate('quiz')}>
                     Practice Quiz
-                  </GlassButton>
+                  </PaperGlassButton>
                 </div>
               </div>
             ) : (

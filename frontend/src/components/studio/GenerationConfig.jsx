@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Minus, Plus, SlidersHorizontal, Square } from 'lucide-react';
+import { HybridCard } from '../ui/PaperGlass';
 
 const PREF_PREFIX = 'workshop_studio_prefs_v8_';
 
@@ -58,8 +59,7 @@ export default function GenerationConfig({
   const estSecs = estBatches <= 1 ? '~3–6s' : `~${estBatches * 4}–${estBatches * 7}s`;
 
   return (
-    <div className="generation-studio-panel retro-glass retro-glass--config" data-testid="generation-studio-panel">
-      <span className="retro-glass-bevel" aria-hidden="true" />
+    <HybridCard as="div" interactive={false} delay={0.05} className="generation-studio-panel retro-glass retro-glass--config" data-testid="generation-studio-panel">
       {/* Mode / Exam Switcher */}
       {modeTabs && (
         <div className="gen-mode-row" role="group" aria-label={modeTabs.label}>
@@ -305,6 +305,6 @@ export default function GenerationConfig({
           )}
         </div>
       )}
-    </div>
+    </HybridCard>
   );
 }

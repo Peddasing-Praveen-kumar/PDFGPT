@@ -1,0 +1,1313 @@
+/* ==========================================================================
+   WORKSHOP AI — UILORA PAPER GLASS MAX STYLESHEET
+   Strict scope: body:not(.archive-active) so /explorer remains untouched.
+   Combines authentic Uilora Paper Glass (Neo-Brutalism + Glassmorphism + Playful Editorial)
+   with Tailwind v4 utilities (no Preflight reset) and Unslop spatial discipline.
+   ========================================================================== */
+
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  body:not(.archive-active) {
+    background-color: var(--pg-paper, #f0f4f8) !important;
+    color: var(--text-primary, #0f172a) !important;
+    font-family: 'Fredoka', 'Geist Variable', sans-serif;
+    overflow-x: clip;
+  }
+}
+
+.font-sketch {
+  font-family: 'Gochi Hand', cursive !important;
+}
+
+.bg-dots {
+  background-color: var(--pg-paper, #f0f4f8);
+  background-image: radial-gradient(var(--pg-dot, #cbd5e1) 2px, transparent 2px);
+  background-size: 30px 30px;
+}
+
+@keyframes scribble {
+  0% { transform: skewX(0deg) scaleY(1); }
+  50% { transform: skewX(-5deg) scaleY(1.08); }
+  100% { transform: skewX(0deg) scaleY(1); }
+}
+
+@keyframes pgBlobPulse {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50% { transform: scale(1.06); opacity: 0.94; }
+}
+
+/* --------------------------------------------------------------------------
+   Layer 1 — Dotted Paper Glass Environment & Blobs (Non-Interactive)
+   -------------------------------------------------------------------------- */
+.pg-environment.ember-ambient-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  background-color: #f0f4f8 !important;
+  background-image: radial-gradient(#cbd5e1 2px, transparent 2px) !important;
+  background-size: 30px 30px !important;
+}
+
+[data-theme='dark'] .pg-environment.ember-ambient-backdrop {
+  background-color: #0f172a !important;
+  background-image: radial-gradient(#1e293b 2px, transparent 2px) !important;
+  background-size: 30px 30px !important;
+}
+
+.pg-blob {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(100px);
+}
+
+.pg-blob--blue {
+  top: -12%;
+  left: -8%;
+  width: 580px;
+  height: 580px;
+  background: rgba(96, 165, 250, 0.24);
+}
+
+.pg-blob--pink {
+  bottom: -14%;
+  right: -8%;
+  width: 580px;
+  height: 580px;
+  background: rgba(244, 114, 182, 0.22);
+}
+
+.pg-blob--orange {
+  top: 12%;
+  right: 16%;
+  width: 340px;
+  height: 340px;
+  background: rgba(255, 121, 24, 0.10);
+}
+
+.pg-blob-pulse {
+  animation: pgBlobPulse 7s ease-in-out infinite;
+}
+
+.pg-blob-pulse-delayed {
+  animation: pgBlobPulse 7s ease-in-out 1.4s infinite;
+}
+
+.pg-environment.is-paused .pg-blob,
+[data-graphics='essential'] .pg-blob {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-blob {
+    animation: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Layer 2 — Typography Rules (Fredoka UI + Gochi Hand Accents + Geist AI Prose)
+   -------------------------------------------------------------------------- */
+body:not(.archive-active) h1:not(.archive-headline),
+body:not(.archive-active) h2:not(.archive-headline),
+body:not(.archive-active) h3:not(.archive-headline),
+body:not(.archive-active) .overview-greeting-title,
+body:not(.archive-active) .retro-banner-title,
+body:not(.archive-active) .retro-login-display,
+body:not(.archive-active) .haven-page-header h1,
+body:not(.archive-active) .stat-tile-value,
+body:not(.archive-active) .kpi-value,
+body:not(.archive-active) .haven-rail-label,
+body:not(.archive-active) .retro-studio-nav-item,
+body:not(.archive-active) button,
+body:not(.archive-active) .field-label {
+  font-family: 'Fredoka', 'Geist Variable', sans-serif !important;
+}
+
+/* Keep long AI answers crisp & readable per Section 8 */
+body:not(.archive-active) .msg-assistant,
+body:not(.archive-active) .msg-assistant .md-body,
+body:not(.archive-active) .msg-assistant p,
+body:not(.archive-active) .msg-assistant li,
+body:not(.archive-active) .study-notes-content,
+body:not(.archive-active) .indexed-passage-item p {
+  font-family: var(--font-sans) !important;
+}
+
+body:not(.archive-active) code,
+body:not(.archive-active) pre,
+body:not(.archive-active) .mono-num {
+  font-family: var(--font-mono) !important;
+}
+
+/* Hide legacy fluid/chamfer elements when Paper Glass active */
+body:not(.archive-active) .retro-glass-bevel,
+body:not(.archive-active) .retro-glass-glare,
+body:not(.archive-active) .liquid-wave-edge-svg,
+body:not(.archive-active) .env-architectural-grid,
+body:not(.archive-active) .env-warm-sun-orb,
+body:not(.archive-active) .env-amber-caustic-orb,
+body:not(.archive-active) .env-navy-depth-shelf,
+body:not(.archive-active) .env-relief-typography {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Layer 3 — Paper Glass App Shell & Floating Neo-Brutalist Navigation Sidebar
+   -------------------------------------------------------------------------- */
+.periwinkle-outer-canvas {
+  background: transparent !important;
+  padding: 16px 20px !important;
+  min-height: 100dvh !important;
+}
+
+.creative-app-shell {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  max-width: 1580px !important;
+  gap: 18px !important;
+  overflow: visible !important;
+}
+
+/* Floating Left Paper Glass Sidebar (adapted 256-288px expanded / sleek compact mode) */
+.haven-rail-col.ember-graphite-rail {
+  width: 78px !important;
+  padding: 0 !important;
+  border-right: none !important;
+  gap: 12px !important;
+  z-index: 90 !important;
+}
+
+.haven-rail-col.ember-graphite-rail.expanded {
+  width: 268px !important;
+}
+
+.pg-sidebar-card,
+.haven-rail-col.ember-graphite-rail .haven-vertical-rail,
+.haven-rail-col.ember-graphite-rail .haven-rail-footer,
+.haven-rail-col.ember-graphite-rail .haven-rail-brand-row {
+  background: rgba(255, 255, 255, 0.84) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(135%) !important;
+  backdrop-filter: blur(28px) saturate(135%) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 26px !important;
+  box-shadow: 5px 5px 0px #000000 !important;
+}
+
+.haven-rail-col.ember-graphite-rail:not(.expanded) .haven-rail-brand-row {
+  padding: 8px 6px !important;
+  min-height: 0 !important;
+  gap: 6px !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.haven-rail-col.ember-graphite-rail:not(.expanded) .haven-vertical-rail,
+.haven-rail-col.ember-graphite-rail:not(.expanded) .haven-rail-footer {
+  padding: 8px 6px !important;
+  align-items: center !important;
+}
+
+.haven-rail-col.ember-graphite-rail:not(.expanded) .haven-rail-item {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  justify-content: center !important;
+  position: relative;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-expand-btn {
+  background: #ffffff !important;
+  border: 2px solid #000000 !important;
+  color: #000000 !important;
+  border-radius: 10px !important;
+  width: 32px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 2px 2px 0px #000000 !important;
+}
+
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-expand-btn {
+  background: #1e293b !important;
+  border-color: rgba(248, 250, 252, 0.45) !important;
+  color: #f8fafc !important;
+  box-shadow: 2px 2px 0px #020617 !important;
+}
+
+.haven-rail-col.ember-graphite-rail:not(.expanded) .haven-rail-count {
+  position: absolute !important;
+  top: 2px !important;
+  right: 2px !important;
+  min-width: 17px !important;
+  height: 17px !important;
+  font-size: 10px !important;
+  line-height: 13px !important;
+  padding: 0 4px !important;
+  border-radius: 9999px !important;
+}
+
+.haven-rail-col.ember-graphite-rail.expanded .haven-vertical-rail,
+.haven-rail-col.ember-graphite-rail.expanded .haven-rail-footer {
+  border-radius: 30px !important;
+}
+
+[data-theme='dark'] .pg-sidebar-card,
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-vertical-rail,
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-footer,
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-brand-row {
+  background: rgba(15, 23, 42, 0.84) !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  box-shadow: 5px 5px 0px #020617 !important;
+  color: #f8fafc !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item {
+  border-radius: 16px !important;
+  border: 2.5px solid transparent !important;
+  color: #334155 !important;
+  font-weight: 700 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item:hover {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(0, 0, 0, 0.16) !important;
+  color: #000000 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active,
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active:hover {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 2.5px solid #000000 !important;
+  box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.22) !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-item.active svg {
+  color: #facc15 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-active-pill {
+  background: #000000 !important;
+  border-radius: 14px !important;
+}
+
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-item.active,
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-item.active:hover {
+  background: #ff7918 !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+[data-theme='dark'] .haven-rail-col.ember-graphite-rail .haven-rail-item.active svg {
+  color: #000000 !important;
+}
+
+.haven-rail-col.ember-graphite-rail .haven-rail-count {
+  background: #f472b6 !important;
+  color: #000000 !important;
+  border: 2px solid #000000 !important;
+  box-shadow: 1.5px 1.5px 0px #000000;
+}
+
+/* Studio Secondary Sidebar Card */
+.studio-subnav.retro-studio-sidebar {
+  background: rgba(255, 255, 255, 0.78) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 26px !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+[data-theme='dark'] .studio-subnav.retro-studio-sidebar {
+  background: rgba(15, 23, 42, 0.84) !important;
+  border-color: rgba(248, 250, 252, 0.32) !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+.retro-studio-nav-item.studio-subpill {
+  border-radius: 14px !important;
+  border: 2.5px solid transparent !important;
+  font-weight: 700 !important;
+}
+
+.retro-studio-nav-item.studio-subpill.active {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-color: #000000 !important;
+  box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.25) !important;
+}
+
+.retro-studio-nav-item.studio-subpill.active svg {
+  color: #facc15 !important;
+}
+
+[data-theme='dark'] .retro-studio-nav-item.studio-subpill.active {
+  background: #ff7918 !important;
+  color: #000000 !important;
+}
+
+/* --------------------------------------------------------------------------
+   Layer 4 — Unified Paper Glass StudioToolbar & Recessed Animated Search
+   -------------------------------------------------------------------------- */
+.haven-top-utility.retro-studio-toolbar {
+  background: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 24px !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+  margin: 0 0 8px !important;
+  padding: 10px 16px !important;
+  min-height: 60px;
+}
+
+[data-theme='dark'] .haven-top-utility.retro-studio-toolbar {
+  background: rgba(15, 23, 42, 0.84) !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+/* Original Uilora Search Bar: recessed white translucent, border-transparent -> black + 4px shadow on focus */
+.retro-live-search-wrap {
+  width: 236px !important;
+  flex: 0 0 236px !important;
+}
+
+.haven-search-capsule.retro-glass-search {
+  height: 40px !important;
+  background: rgba(255, 255, 255, 0.65) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 3px solid rgba(0, 0, 0, 0.14) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+  padding: 0 10px !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease !important;
+}
+
+.haven-search-capsule.retro-glass-search:focus-within {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: #000000 !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+[data-theme='dark'] .haven-search-capsule.retro-glass-search {
+  background: rgba(30, 41, 59, 0.72) !important;
+  border-color: rgba(248, 250, 252, 0.22) !important;
+}
+
+[data-theme='dark'] .haven-search-capsule.retro-glass-search:focus-within {
+  background: rgba(30, 41, 59, 0.96) !important;
+  border-color: #facc15 !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+.retro-search-live-input {
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 600 !important;
+}
+
+/* Status Pill + Secondary Paper Glass Buttons */
+.retro-status-pill,
+.retro-glass-btn {
+  border: 2.5px solid #000000 !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: 3px 3px 0px #000000 !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700 !important;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease !important;
+}
+
+.retro-glass-btn:hover:not(:disabled) {
+  background: #fefce8 !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+.retro-glass-btn:active:not(:disabled) {
+  transform: translate(2px, 2px) scale(0.97) !important;
+  box-shadow: none !important;
+}
+
+[data-theme='dark'] .retro-status-pill,
+[data-theme='dark'] .retro-glass-btn {
+  background: #1e293b !important;
+  border-color: rgba(248, 250, 252, 0.36) !important;
+  color: #f8fafc !important;
+  box-shadow: 3px 3px 0px #020617 !important;
+}
+
+[data-theme='dark'] .retro-glass-btn:hover:not(:disabled) {
+  background: #334155 !important;
+}
+
+.retro-glass-icon-btn,
+.icon-pill-btn {
+  border: 2.5px solid #000000 !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: 2px 2px 0px #000000 !important;
+}
+
+[data-theme='dark'] .retro-glass-icon-btn,
+[data-theme='dark'] .icon-pill-btn {
+  background: #1e293b !important;
+  border-color: rgba(248, 250, 252, 0.32) !important;
+  color: #f8fafc !important;
+  box-shadow: 2px 2px 0px #020617 !important;
+}
+
+/* Preserve Uiverse Sharp-Stingray LiquidWaveButton with Crisp Neo-Brutalist Black Frame */
+.lwb-shell {
+  border: 3px solid #000000 !important;
+  border-radius: 16px !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+  padding: 0 !important;
+}
+
+.lwb-btn {
+  background: #ff7918 !important;
+  color: #000000 !important;
+  border: none !important;
+  border-radius: 13px !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700 !important;
+}
+
+.lwb-label-initial,
+.lwb-label-hover {
+  color: #000000 !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700 !important;
+}
+
+.lwb-wave-backdrop {
+  opacity: 0.16 !important;
+}
+
+.lwb-wave-foreground {
+  opacity: 0.28 !important;
+}
+
+.lwb-shell:active:not(.is-disabled) {
+  transform: translate(2px, 2px) scale(0.97) !important;
+  box-shadow: 1px 1px 0px #000000 !important;
+}
+
+[data-theme='dark'] .lwb-shell {
+  border-color: #f8fafc !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+/* --------------------------------------------------------------------------
+   Layer 5 — Paper Glass Cards, HybridCard Surfaces & Neo-Brutalist Modals
+   -------------------------------------------------------------------------- */
+.haven-stat-card,
+.haven-card,
+.chart-card,
+.bento-card,
+.generation-studio-panel.retro-glass--config,
+.doc-item-card,
+.doc-preview-col,
+.quiz-runner-card,
+.quiz-results-card,
+.quiz-result-card,
+.quiz-q-card,
+.study-notes-sheet,
+.diag-card,
+.adaptive-action-card,
+.docs-drop-bento,
+.retro-studio-hub-card,
+.empty-bento-card {
+  background: rgba(255, 255, 255, 0.72) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  backdrop-filter: blur(22px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 24px !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+[data-theme='dark'] .haven-stat-card,
+[data-theme='dark'] .haven-card,
+[data-theme='dark'] .chart-card,
+[data-theme='dark'] .bento-card,
+[data-theme='dark'] .generation-studio-panel.retro-glass--config,
+[data-theme='dark'] .doc-item-card,
+[data-theme='dark'] .doc-preview-col,
+[data-theme='dark'] .quiz-runner-card,
+[data-theme='dark'] .quiz-results-card,
+[data-theme='dark'] .quiz-result-card,
+[data-theme='dark'] .quiz-q-card,
+[data-theme='dark'] .study-notes-sheet,
+[data-theme='dark'] .diag-card,
+[data-theme='dark'] .adaptive-action-card,
+[data-theme='dark'] .docs-drop-bento,
+[data-theme='dark'] .retro-studio-hub-card,
+[data-theme='dark'] .empty-bento-card {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(248, 250, 252, 0.32) !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+/* Soft Uilora pastel accents on KPI tiles */
+.haven-kpi-row .haven-stat-card:nth-child(1) { background: rgba(239, 246, 255, 0.88) !important; }
+.haven-kpi-row .haven-stat-card:nth-child(2) { background: rgba(253, 242, 248, 0.88) !important; }
+.haven-kpi-row .haven-stat-card:nth-child(3) { background: rgba(254, 252, 232, 0.90) !important; }
+.haven-kpi-row .haven-stat-card:nth-child(4) { background: rgba(255, 247, 237, 0.90) !important; }
+
+[data-theme='dark'] .haven-kpi-row .haven-stat-card:nth-child(n) {
+  background: rgba(30, 41, 59, 0.82) !important;
+}
+
+.haven-stat-card:hover,
+.retro-studio-hub-card:hover {
+  transform: translateY(-4px) rotate(0.4deg);
+  box-shadow: 6px 6px 0px #000000 !important;
+}
+
+.retro-glass--menu,
+.retro-glass--dialog,
+.cmd-palette-card.retro-glass-menu,
+.modal-card.retro-glass-dialog,
+.haven-rail-menu.retro-glass,
+.haven-settings-popover.retro-glass,
+.haven-model-popover.retro-glass,
+.retro-live-search-panel.retro-glass {
+  background: rgba(255, 255, 255, 0.92) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 24px !important;
+  box-shadow: 6px 6px 0px #000000 !important;
+  color: #000000 !important;
+}
+
+[data-theme='dark'] .retro-glass--menu,
+[data-theme='dark'] .retro-glass--dialog,
+[data-theme='dark'] .cmd-palette-card.retro-glass-menu,
+[data-theme='dark'] .modal-card.retro-glass-dialog,
+[data-theme='dark'] .haven-rail-menu.retro-glass,
+[data-theme='dark'] .haven-settings-popover.retro-glass,
+[data-theme='dark'] .haven-model-popover.retro-glass,
+[data-theme='dark'] .retro-live-search-panel.retro-glass {
+  background: rgba(15, 23, 42, 0.94) !important;
+  border-color: rgba(248, 250, 252, 0.36) !important;
+  box-shadow: 6px 6px 0px #020617 !important;
+  color: #f8fafc !important;
+}
+
+/* Studio Hero Editorial Card in Paper Glass */
+.retro-studio-banner {
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.88) 0%, rgba(255, 237, 213, 0.78) 55%, rgba(254, 242, 248, 0.78) 100%) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  backdrop-filter: blur(22px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 28px !important;
+  box-shadow: 6px 6px 0px #000000 !important;
+}
+
+[data-theme='dark'] .retro-studio-banner {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.88) 100%) !important;
+  border-color: rgba(248, 250, 252, 0.35) !important;
+  box-shadow: 6px 6px 0px #020617 !important;
+}
+
+.retro-banner-footer {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-top: 3px solid #000000 !important;
+}
+
+[data-theme='dark'] .retro-banner-footer {
+  background: #020617 !important;
+  border-top-color: rgba(248, 250, 252, 0.25) !important;
+}
+
+.retro-title-navy {
+  color: #000000 !important;
+}
+
+[data-theme='dark'] .retro-title-navy {
+  color: #ffffff !important;
+}
+
+.retro-title-orange,
+.retro-accent-orange {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: #ff7918 !important;
+}
+
+/* Inputs, Selects & Chip Toggles in Paper Glass */
+input.text-input,
+textarea.textarea-input,
+textarea.omega-text-input,
+select.text-input,
+select.select-compact,
+select.compact-select,
+.gen-exact-num {
+  border: 2.5px solid #000000 !important;
+  border-radius: 16px !important;
+  background-color: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 2px 2px 0px #000000 !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 600 !important;
+}
+
+input.text-input:focus,
+textarea.textarea-input:focus,
+select.text-input:focus {
+  background-color: #ffffff !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+[data-theme='dark'] input.text-input,
+[data-theme='dark'] textarea.textarea-input,
+[data-theme='dark'] textarea.omega-text-input,
+[data-theme='dark'] select.text-input,
+[data-theme='dark'] select.select-compact,
+[data-theme='dark'] select.compact-select,
+[data-theme='dark'] .gen-exact-num {
+  background-color: rgba(30, 41, 59, 0.88) !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  color: #f8fafc !important;
+  box-shadow: 2px 2px 0px #020617 !important;
+}
+
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 2.5px solid #000000 !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  box-shadow: 2px 2px 0px #000000 !important;
+  padding: 0 12px !important;
+}
+
+.search-input-wrap input.text-input,
+.chat-filter-bar input.text-input {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding-left: 2px !important;
+}
+
+[data-theme='dark'] .search-input-wrap {
+  background: rgba(30, 41, 59, 0.9) !important;
+  border-color: rgba(248, 250, 252, 0.36) !important;
+  box-shadow: 2px 2px 0px #020617 !important;
+}
+
+.chip-toggle,
+.doc-scope-pill,
+.gen-preset-pill,
+.quiz-option-item,
+.quiz-nav-chip {
+  border: 2.5px solid #000000 !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: 2px 2px 0px #000000 !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700 !important;
+}
+
+.chip-toggle.active,
+.doc-scope-pill.selected,
+.gen-preset-pill.active,
+.quiz-option-item.selected,
+.quiz-nav-chip.answered {
+  background: #000000 !important;
+  color: #ffffff !important;
+  box-shadow: 3px 3px 0px rgba(255, 121, 24, 0.85) !important;
+}
+
+[data-theme='dark'] .chip-toggle,
+[data-theme='dark'] .doc-scope-pill,
+[data-theme='dark'] .gen-preset-pill,
+[data-theme='dark'] .quiz-option-item,
+[data-theme='dark'] .quiz-nav-chip {
+  background: #1e293b !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .chip-toggle.active,
+[data-theme='dark'] .doc-scope-pill.selected,
+[data-theme='dark'] .gen-preset-pill.active,
+[data-theme='dark'] .quiz-option-item.selected,
+[data-theme='dark'] .quiz-nav-chip.answered {
+  background: #ff7918 !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+}
+
+/* --------------------------------------------------------------------------
+   Layer 6 — Reconstructed Paper Glass AI Chatbot + Evidence Toolbar
+   -------------------------------------------------------------------------- */
+.chat-sources-rail.retro-glass-rail-surface {
+  background: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  backdrop-filter: blur(22px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 26px !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+[data-theme='dark'] .chat-sources-rail.retro-glass-rail-surface {
+  background: rgba(15, 23, 42, 0.82) !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+.chat-toolbar {
+  background: rgba(255, 255, 255, 0.84) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 22px !important;
+  box-shadow: 3px 3px 0px #000000 !important;
+  margin-bottom: 10px !important;
+  padding: 10px 14px !important;
+}
+
+[data-theme='dark'] .chat-toolbar {
+  background: rgba(15, 23, 42, 0.86) !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  box-shadow: 3px 3px 0px #020617 !important;
+}
+
+.messages-scroll {
+  background: rgba(255, 255, 255, 0.68) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  backdrop-filter: blur(18px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 26px !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+  padding: 16px 20px !important;
+}
+
+[data-theme='dark'] .messages-scroll {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(248, 250, 252, 0.32) !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+.msg-user {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 3px solid #000000 !important;
+  border-radius: 20px 20px 6px 20px !important;
+  box-shadow: 4px 4px 0px rgba(255, 121, 24, 0.9) !important;
+}
+
+[data-theme='dark'] .msg-user {
+  background: #ff7918 !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+  box-shadow: 4px 4px 0px #020617 !important;
+}
+
+.inline-citation-btn {
+  border: 2px solid #000000 !important;
+  background: #fef08a !important;
+  color: #000000 !important;
+  border-radius: 8px !important;
+  box-shadow: 1.5px 1.5px 0px #000000;
+}
+
+.inline-citation-btn:hover,
+.inline-citation-btn.selected {
+  background: #ff7918 !important;
+  color: #000000 !important;
+}
+
+.composer-box.retro-glass--composer {
+  background: rgba(255, 255, 255, 0.86) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  backdrop-filter: blur(22px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 24px !important;
+  box-shadow: 5px 5px 0px #000000 !important;
+}
+
+[data-theme='dark'] .composer-box.retro-glass--composer {
+  background: rgba(15, 23, 42, 0.9) !important;
+  border-color: rgba(248, 250, 252, 0.36) !important;
+  box-shadow: 5px 5px 0px #020617 !important;
+}
+
+.source-panel-expanded.retro-glass--evidence,
+.source-panel-collapsed.retro-glass--rail {
+  background: rgba(255, 255, 255, 0.8) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  backdrop-filter: blur(22px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 26px !important;
+  box-shadow: 5px 5px 0px #000000 !important;
+}
+
+[data-theme='dark'] .source-panel-expanded.retro-glass--evidence,
+[data-theme='dark'] .source-panel-collapsed.retro-glass--rail {
+  background: rgba(15, 23, 42, 0.86) !important;
+  border-color: rgba(248, 250, 252, 0.34) !important;
+  box-shadow: 5px 5px 0px #020617 !important;
+}
+
+.source-panel-expanded .source-tabs,
+.source-panel-collapsed {
+  border-color: #000000;
+}
+
+.source-panel-expanded .source-tab.active {
+  background: #000000 !important;
+  color: #facc15 !important;
+  border-color: #000000 !important;
+}
+
+.source-cited-card.highlighted,
+.indexed-passage-item.highlighted,
+[data-citation-active='true'] {
+  background: rgba(254, 240, 138, 0.45) !important;
+  border-left: 4px solid #ff7918 !important;
+}
+
+[data-theme='dark'] [data-citation-active='true'] {
+  background: rgba(255, 121, 24, 0.22) !important;
+  border-left: 4px solid #facc15 !important;
+}
+
+[data-theme='dark'] blockquote.source-quote,
+[data-theme='dark'] .source-quote {
+  background: rgba(30, 41, 59, 0.92) !important;
+  color: #f8fafc !important;
+  border: 2px solid rgba(250, 204, 21, 0.65) !important;
+}
+
+[data-theme='dark'] .haven-continue-strip {
+  background: linear-gradient(135deg, rgba(255, 121, 24, 0.24), rgba(15, 23, 42, 0.90)) !important;
+}
+
+[data-theme='dark'] .haven-continue-strip,
+[data-theme='dark'] .haven-continue-strip h2,
+[data-theme='dark'] .haven-continue-strip h3,
+[data-theme='dark'] .haven-continue-strip p {
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .btn-pill-secondary,
+[data-theme='dark'] .pill-subtle,
+[data-theme='dark'] .status-pill {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border: 2px solid rgba(248, 250, 252, 0.34) !important;
+}
+
+[data-theme='dark'] .gen-select-grid,
+[data-theme='dark'] .gen-selects-grid {
+  background: rgba(30, 41, 59, 0.72) !important;
+  border-color: rgba(248, 250, 252, 0.22) !important;
+}
+
+.pg-time-toggle button.is-active,
+.pg-time-toggle button[aria-pressed='true'] {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] .pg-time-toggle button.is-active,
+[data-theme='dark'] .pg-time-toggle button[aria-pressed='true'] {
+  background: #ff7918 !important;
+  color: #000000 !important;
+}
+
+/* --------------------------------------------------------------------------
+   Layer 7 — Login Stage & Essential / Mobile Parity
+   -------------------------------------------------------------------------- */
+.retro-login-shell {
+  background: rgba(255, 255, 255, 0.76) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+  border: 3px solid #000000 !important;
+  border-radius: 32px !important;
+  box-shadow: 8px 8px 0px #000000 !important;
+}
+
+[data-theme='dark'] .retro-login-shell {
+  background: rgba(15, 23, 42, 0.88) !important;
+  border-color: rgba(248, 250, 252, 0.38) !important;
+  box-shadow: 8px 8px 0px #020617 !important;
+}
+
+[data-graphics='essential'] .haven-top-utility.retro-studio-toolbar,
+[data-graphics='essential'] .haven-rail-col .haven-vertical-rail,
+[data-graphics='essential'] .haven-stat-card,
+[data-graphics='essential'] .chart-card,
+[data-graphics='essential'] .composer-box.retro-glass--composer,
+[data-graphics='essential'] .source-panel,
+[data-graphics='essential'] .pg-hybrid-card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--paper) !important;
+}
+
+/* Responsive Toolbar & Fixed Paper Glass Mobile Drawer */
+.mobile-drawer-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 220 !important;
+  background: rgba(15, 23, 42, 0.45) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  backdrop-filter: blur(6px) !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+}
+
+.haven-mobile-drawer-pg,
+.mobile-nav-drawer,
+.mobile-drawer {
+  position: relative !important;
+  width: min(310px, 86vw) !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  padding: 18px 16px !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+  border-right: 3px solid #000000 !important;
+  box-shadow: 6px 0px 0px #000000 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+
+.mobile-drawer .drawer-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 9px 12px !important;
+  border-radius: 14px !important;
+  border: 2px solid transparent !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 0.92rem !important;
+  color: #0f172a !important;
+  text-align: left !important;
+  background: transparent !important;
+}
+
+.mobile-drawer .drawer-item.active {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-color: #000000 !important;
+  box-shadow: 3px 3px 0px rgba(255, 121, 24, 0.9) !important;
+}
+
+.mobile-drawer .drawer-item.active svg {
+  color: #facc15 !important;
+}
+
+[data-theme='dark'] .mobile-nav-drawer,
+[data-theme='dark'] .mobile-drawer {
+  background: rgba(15, 23, 42, 0.96) !important;
+  border-right-color: rgba(248, 250, 252, 0.36) !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .mobile-drawer .drawer-item {
+  color: #e2e8f0 !important;
+}
+
+@media (max-width: 767px) {
+  .periwinkle-outer-canvas {
+    padding: 8px !important;
+  }
+  .haven-top-utility.retro-studio-toolbar {
+    margin: 0 0 8px !important;
+    padding: 8px 10px !important;
+  }
+  .retro-live-search-wrap {
+    flex: 1 1 82px !important;
+    width: auto !important;
+    max-width: 152px !important;
+    min-width: 72px !important;
+  }
+  .retro-banner-content,
+  .retro-studio-banner--compact .retro-banner-content {
+    max-width: 100% !important;
+    padding: 14px 16px !important;
+  }
+  .retro-banner-title {
+    font-size: clamp(1.32rem, 6.2vw, 1.9rem) !important;
+    line-height: 1.05 !important;
+    overflow-wrap: break-word !important;
+  }
+  .haven-mobile-bottom-nav {
+    border: 3px solid #000000 !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 4px 4px 0px #000000 !important;
+  }
+}
+
+/* Preserve Knowledge Explorer (/explorer) 100% Isolated */
+body.archive-active {
+  background-color: #faf4ec !important;
+  background-image: none !important;
+  font-family: var(--sans) !important;
+}
+
+/* ==========================================================================
+   Uilora Paper Glass — Structural Polish & Responsive Safeguards
+   ========================================================================== */
+
+.overview-reconstructed .overview-greeting-title,
+.overview-reconstructed .motion-text-mask-inner,
+.overview-reconstructed .haven-stat-card,
+.overview-reconstructed .haven-stagger {
+  opacity: 1 !important;
+  clip-path: none !important;
+}
+
+/* Weekly Activity Chart Bars in Paper Glass Ink + Blue/Orange Pastel */
+.haven-bar-fill {
+  border: 2.5px solid #000000 !important;
+  box-shadow: 2px 0 0 #000000;
+  border-radius: 10px 10px 4px 4px !important;
+}
+
+.haven-bar-fill.sage {
+  background: #60a5fa !important;
+}
+
+.haven-bar-fill.active,
+.haven-bar-fill.active.striped {
+  background: #ff7918 !important;
+}
+
+.haven-bar-fill.empty {
+  background: rgba(203, 213, 225, 0.55) !important;
+  border-color: rgba(0, 0, 0, 0.35) !important;
+  box-shadow: none;
+}
+
+[data-theme='dark'] .haven-bar-fill {
+  border-color: rgba(248, 250, 252, 0.45) !important;
+}
+
+/* Popover Position & Settings Active Pills */
+.haven-rail-menu.retro-glass,
+.haven-settings-popover.retro-glass,
+.haven-model-popover.retro-glass,
+.retro-live-search-panel.retro-glass {
+  position: absolute !important;
+  z-index: 140 !important;
+}
+
+.haven-settings-popover.retro-glass {
+  width: 286px !important;
+  padding: 14px !important;
+}
+
+.haven-settings-popover .quality-tiers-row {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.haven-settings-popover .quality-tier-btn {
+  padding: 5px 2px !important;
+  font-size: 0.66rem !important;
+  min-width: 0 !important;
+}
+
+.haven-settings-popover button.active,
+.haven-settings-popover button[aria-pressed='true'] {
+  background: #000000 !important;
+  color: #facc15 !important;
+  border-color: #000000 !important;
+}
+
+.haven-settings-popover button.active small,
+.haven-settings-popover button[aria-pressed='true'] small {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+[data-theme='dark'] .haven-settings-popover button.active,
+[data-theme='dark'] .haven-settings-popover button[aria-pressed='true'] {
+  background: #ff7918 !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+}
+
+[data-theme='dark'] .haven-settings-popover button.active small,
+[data-theme='dark'] .haven-settings-popover button[aria-pressed='true'] small {
+  color: #000000 !important;
+}
+
+.mobile-drawer-head .workshop-wordmark,
+.workshop-wordmark {
+  color: var(--text-primary, #0f172a) !important;
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700 !important;
+}
+
+.mobile-drawer-head .workshop-wordmark {
+  display: inline-block !important;
+}
+
+[data-theme='dark'] .mobile-drawer-head .workshop-wordmark,
+[data-theme='dark'] .workshop-wordmark {
+  color: #f8fafc !important;
+}
+
+.generation-studio-panel .pill-subtle,
+.gen-estimate-pill,
+.gen-batch-pill {
+  white-space: nowrap !important;
+}
+
+@media (max-width: 400px) {
+  .gen-estimate-pill {
+    font-size: 0.7rem !important;
+    padding: 3px 8px !important;
+  }
+}
+
+/* Single Right-Aligned Chevron on Select Controls */
+select.text-input,
+select.select-compact,
+select.compact-select {
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 14px 14px !important;
+}
+
+/* Documents Dropzone SVG Containment */
+.docs-drop-bento > .retro-glass-bevel {
+  display: none !important;
+}
+
+.docs-drop-art {
+  width: 88px !important;
+  height: 68px !important;
+  flex: 0 0 88px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+
+.docs-drop-art .retro-3d-art {
+  width: 88px !important;
+  height: 68px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.docs-drop-art svg {
+  width: 88px !important;
+  height: 68px !important;
+  max-width: 100% !important;
+  display: block !important;
+}
+
+/* Chat Rail Action Buttons */
+.rail-upload-actions .lwb-shell,
+.rail-upload-actions .retro-glass-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.rail-upload-actions .lwb-btn,
+.rail-upload-actions .retro-glass-btn {
+  width: 100% !important;
+  justify-content: center;
+  padding: 0 6px !important;
+  font-size: 0.78rem !important;
+  gap: 4px !important;
+}
+
+.chat-reading-column {
+  padding-bottom: 64px !important;
+}
+
+.jump-latest-btn {
+  right: 22px;
+  bottom: calc(100% + 12px);
+  z-index: 20;
+  border: 2.5px solid #000000 !important;
+  background: #facc15 !important;
+  color: #000000 !important;
+  box-shadow: 3px 3px 0px #000000 !important;
+}
+
+@media (max-width: 1023px) {
+  .source-panel.source-panel-expanded {
+    display: flex !important;
+    position: fixed !important;
+    top: 76px;
+    right: 12px;
+    bottom: 74px;
+    width: min(370px, calc(100vw - 24px)) !important;
+    z-index: 68;
+    box-shadow: 6px 6px 0px #000000 !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .haven-top-utility.retro-studio-toolbar {
+    margin: 0 0 8px !important;
+    padding: 6px 10px !important;
+    gap: 6px !important;
+  }
+  .haven-utility-left {
+    flex: 0 0 auto !important;
+    gap: 6px !important;
+  }
+  .haven-utility-right {
+    flex: 1 1 auto !important;
+    justify-content: flex-end !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+  }
+  .retro-live-search-wrap {
+    flex: 1 1 82px !important;
+    width: auto !important;
+    max-width: 152px !important;
+    min-width: 72px !important;
+  }
+  .haven-search-capsule.retro-glass-search {
+    min-width: 0 !important;
+    width: 100% !important;
+    gap: 4px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .retro-toolbar-brand-btn,
+  .haven-top-utility .status-pill {
+    display: none !important;
+  }
+}

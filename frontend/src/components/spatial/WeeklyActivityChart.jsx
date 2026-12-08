@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMotionPreferences } from './MotionPreferences';
+import { HybridCard } from '../ui/PaperGlass';
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -81,11 +82,11 @@ export default function WeeklyActivityChart({
   }, [documents, analytics]);
 
   return (
-    <section className="haven-card haven-chart-card" aria-label="Learning activity chart">
+    <HybridCard as="section" interactive={false} delay={0.1} className="haven-card haven-chart-card" aria-label="Learning activity chart">
       <div className="haven-card-head">
         <div>
           <h2>Learning activity</h2>
-          <p className="haven-card-sub">
+          <p className="haven-card-sub font-sketch text-base">
             {totalEvents > 0
               ? `Weekly study activity across ${totalEvents} recorded item${totalEvents === 1 ? '' : 's'}`
               : 'Your weekly study performance (populates from uploads, chats, quizzes & plans)'}
@@ -147,12 +148,12 @@ export default function WeeklyActivityChart({
                     )}
                   </div>
                 </div>
-                <span className={`haven-bar-day ${isActive ? 'active' : ''}`}>{b.day}</span>
+                <span className={`haven-bar-day font-sketch text-sm ${isActive ? 'active font-bold text-black' : ''}`}>{b.day}</span>
               </div>
             );
           })}
         </div>
       </div>
-    </section>
+    </HybridCard>
   );
 }

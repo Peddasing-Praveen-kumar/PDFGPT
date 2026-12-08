@@ -9,6 +9,7 @@ import {
   Layers,
 } from 'lucide-react';
 import SourceCard from './SourceCard';
+import { PaperGlassEvidenceToolbar } from './ui/PaperGlass';
 
 const PASSAGE_PREVIEW_LIMIT = 190;
 const PASSAGES_PAGE_SIZE = 25;
@@ -115,12 +116,12 @@ export default function SourcePanel({
 
   if (collapsed) {
     return (
-      <aside
+      <PaperGlassEvidenceToolbar
+        collapsed
         className="source-panel source-panel-collapsed retro-glass retro-glass--rail"
         aria-label="Cited passage viewer"
         data-testid="source-panel"
       >
-        <span className="retro-glass-bevel" aria-hidden="true" />
         <button
           type="button"
           className="icon-pill-btn retro-glass-icon-btn source-expand-btn"
@@ -134,7 +135,7 @@ export default function SourcePanel({
             <span className="source-rail-count mono-num">{answerCitations.length}</span>
           )}
         </button>
-      </aside>
+      </PaperGlassEvidenceToolbar>
     );
   }
 
@@ -157,12 +158,11 @@ export default function SourcePanel({
   const currentTab = hasCitedTab ? activeTab : 'all';
 
   return (
-    <aside
+    <PaperGlassEvidenceToolbar
       className="source-panel source-panel-expanded retro-glass retro-glass--evidence"
       aria-label="Cited passage viewer and learning actions"
       data-testid="source-panel"
     >
-      <span className="retro-glass-bevel" aria-hidden="true" />
       <div className="source-panel-header">
         <div className="source-panel-title">
           <BookOpenCheck size={18} />
@@ -445,6 +445,6 @@ export default function SourcePanel({
           </div>
         )}
       </div>
-    </aside>
+    </PaperGlassEvidenceToolbar>
   );
 }
