@@ -262,6 +262,22 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     expect(onClearError).toHaveBeenCalledTimes(1);
   });
 
+  test('PasteNotesModal does not steal focus from the filename input after opening', async () => {
+    render(
+      <PasteNotesModal
+        isOpen
+        isSubmitting={false}
+        onClose={() => {}}
+        onSubmit={() => {}}
+      />
+    );
+    const titleInput = screen.getByLabelText('Handout Label / Filename');
+    titleInput.focus();
+    expect(document.activeElement).toBe(titleInput);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(document.activeElement).toBe(titleInput);
+  });
+
   test('LoginView omits Forgot Password recovery links and server env vars on auth failure', async () => {
     vi.stubGlobal(
       'fetch',

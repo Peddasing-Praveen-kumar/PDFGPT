@@ -29,7 +29,11 @@ export default function PasteNotesModal({
     if (!isOpen) return undefined;
     openerFocusRef.current = document.activeElement;
     setText('');
-    const timer = setTimeout(() => bodyInputRef.current?.focus(), 20);
+    const timer = setTimeout(() => {
+      if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        bodyInputRef.current?.focus();
+      }
+    }, 20);
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && !isSubmittingRef.current) {
