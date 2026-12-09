@@ -6,6 +6,8 @@ import EvalLabView from '../components/EvalLabView';
 import LoginView from '../components/LoginView';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import PasteNotesModal from '../components/PasteNotesModal';
+import QuizLabView from '../components/QuizLabView';
+import StudioSubNav from '../components/bento/StudioSubNav';
 import { fetchHealth, uploadHandoutFile } from '../api';
 
 function jsonResponse(body, status = 200) {
@@ -363,5 +365,104 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     render(<App />);
     expect(await screen.findByTestId('settings-view', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByTestId('question-input')).not.toBeInTheDocument();
+  });
+
+  test('StudioSubNav renders header collapse toggle and switches cleanly between expanded and collapsed states', () => {
+    const onSelectView = vi.fn();
+    render(
+      <StudioSubNav
+        activeView="quiz"
+        studioSubTab="tutor"
+        onSelectView={onSelectView}
+        onSelectStudioTab={vi.fn()}
+      />
+    );
+    const nav = screen.getByTestId('studio-sidebar-nav');
+    expect(nav.querySelector('.studio-subnav-header')).toBeInTheDocument();
+    expect(nav.querySelector('.studio-subnav-divider')).toBeInTheDocument();
+    expect(screen.getByText('Learning Studio')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse module rail' }));
+    expect(nav).toHaveClass('is-collapsed');
+    expect(screen.queryByText('Learning Studio')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand module rail' }));
+    expect(nav).not.toHaveClass('is-collapsed');
+  });
+
+  test('QuizLabView blocks Enter key premature submit on fill-blank and resets flags/timer on New Quiz', async () => {
+    let submitCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        if (String(url).endsWith('/api/quiz/attempts')) return jsonResponse([]);
+        if (String(url).endsWith('/api/quiz/generate')) {
+          return jsonResponse({
+            quiz_id: 'qz_reg_enter',
+            topic: 'Enter Guard',
+            difficulty: 'intermediate',
+            doc_ids: ['d1'],
+            mode: 'practice',
+            time_limit_minutes: 10,
+            questions: [
+              {
+                question_id: 'q1',
+                question_type: 'fill_blank',
+                topic: 'Norm',
+                difficulty: 'easy',
+                prompt: 'The form eliminating partial dependencies is ____.',
+                options: [],
+              },
+            ],
+          });
+        }
+        if (String(url).endsWith('/api/quiz/submit')) {
+          submitCalls += 1;
+          return jsonResponse({
+            attempt_id: 'att_enter_1',
+            quiz_id: 'qz_reg_enter',
+            topic: 'Enter Guard',
+            score_pct: 100,
+            correct_count: 1,
+            total_count: 1,
+            created_at: '2026-12-09T14:00:00Z',
+            results: [
+              {
+                question_id: 'q1',
+                question_type: 'fill_blank',
+                prompt: 'The form eliminating partial dependencies is ____.',
+                student_answer: '2NF',
+                correct_answer: '2NF',
+                is_correct: true,
+                scoring_method: 'deterministic',
+                score_fraction: 1,
+                explanation: '2NF removes partial dependencies.',
+                feedback: 'Exact fill-in-the-blank answer matched deterministically.',
+                citations: [],
+              },
+            ],
+          });
+        }
+        return jsonResponse({});
+      })
+    );
+
+    render(<QuizLabView activeDoc={{ doc_id: 'd1', filename: 'db.pdf' }} documents={[{ doc_id: 'd1', filename: 'db.pdf' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Generate Quiz/i }));
+
+    const input = await screen.findByPlaceholderText(/Fill in the blank/i);
+    fireEvent.change(input, { target: { value: '2NF' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    expect(submitCalls).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Mark review/i }));
+    expect(screen.getByRole('button', { name: /Flagged/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit Quiz Answers/i }));
+    expect(await screen.findByText('Quiz Result: 100%')).toBeInTheDocument();
+    expect(submitCalls).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^New Quiz$/i }));
+    expect(screen.queryByText('Quiz Result: 100%')).not.toBeInTheDocument();
   });
 });

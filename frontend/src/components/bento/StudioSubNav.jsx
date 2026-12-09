@@ -22,9 +22,23 @@ export default function StudioSubNav({
       aria-label="Learning Studio module switcher"
       data-testid="studio-sidebar-nav"
     >
+      <div className="studio-subnav-header">
+        {!collapsed && <span className="studio-nav-group-label">Learning Studio</span>}
+        <button
+          type="button"
+          className="retro-studio-collapse-btn"
+          onClick={() => setCollapsed((c) => !c)}
+          aria-label={collapsed ? 'Expand module rail' : 'Collapse module rail'}
+          title={collapsed ? 'Expand labels' : 'Collapse sidebar'}
+        >
+          {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+        </button>
+      </div>
+
+      <div className="studio-subnav-divider" aria-hidden="true" />
+
       <div className="retro-studio-sidebar-list">
         <div className="studio-nav-group">
-          {!collapsed && <span className="studio-nav-group-label">Learning Studio</span>}
           {ENABLED_STUDIO_MODULES.map((tab) => {
             const Icon = tab.icon;
             const isStudioSub = tab.view === 'studio';
@@ -40,7 +54,6 @@ export default function StudioSubNav({
                 className={cn(
                   'studio-subpill retro-studio-nav-item',
                   active && 'active',
-                  collapsed ? 'w-10 justify-center px-0' : 'w-full justify-start',
                 )}
                 onClick={() => {
                   if (isStudioSub) {
@@ -58,16 +71,6 @@ export default function StudioSubNav({
           })}
         </div>
       </div>
-
-      <button
-        type="button"
-        className="retro-studio-collapse-btn"
-        onClick={() => setCollapsed((c) => !c)}
-        aria-label={collapsed ? 'Expand module rail' : 'Collapse module rail'}
-        title={collapsed ? 'Expand labels' : 'Collapse sidebar'}
-      >
-        {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-      </button>
     </nav>
   );
 }

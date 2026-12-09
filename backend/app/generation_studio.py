@@ -327,6 +327,27 @@ def _expand_question_types(requested_types: list[str]) -> list[str]:
     return valid or ["mcq", "true_false", "short_answer"]
 
 
+def _resolve_option_choice(ans: str, options: list[str]) -> str:
+    """Resolve exact option text from text variants or letter/index labels (A/B/1/Option C)."""
+    raw = str(ans or "").strip()
+    if not raw or not options:
+        return raw
+    if raw in options:
+        return raw
+    low = raw.lower()
+    exact_ci = next((opt for opt in options if opt.lower() == low), None)
+    if exact_ci is not None:
+        return exact_ci
+    letter_match = re.match(r"^(?:option\s+)?([a-e]|[1-5])(?:[.):\s]+(.*))?$", low)
+    if letter_match:
+        tok = letter_match.group(1)
+        idx_map = {"a": 0, "b": 1, "c": 2, "d": 3, "e": 4, "1": 0, "2": 1, "3": 2, "4": 3, "5": 4}
+        idx = idx_map.get(tok)
+        if idx is not None and idx < len(options):
+            return options[idx]
+    return raw
+
+
 def generate_quiz_batched(
     *,
     settings: Settings,
@@ -458,20 +479,45 @@ def generate_quiz_batched(
                     history_vecs = nv if history_vecs is None else np.vstack([history_vecs, nv])
             seen_stems.add(stem)
 
-            options = [str(o).strip() for o in (item.get("options") or []) if str(o).strip()]
-            if q_type == "true_false" and not options:
-                options = ["True", "False"]
-
+            options = list(dict.fromkeys(str(o).strip() for o in (item.get("options") or []) if str(o).strip()))
             correct_answers_list = [
                 str(a).strip() for a in (item.get("correct_answers") or []) if str(a).strip()
             ]
             correct_ans = str(item.get("correct_answer") or "").strip()
+
+            if q_type == "true_false":
+                options = ["True", "False"]
+                low_tf = correct_ans.lower()
+                if low_tf in ("true", "t", "yes", "a", "1"):
+                    correct_ans = "True"
+                elif low_tf in ("false", "f", "no", "b", "2"):
+                    correct_ans = "False"
+                else:
+                    correct_ans = ""
+            elif q_type == "mcq":
+                if len(options) < 2:
+                    q_type = "short_answer"
+                    options = []
+                else:
+                    correct_ans = _resolve_option_choice(correct_ans, options)
+            elif q_type == "multi_select":
+                if len(options) < 2:
+                    q_type = "short_answer"
+                    options = []
+                else:
+                    if not correct_answers_list and correct_ans:
+                        correct_answers_list = [s.strip() for s in re.split(r"\s*[|;]\s*", correct_ans) if s.strip()]
+                    resolved_multi = list(
+                        dict.fromkeys(_resolve_option_choice(a, options) for a in correct_answers_list if a)
+                    )
+                    correct_answers_list = resolved_multi
+                    if resolved_multi:
+                        correct_ans = " | ".join(resolved_multi)
+
             if not correct_ans and correct_answers_list:
                 correct_ans = " | ".join(correct_answers_list)
             if not correct_ans:
                 continue
-            if q_type == "multi_select" and not correct_answers_list:
-                correct_answers_list = [s.strip() for s in re.split(r"\s*[|;]\s*", correct_ans) if s.strip()]
 
             explanation = str(item.get("explanation") or "").strip() if include_explanations else ""
             raw_cites = item.get("cited_passage_ids")

@@ -508,3 +508,80 @@ def test_extended_recovery_tutor_mindmap_notes_and_legacy_defaults():
     )
     assert chat_res.status_code == 200
     assert chat_res.json()["grounded"] is True
+
+
+def test_batched_quiz_resolves_letter_mcq_multi_select_and_true_false_variants():
+    def letter_handler(request: httpx.Request) -> httpx.Response:
+        payload = {
+            "questions": [
+                {
+                    "question_type": "mcq",
+                    "topic": "Lab 2",
+                    "difficulty": "medium",
+                    "prompt": "Which CSV file is required?",
+                    "options": ["notes.txt", "results.csv", "draft.md", "log.txt"],
+                    "correct_answer": "B",
+                    "explanation": "B is results.csv.",
+                    "cited_passage_ids": ["P1"],
+                },
+                {
+                    "question_type": "multi_select",
+                    "topic": "Metrics",
+                    "difficulty": "medium",
+                    "prompt": "Select the regression metrics evaluated in notes:",
+                    "options": ["RMSE", "UDP", "R2", "DNS"],
+                    "correct_answers": ["A", "Option C"],
+                    "correct_answer": "A | C",
+                    "explanation": "RMSE and R2.",
+                    "cited_passage_ids": ["P2"],
+                },
+                {
+                    "question_type": "true_false",
+                    "topic": "Cleaning",
+                    "difficulty": "easy",
+                    "prompt": "df.dropna() removes null rows.",
+                    "options": ["true", "false"],
+                    "correct_answer": "true",
+                    "explanation": "True per Lab 1.",
+                    "cited_passage_ids": ["P1"],
+                },
+            ]
+        }
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(payload)}}]})
+
+    tc, _ = _make_studio_app(letter_handler)
+    ws_headers = {"X-Workspace-Id": "ws_quiz_letters"}
+    _upload_sample_notes(tc, ws_headers)
+
+    gen = tc.post(
+        "/api/quiz/generate",
+        json={
+            "topic": "Letters & Normalized Answers",
+            "question_count": 3,
+            "difficulty": "mixed",
+            "question_types": ["mcq", "multi_select", "true_false"],
+            "mode": "exam",
+        },
+        headers=ws_headers,
+    )
+    assert gen.status_code == 200
+    questions = gen.json()["questions"]
+    ans = {}
+    for q in questions:
+        if q["question_type"] == "mcq":
+            ans[q["question_id"]] = "results.csv"
+        elif q["question_type"] == "multi_select":
+            ans[q["question_id"]] = ["RMSE", "R2"]
+        else:
+            assert q["options"] == ["True", "False"]
+            ans[q["question_id"]] = "True"
+
+    sub = tc.post(
+        "/api/quiz/submit",
+        json={"quiz_id": gen.json()["quiz_id"], "answers": ans},
+        headers=ws_headers,
+    )
+    assert sub.status_code == 200
+    sdata = sub.json()
+    assert sdata["score_pct"] == 100.0
+    assert sdata["correct_count"] == 3

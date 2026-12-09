@@ -30,7 +30,7 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
   const saved = useMemo(
     () =>
       loadStudioPrefs('quiz', {
-        questionCount: 4,
+        questionCount: 5,
         difficulty: 'intermediate',
         language: 'en',
         questionTypes: ['mcq', 'true_false', 'short_answer'],
@@ -306,6 +306,10 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
       }).length
     : 0;
 
+  const answeredPct = quiz?.questions?.length
+    ? Math.round((answeredCount / quiz.questions.length) * 100)
+    : 0;
+
   const formatTimer = (secs) => {
     if (secs === null || secs === undefined) return '';
     const m = Math.floor(secs / 60);
@@ -480,16 +484,23 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                   {quiz.topic} ({quiz.questions.length} questions)
                 </h2>
                 <span className="muted-sm">
-                  Answered {answeredCount} of {quiz.questions.length}
+                  Answered {answeredCount} of {quiz.questions.length} ({answeredPct}%)
                 </span>
               </div>
-              <div className="quiz-progress-track" aria-hidden="true">
+              <div className="quiz-progress-wrap">
                 <div
-                  className="quiz-progress-fill"
-                  style={{
-                    width: `${quiz.questions.length ? Math.round((answeredCount / quiz.questions.length) * 100) : 0}%`,
-                  }}
-                />
+                  className="quiz-progress-track"
+                  role="progressbar"
+                  aria-label="Quiz completion progress"
+                  aria-valuenow={answeredPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="quiz-progress-fill"
+                    style={{ width: `${answeredPct}%` }}
+                  />
+                </div>
               </div>
             </div>
 
@@ -590,6 +601,9 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                       className="text-input"
                       placeholder="Fill in the blank term or value..."
                       value={answers[q.question_id] || ''}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.preventDefault();
+                      }}
                       onChange={(e) =>
                         setAnswers((prev) => ({ ...prev, [q.question_id]: e.target.value }))
                       }
@@ -631,11 +645,12 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
               <div className="quiz-score-ring-wrap">
                 <ProgressRing
                   percentage={result.score_pct}
-                  size={84}
+                  size={96}
                   strokeWidth={9}
                   strokeColor="var(--orange)"
                   trackColor="rgba(255,255,255,0.22)"
                   label="Quiz Score"
+                  sublabel="Score"
                   className="quiz-result-ring"
                 />
                 <div className="quiz-score-copy">
@@ -659,6 +674,8 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                   setResult(null);
                   setQuiz(null);
                   setAnswers({});
+                  setFlaggedIds({});
+                  setSecondsLeft(null);
                   setActiveCitation(null);
                 }}
               >
@@ -690,7 +707,8 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
                   <strong>Your answer:</strong> {r.student_answer || '(blank)'} ·{' '}
                   <strong>Reference:</strong> {r.correct_answer}
                 </p>
-                <p className="muted-sm">{r.explanation} ({r.feedback})</p>
+                {r.explanation && <p className="muted-sm">{r.explanation}</p>}
+                {r.feedback && <p className="muted-sm quiz-res-feedback">{r.feedback}</p>}
                 {r.citations?.length > 0 && (
                   <div className="citation-chips-row">
                     {r.citations.map((cit, cIdx) => (
