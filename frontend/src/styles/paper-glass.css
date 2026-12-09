@@ -514,7 +514,7 @@ body:not(.archive-active) .env-relief-typography {
   color: #000000 !important;
 }
 
-@media (max-width: 1024px) {
+@media (min-width: 768px) and (max-width: 1024px) {
   .studio-subnav.retro-studio-sidebar:not(.is-collapsed) {
     width: 192px !important;
   }
@@ -526,6 +526,7 @@ body:not(.archive-active) .env-relief-typography {
     gap: 10px !important;
   }
   .studio-subnav.retro-studio-sidebar,
+  .studio-subnav.retro-studio-sidebar:not(.is-collapsed),
   .studio-subnav.retro-studio-sidebar.is-collapsed {
     position: static !important;
     width: 100% !important;
