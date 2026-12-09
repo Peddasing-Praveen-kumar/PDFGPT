@@ -19,6 +19,7 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
   afterEach(() => {
     vi.restoreAllMocks();
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   test('renaming a secondary (non-active) document preserves the active document and chat messages', async () => {
@@ -281,5 +282,69 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     expect(errBanner).toHaveTextContent('Invalid email or password.');
     expect(screen.queryByTestId('forgot-password-link')).not.toBeInTheDocument();
     expect(screen.queryByTestId('smtp-config-notice')).not.toBeInTheDocument();
+  });
+
+  test('authenticated active view persists across browser reload without resetting to AI Chat', async () => {
+    const signedInUser = {
+      user_id: 'user_reload_1',
+      email: 'reload@student.edu',
+      full_name: 'Ria Student',
+      default_workspace_id: 'ws_reload_1',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const sUrl = String(url);
+        if (sUrl.endsWith('/api/health')) {
+          return jsonResponse({
+            status: 'ok',
+            groq_key_configured: true,
+            features: { auth_available: true },
+          });
+        }
+        if (sUrl.endsWith('/api/auth/me')) {
+          return jsonResponse({
+            authenticated: true,
+            auth_required: true,
+            user: signedInUser,
+          });
+        }
+        if (sUrl.endsWith('/api/analytics')) {
+          return jsonResponse({
+            documents_count: 1,
+            passages_count: 3,
+            recovery_sessions_count: 0,
+            recovery_completion_pct: 0,
+            quiz_attempts_count: 0,
+            average_quiz_score_pct: null,
+            flashcards_reviewed: 0,
+            flashcards_total: 0,
+            topic_performance: [],
+            weekly_activity: [],
+            adaptive_actions: [],
+            recent_recovery: [],
+          });
+        }
+        return jsonResponse([]);
+      })
+    );
+
+    const { unmount } = render(<App />);
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: /Workspace Settings/i })).toBeInTheDocument();
+        expect(screen.getByText(/Learning Studio/i)).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
+
+    // Navigate to Settings, then simulate full browser reload (unmount + fresh render)
+    fireEvent.click(screen.getByRole('button', { name: /Workspace Settings/i }));
+    expect(await screen.findByTestId('settings-view', {}, { timeout: 5000 })).toBeInTheDocument();
+    unmount();
+
+    render(<App />);
+    expect(await screen.findByTestId('settings-view', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByTestId('question-input')).not.toBeInTheDocument();
   });
 });

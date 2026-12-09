@@ -54,7 +54,7 @@ export function HybridCard({
       animate={{ opacity: 1, y: 0 }}
       transition={
         canAnimate
-          ? { delay: Math.min(delay, 0.35), type: 'spring', stiffness: 200, damping: 20 }
+          ? { delay: Math.min(delay, 0.18), type: 'spring', stiffness: 280, damping: 24 }
           : { duration: 0 }
       }
       whileHover={

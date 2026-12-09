@@ -1808,11 +1808,12 @@ h3 {
 }
 
 .preview-cit-pill {
-  background: var(--border-strong);
+  background: var(--yellow, #fde047);
   color: #111111;
+  border: 1.5px solid #111111;
   padding: 1px 6px;
   border-radius: 6px;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.78rem;
 }
 
@@ -3259,6 +3260,10 @@ h3 {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   gap: 16px;
+}
+
+.recovery-main:only-child {
+  grid-column: 1 / -1;
 }
 
 .sessions-rail {

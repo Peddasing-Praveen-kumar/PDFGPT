@@ -118,52 +118,91 @@ class ViewErrorBoundary extends Component {
   }
 }
 
+const ALLOWED_INITIAL_VIEWS = [
+  'overview',
+  'chat',
+  'documents',
+  'studio_hub',
+  'studio',
+  'quiz',
+  'flashcards',
+  'recovery',
+  'analytics',
+  'settings',
+  'landing',
+  'explorer',
+  'lessons',
+  'research',
+  'eval',
+  'diagnostics',
+];
+const ACTIVE_VIEW_STORAGE_KEY = 'pdfgpt_active_view';
+const AUTH_SESSION_STORAGE_KEY = 'pdfgpt_auth_session';
+const AUTH_REQUIRED_STORAGE_KEY = 'pdfgpt_auth_required';
+
+function readSessionValue(key) {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage?.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSessionValue(key, value) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value === null || value === undefined || value === '') {
+      window.sessionStorage?.removeItem(key);
+    } else {
+      window.sessionStorage?.setItem(key, String(value));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getExplicitUrlView() {
+  if (typeof window === 'undefined') return '';
+  try {
+    const q = new URLSearchParams(window.location.search);
+    return (q.get('view') || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 function AppWorkspace() {
+  const initialUrlViewRef = useRef(getExplicitUrlView());
   const [retiredModuleNotice, setRetiredModuleNotice] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const q = new URLSearchParams(window.location.search);
-        const requested = q.get('view');
-        if (requested && DISABLED_STUDIO_ROUTES.has(requested)) {
-          return 'That module has been removed from this workspace. Choose from the 5 active Learning Studio modules below.';
-        }
-      } catch {
-        // Ignore URL errors
-      }
+    const requested = initialUrlViewRef.current;
+    if (requested && DISABLED_STUDIO_ROUTES.has(requested)) {
+      return 'That module has been removed from this workspace. Choose from the 5 active Learning Studio modules below.';
     }
     return '';
   });
   const [activeView, setActiveView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const q = new URLSearchParams(window.location.search);
-        const requested = q.get('view');
-        if (requested && DISABLED_STUDIO_ROUTES.has(requested)) return 'studio_hub';
-        if (
-          requested &&
-          [
-            'overview',
-            'chat',
-            'documents',
-            'studio_hub',
-            'studio',
-            'quiz',
-            'flashcards',
-            'recovery',
-            'analytics',
-            'settings',
-            'landing',
-            'explorer',
-            'lessons',
-            'research',
-            'eval',
-            'diagnostics',
-          ].includes(requested)
-        ) {
-          return normalizeEnabledRoute(requested);
-        }
-      } catch {
-        // Ignore URL errors
+    const requested = initialUrlViewRef.current;
+    if (requested && DISABLED_STUDIO_ROUTES.has(requested)) return 'studio_hub';
+    if (requested && ALLOWED_INITIAL_VIEWS.includes(requested)) {
+      return normalizeEnabledRoute(requested);
+    }
+    if (
+      readSessionValue(AUTH_REQUIRED_STORAGE_KEY) === '1' &&
+      readSessionValue(AUTH_SESSION_STORAGE_KEY) !== '1'
+    ) {
+      return 'login';
+    }
+    if (
+      readSessionValue(AUTH_SESSION_STORAGE_KEY) === '1' ||
+      readSessionValue('workshop_ai_local_guest') === '1'
+    ) {
+      const storedView = readSessionValue(ACTIVE_VIEW_STORAGE_KEY);
+      if (storedView && ALLOWED_INITIAL_VIEWS.includes(storedView)) {
+        return normalizeEnabledRoute(storedView);
+      }
+      if (readSessionValue(AUTH_SESSION_STORAGE_KEY) === '1') {
+        return 'overview';
       }
     }
     return 'chat';
@@ -188,7 +227,24 @@ function AppWorkspace() {
     demo_accounts: [],
     password_reset_available: true,
   });
-  const [studioSubTab, setStudioSubTab] = useState('tutor');
+  const [studioSubTab, setStudioSubTab] = useState(() => {
+    const saved = readSessionValue('pdfgpt_studio_subtab');
+    return ['tutor', 'notes', 'exam'].includes(saved) ? saved : 'tutor';
+  });
+
+  useEffect(() => {
+    const isSignedOrGuest =
+      Boolean(authUser) ||
+      readSessionValue(AUTH_SESSION_STORAGE_KEY) === '1' ||
+      readSessionValue('workshop_ai_local_guest') === '1';
+    if (!isSignedOrGuest) return;
+    if (activeView && activeView !== 'login') {
+      writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, activeView);
+    }
+    if (studioSubTab) {
+      writeSessionValue('pdfgpt_studio_subtab', studioSubTab);
+    }
+  }, [authUser, activeView, studioSubTab]);
   const [sourceCollapsed, setSourceCollapsed] = useState(false);
   const [postAuthZoom, setPostAuthZoom] = useState(false);
 
@@ -425,15 +481,28 @@ function AppWorkspace() {
                     ? me.password_reset_available
                     : true,
               });
+              writeSessionValue(AUTH_REQUIRED_STORAGE_KEY, me.auth_required ? '1' : '0');
               if (me.authenticated && me.user) {
+                writeSessionValue(AUTH_SESSION_STORAGE_KEY, '1');
                 setAuthUser(me.user);
                 setWorkspaceId(me.user.default_workspace_id);
                 activeWorkspaceKeyRef.current = me.user.default_workspace_id;
                 const refreshedHealth = await fetchHealth().catch(() => data);
                 applyWorkspaceData(refreshedHealth);
-                setActiveView((prev) => (prev === 'login' ? 'overview' : prev));
+                setActiveView((prev) => {
+                  const explicit = initialUrlViewRef.current;
+                  if (explicit) return prev;
+                  const savedView = readSessionValue(ACTIVE_VIEW_STORAGE_KEY);
+                  if (savedView && ALLOWED_INITIAL_VIEWS.includes(savedView)) {
+                    return normalizeEnabledRoute(savedView);
+                  }
+                  if (prev === 'login' || prev === 'chat') return 'overview';
+                  return prev;
+                });
                 return;
               }
+              writeSessionValue(AUTH_SESSION_STORAGE_KEY, '0');
+              writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, '');
               const hasLocalGuest =
                 typeof window !== 'undefined' &&
                 window.sessionStorage?.getItem('workshop_ai_local_guest') === '1';
@@ -495,6 +564,8 @@ function AppWorkspace() {
     } catch {
       // Non-fatal follow-up refresh
     }
+    writeSessionValue(AUTH_SESSION_STORAGE_KEY, '1');
+    writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, 'overview');
     setActiveView('overview');
   };
 
@@ -514,6 +585,7 @@ function AppWorkspace() {
     } catch {
       // Ignore refresh error
     }
+    writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, 'overview');
     setActiveView('overview');
   };
 
@@ -531,6 +603,9 @@ function AppWorkspace() {
         // Ignore storage errors
       }
     }
+    writeSessionValue(AUTH_SESSION_STORAGE_KEY, '0');
+    writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, '');
+    writeSessionValue('pdfgpt_studio_subtab', '');
     setAuthUser(null);
     setMessages([]);
     setSelectedCitation(null);

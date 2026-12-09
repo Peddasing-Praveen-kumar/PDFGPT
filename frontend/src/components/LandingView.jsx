@@ -129,7 +129,7 @@ export default function LandingView({
                 )}
                 <div className="landing-art-caption">
                   <strong>Miss a workshop, not the knowledge.</strong>
-                  <span>Raw handouts map directly to cited answers, 3D active recall, and revision tools.</span>
+                  <span>Raw handouts map directly to cited answers, focused active recall, and revision tools.</span>
                 </div>
               </div>
 
@@ -194,7 +194,7 @@ export default function LandingView({
             <div className="process-tile haven-card">
               <span className="process-step-num haven-step-blue">04</span>
               <h3>Practice</h3>
-              <p>Generate 5–60 min recovery plans, quizzes, SM-2 flashcards, and concept maps.</p>
+              <p>Generate 5–60 min recovery plans, quizzes, SM-2 flashcards, and study sheets.</p>
             </div>
           </div>
         </section>
