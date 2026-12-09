@@ -181,9 +181,9 @@ export function PaperGlassButton({
   };
 
   const sizes = {
-    sm: 'h-9 px-3.5 text-sm rounded-xl border-[2.5px] shadow-[3px_3px_0px_#000]',
-    md: 'h-10 px-4 text-sm rounded-2xl border-[3px] shadow-[3px_3px_0px_#000]',
-    lg: 'h-11 px-5 text-base rounded-2xl border-[3px] shadow-[4px_4px_0px_#000]',
+    sm: 'min-h-9 py-1.5 px-3.5 text-sm rounded-xl border-[2.5px] shadow-[3px_3px_0px_#000]',
+    md: 'min-h-10 py-2 px-4 text-sm rounded-2xl border-[3px] shadow-[3px_3px_0px_#000]',
+    lg: 'min-h-11 py-2 px-5 text-base rounded-2xl border-[3px] shadow-[4px_4px_0px_#000]',
   };
 
   return (
@@ -192,7 +192,7 @@ export function PaperGlassButton({
       whileTap={canAnimate && !rest.disabled ? { scale: 0.96, y: 1 } : undefined}
       whileHover={canAnimate && !rest.disabled ? { y: -1 } : undefined}
       className={cn(
-        'pg-btn inline-flex items-center justify-center gap-2 border-black font-sans font-bold transition-[background-color,box-shadow,transform] active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
+        'pg-btn inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-2 border-black font-sans font-bold transition-[background-color,box-shadow,transform] active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
         sizes[size] || sizes.md,
         variants[variant] || variants.secondary,
         className,
