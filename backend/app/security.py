@@ -128,3 +128,9 @@ class SlidingWindowRateLimiter:
                     "Too many requests in a short time. Please wait a few seconds and try again."
                 )
             q.append(now)
+            if len(self._buckets) > 2048:
+                stale_keys = [
+                    k for k, vals in self._buckets.items() if not vals or vals[-1] < cutoff
+                ]
+                for sk in stale_keys:
+                    del self._buckets[sk]

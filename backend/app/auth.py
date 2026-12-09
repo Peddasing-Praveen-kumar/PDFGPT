@@ -42,15 +42,47 @@ CREATE INDEX IF NOT EXISTS idx_auth_pwd_reset_user
 """
 
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,180}\.[A-Za-z]{2,24}$")
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+# OWASP-compliant Argon2id defaults tuned so simultaneous logins stay safely within
+# a 512 MB container without OOM-killing under concurrency bursts.
+_ARGON2_MEMORY_KIB = max(8192, min(65536, _env_int("AUTH_ARGON2_MEMORY_KIB", 12288)))
+_ARGON2_TIME_COST = max(2, min(6, _env_int("AUTH_ARGON2_TIME_COST", 3)))
+_ARGON2_PARALLELISM = max(1, min(4, _env_int("AUTH_ARGON2_PARALLELISM", 1)))
+_HASH_CONCURRENCY_LIMIT = max(1, min(32, _env_int("AUTH_MAX_CONCURRENT_HASHES", 8)))
+_HASH_SEMAPHORE = threading.BoundedSemaphore(_HASH_CONCURRENCY_LIMIT)
+
 _PASSWORD_HASHER = PasswordHasher(
-    time_cost=2,
-    memory_cost=65536,
-    parallelism=2,
+    time_cost=_ARGON2_TIME_COST,
+    memory_cost=_ARGON2_MEMORY_KIB,
+    parallelism=_ARGON2_PARALLELISM,
     hash_len=32,
     salt_len=16,
 )
+
+
+def _hash_password_bounded(password: str) -> str:
+    with _HASH_SEMAPHORE:
+        return _PASSWORD_HASHER.hash(password)
+
+
+def _verify_password_bounded(pw_hash: str, password: str) -> bool:
+    with _HASH_SEMAPHORE:
+        return _PASSWORD_HASHER.verify(pw_hash, password)
+
+
 # Constant-time fallback hash used to equalize timing when email lookup misses.
-_DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash("Workshop7_TimingGuard_!987654")
+_DUMMY_PASSWORD_HASH = _hash_password_bounded("Workshop7_TimingGuard_!987654")
 
 
 def _utc_now() -> datetime:
@@ -73,16 +105,6 @@ def _env_bool(name: str, default: bool) -> bool:
     if raw is None:
         return default
     return raw.strip().lower() in ("1", "true", "yes", "on")
-
-
-def _env_int(name: str, default: int) -> int:
-    raw = os.getenv(name)
-    if raw is None or not raw.strip():
-        return default
-    try:
-        return int(raw.strip())
-    except ValueError:
-        return default
 
 
 def _hash_session_token(raw_token: str) -> str:
@@ -346,7 +368,7 @@ class AuthService:
                     (email,),
                 ).fetchone()
                 if row is None:
-                    pw_hash = _PASSWORD_HASHER.hash(pw)
+                    pw_hash = _hash_password_bounded(pw)
                     self._conn.execute(
                         """
                         INSERT INTO auth_users (
@@ -401,7 +423,7 @@ class AuthService:
         if not clean_name:
             clean_name = clean_email.split("@", 1)[0].replace(".", " ").title()[:40] or "Student"
 
-        pw_hash = _PASSWORD_HASHER.hash(password)
+        pw_hash = _hash_password_bounded(password)
         user_id = f"usr_{secrets.token_hex(8)}"
         # Isolated fresh private workspace; never inherits existing unassigned documents.
         default_ws = f"ws_u_{secrets.token_hex(6)}"
@@ -443,16 +465,20 @@ class AuthService:
         if not clean_email or not pw:
             raise AuthError(401, "invalid_credentials", "Invalid email or password.")
 
-        with self._lock:
-            row = self._conn.execute(
-                "SELECT * FROM auth_users WHERE email = ?",
-                (clean_email,),
-            ).fetchone()
+        reader_fn = getattr(self._storage, "_read_fetchone", None)
+        if reader_fn is not None:
+            row = reader_fn("SELECT * FROM auth_users WHERE email = ?", (clean_email,))
+        else:
+            with self._lock:
+                row = self._conn.execute(
+                    "SELECT * FROM auth_users WHERE email = ?",
+                    (clean_email,),
+                ).fetchone()
 
         if row is None:
             # Constant-time dummy verify to mitigate email-enumeration timing leaks.
             try:
-                _PASSWORD_HASHER.verify(_DUMMY_PASSWORD_HASH, pw)
+                _verify_password_bounded(_DUMMY_PASSWORD_HASH, pw)
             except (VerifyMismatchError, VerificationError, InvalidHashError):
                 pass
             raise AuthError(401, "invalid_credentials", "Invalid email or password.")
@@ -462,12 +488,12 @@ class AuthService:
             raise AuthError(403, "demo_disabled", "Demo accounts are disabled in this environment.")
 
         try:
-            _PASSWORD_HASHER.verify(row["password_hash"], pw)
+            _verify_password_bounded(row["password_hash"], pw)
         except (VerifyMismatchError, VerificationError, InvalidHashError) as exc:
             raise AuthError(401, "invalid_credentials", "Invalid email or password.") from exc
 
         if _PASSWORD_HASHER.check_needs_rehash(row["password_hash"]):
-            new_hash = _PASSWORD_HASHER.hash(pw)
+            new_hash = _hash_password_bounded(pw)
             with self._lock:
                 self._conn.execute(
                     "UPDATE auth_users SET password_hash = ? WHERE user_id = ?",
@@ -755,7 +781,7 @@ class AuthService:
             )
 
         token_hash = _hash_session_token(tok)
-        new_pw_hash = _PASSWORD_HASHER.hash(new_password)
+        new_pw_hash = _hash_password_bounded(new_password)
         now = _utc_now()
         now_iso = _utc_iso(now)
 

@@ -193,6 +193,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        try:
+            import anyio
+            limiter = anyio.to_thread.current_default_thread_limiter()
+            if limiter.total_tokens < 64:
+                limiter.total_tokens = 64
+        except Exception:
+            pass
         if isinstance(embedder, SentenceTransformerEmbedder) and os.getenv("SKIP_EMBEDDER_WARMUP", "").strip() != "1":
             def _bg_warmup() -> None:
                 try:
@@ -286,9 +293,10 @@ def create_app(
         return validate_workspace_id(x_workspace_id)
 
     def _check_rate_limit(request: Request, bucket: str) -> Optional[JSONResponse]:
-        client_host = request.client.host if request.client else "local"
+        ws_actor = _authorized_workspace_var.get()
+        actor = f"ws:{ws_actor}" if ws_actor else (request.client.host if request.client else "local")
         try:
-            rate_limiter.check(f"{client_host}:{bucket}")
+            rate_limiter.check(f"{actor}:{bucket}")
             return None
         except RateLimitExceededError as exc:
             return _error_response(429, "rate_limited", str(exc))

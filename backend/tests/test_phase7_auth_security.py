@@ -249,3 +249,49 @@ def test_csrf_logout_expiration_and_login_rate_limiting():
         )
         statuses.append(r.status_code)
     assert 429 in statuses
+
+
+def test_concurrent_distinct_user_logins_and_legacy_rehash(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from argon2 import PasswordHasher
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import create_app
+    from app.storage import SQLiteStorage
+    from app.vector_store import ActiveNoteStore
+    from tests.conftest import DeterministicTestEmbedder
+
+    db_path = str(tmp_path / "conc_auth.db")
+    db = SQLiteStorage(db_path)
+    store = ActiveNoteStore(DeterministicTestEmbedder(), max_passage_chars=400, storage=db)
+    app = create_app(settings=get_settings(), store=store, storage=db)
+    client = TestClient(app)
+
+    # Register 20 distinct student accounts
+    creds = []
+    for i in range(20):
+        em = f"student_{i}@uni.edu"
+        pw = f"PassConc!{i:03d}"
+        res = client.post("/api/auth/register", json={"email": em, "password": pw, "display_name": f"Student {i}"})
+        assert res.status_code == 200
+        creds.append((em, pw))
+
+    # Simulate legacy higher-memory hash migration on user 0
+    legacy_hasher = PasswordHasher(time_cost=2, memory_cost=32768, parallelism=1)
+    legacy_hash = legacy_hasher.hash(creds[0][1])
+    db._conn.execute("UPDATE auth_users SET password_hash = ? WHERE email = ?", (legacy_hash, creds[0][0]))
+    db._conn.commit()
+
+    def _login_once(pair):
+        c = TestClient(app)
+        resp = c.post("/api/auth/login", json={"email": pair[0], "password": pair[1]})
+        return resp.status_code
+
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        results = list(pool.map(_login_once, creds))
+
+    assert all(code == 200 for code in results), f"Unexpected login codes: {results}"
+    upgraded = db._conn.execute("SELECT password_hash FROM auth_users WHERE email = ?", (creds[0][0],)).fetchone()
+    assert upgraded is not None and upgraded["password_hash"] != legacy_hash
+    db.close()
