@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://pdfgpt-ljsv.onrender.com/api/:path*"
+      "destination": "https://pdfgpt-1-m1kb.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
