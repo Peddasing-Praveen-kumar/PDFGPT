@@ -40,17 +40,81 @@ class Embedder(Protocol):
 
 
 class SentenceTransformerEmbedder:
-    """Lazy-loading Hugging Face SentenceTransformer wrapper producing L2-normalized float32 vectors."""
+    """Lazy-loading Hugging Face embedder (prefers low-RAM ONNX Runtime, falls back to PyTorch)."""
 
     def __init__(self, model_name: str) -> None:
         self.model_name = model_name
         self._model = None
+        self._onnx_session = None
+        self._onnx_tokenizer = None
+        self._onnx_input_names: set[str] = set()
+        self._backend: Optional[str] = None
         self._load_lock = threading.Lock()
 
+    def _try_load_onnx(self) -> bool:
+        import os
+
+        pref = (os.getenv("EMBEDDING_RUNTIME") or "auto").strip().lower()
+        if pref in ("torch", "pytorch", "sentence-transformers"):
+            return False
+
+        try:
+            from huggingface_hub import hf_hub_download
+            import onnxruntime as ort
+            from tokenizers import Tokenizer
+        except ImportError:
+            return False
+
+        onnx_candidates = (
+            "onnx/model_quint8_avx2.onnx",
+            "onnx/model.onnx",
+        )
+        tok_path: Optional[str] = None
+        onnx_path: Optional[str] = None
+
+        for local_only in (True, False):
+            try:
+                tok_path = hf_hub_download(self.model_name, "tokenizer.json", local_files_only=local_only)
+                for candidate in onnx_candidates:
+                    try:
+                        onnx_path = hf_hub_download(self.model_name, candidate, local_files_only=local_only)
+                        break
+                    except Exception:
+                        continue
+                if tok_path and onnx_path:
+                    break
+            except Exception:
+                if not local_only:
+                    return False
+
+        if not tok_path or not onnx_path:
+            return False
+
+        try:
+            so = ort.SessionOptions()
+            so.intra_op_num_threads = 1
+            so.inter_op_num_threads = 1
+            so.enable_cpu_mem_arena = False
+            so.enable_mem_pattern = False
+            sess = ort.InferenceSession(onnx_path, sess_options=so, providers=["CPUExecutionProvider"])
+            tok = Tokenizer.from_file(tok_path)
+            tok.enable_truncation(max_length=256)
+            tok.enable_padding(pad_id=0, pad_token="[PAD]")
+        except Exception:
+            return False
+
+        self._onnx_session = sess
+        self._onnx_tokenizer = tok
+        self._onnx_input_names = {inp.name for inp in sess.get_inputs()}
+        self._backend = "onnx"
+        return True
+
     def _ensure_loaded(self):
-        if self._model is None:
+        if self._backend is None:
             with self._load_lock:
-                if self._model is None:
+                if self._backend is None:
+                    if self._try_load_onnx():
+                        return self._onnx_session
                     import os
 
                     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -66,13 +130,48 @@ class SentenceTransformerEmbedder:
                         self._model = SentenceTransformer(self.model_name, local_files_only=True)
                     except Exception:
                         self._model = SentenceTransformer(self.model_name)
-        return self._model
+                    self._backend = "torch"
+        return self._onnx_session if self._backend == "onnx" else self._model
 
     def warmup(self) -> None:
         self._ensure_loaded()
 
+    def _encode_onnx(self, texts: list[str]) -> np.ndarray:
+        if not texts:
+            return np.zeros((0, 384), dtype=np.float32)
+
+        assert self._onnx_session is not None
+        assert self._onnx_tokenizer is not None
+        batch_size = 16
+        batches: list[np.ndarray] = []
+        for start in range(0, len(texts), batch_size):
+            batch_texts = texts[start : start + batch_size]
+            encodings = self._onnx_tokenizer.encode_batch(batch_texts)
+            input_ids = np.array([e.ids for e in encodings], dtype=np.int64)
+            attention_mask = np.array([e.attention_mask for e in encodings], dtype=np.int64)
+            feeds: dict[str, np.ndarray] = {
+                "input_ids": input_ids,
+                "attention_mask": attention_mask,
+            }
+            if "token_type_ids" in self._onnx_input_names:
+                feeds["token_type_ids"] = np.array([e.type_ids for e in encodings], dtype=np.int64)
+
+            token_embeddings = self._onnx_session.run(None, feeds)[0]
+            mask_expanded = attention_mask[:, :, None].astype(np.float32)
+            pooled = (token_embeddings * mask_expanded).sum(axis=1) / np.clip(mask_expanded.sum(axis=1), 1e-9, None)
+            norms = np.linalg.norm(pooled, axis=1, keepdims=True)
+            normalized = (pooled / np.clip(norms, 1e-12, None)).astype(np.float32)
+            batches.append(normalized)
+
+        out = np.vstack(batches) if len(batches) > 1 else batches[0]
+        return np.ascontiguousarray(out, dtype=np.float32)
+
     def encode(self, texts: list[str]) -> np.ndarray:
-        model = self._ensure_loaded()
+        self._ensure_loaded()
+        if self._backend == "onnx":
+            return self._encode_onnx(texts)
+
+        model = self._model
         try:
             import torch
 
