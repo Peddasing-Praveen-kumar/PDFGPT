@@ -3,6 +3,7 @@ import React from 'react';
 import { vi } from 'vitest';
 import App from '../App';
 import EvalLabView from '../components/EvalLabView';
+import LoginView from '../components/LoginView';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import PasteNotesModal from '../components/PasteNotesModal';
 import { fetchHealth, uploadHandoutFile } from '../api';
@@ -231,11 +232,59 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
       vi
         .fn()
         .mockResolvedValueOnce(jsonResponse({ detail: 'Rate limit exceeded' }, 429))
+        .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
         .mockRejectedValueOnce(new Error('Network down'))
     );
 
     const sampleFile = new File(['notes'], 'notes.txt', { type: 'text/plain' });
     await expect(uploadHandoutFile(sampleFile)).rejects.toThrow(/Rate limit exceeded/i);
+    await expect(uploadHandoutFile(sampleFile)).rejects.toThrow(/HTTP 502.*starting up, restarting, or out of memory/i);
     await expect(fetchHealth()).rejects.toThrow(/Cannot connect to the Python backend/i);
+  });
+
+  test('PasteNotesModal renders and clears upload error messages cleanly', () => {
+    const onClearError = vi.fn();
+    render(
+      <PasteNotesModal
+        isOpen
+        isSubmitting={false}
+        error="Pasted notes contain no readable text."
+        onClearError={onClearError}
+        onClose={() => {}}
+        onSubmit={() => {}}
+      />
+    );
+
+    expect(screen.getByTestId('paste-notes-error')).toHaveTextContent('no readable text');
+    fireEvent.change(screen.getByLabelText('Notes Text'), { target: { value: 'Updated notes' } });
+    expect(onClearError).toHaveBeenCalledTimes(1);
+  });
+
+  test('LoginView offers inline Forgot password recovery on auth failure without exposing raw server env vars', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(jsonResponse({ detail: 'Invalid email or password.' }, 401))
+    );
+
+    render(
+      <LoginView
+        onAuthSuccess={() => {}}
+        authMeta={{ password_reset_available: false }}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'student@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrongpass1' } });
+    fireEvent.click(screen.getByTestId('login-submit-btn'));
+
+    const errBanner = await screen.findByTestId('login-error');
+    expect(errBanner).toHaveTextContent('Invalid email or password.');
+
+    const inlineForgot = errBanner.querySelector('button');
+    expect(inlineForgot).toBeTruthy();
+    fireEvent.click(inlineForgot);
+
+    expect(await screen.findByTestId('forgot-submit-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('smtp-config-notice')).not.toBeInTheDocument();
   });
 });

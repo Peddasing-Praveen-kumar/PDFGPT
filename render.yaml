@@ -3,8 +3,8 @@ services:
     name: workshop-ai-api
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt && python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /api/health
     envVars:
       - key: GROQ_API_KEY
@@ -15,6 +15,24 @@ services:
         value: sentence-transformers/all-MiniLM-L6-v2
       - key: ALLOWED_ORIGINS
         value: http://localhost:5173
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTH_REQUIRED
+        value: "true"
+      - key: AUTH_ALLOW_DEMO_LOGIN
+        value: "false"
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_COOKIE_SAMESITE
+        value: none
+      - key: AUTH_APPLY_RESET_MIGRATION
+        value: "true"
+      - key: SKIP_EMBEDDER_WARMUP
+        value: "1"
+      - key: TOKENIZERS_PARALLELISM
+        value: "false"
+      - key: OMP_NUM_THREADS
+        value: "1"
       - key: LIGHTWEIGHT_MODE
         value: "true"
       - key: ENABLE_HYBRID_RETRIEVAL
@@ -29,3 +47,17 @@ services:
         value: "120"
       - key: SQLITE_DB_PATH
         value: /tmp/workshop_ai.db
+      - key: APP_PUBLIC_ORIGIN
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_SECURITY
+        value: starttls

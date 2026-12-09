@@ -74,13 +74,15 @@ class EmailDeliveryService:
             port = int(raw_port)
         except ValueError:
             port = 587
+        raw_sec = (os.getenv("SMTP_SECURITY") or "").strip()
+        sec = raw_sec if raw_sec else ("ssl" if port == 465 else "starttls")
         return cls(
             smtp_host=os.getenv("SMTP_HOST", ""),
             smtp_port=port,
             smtp_user=os.getenv("SMTP_USER", ""),
             smtp_pass=os.getenv("SMTP_PASS", ""),
             smtp_from=os.getenv("SMTP_FROM", ""),
-            smtp_security=os.getenv("SMTP_SECURITY", "starttls"),
+            smtp_security=sec,
             app_public_origin=os.getenv("APP_PUBLIC_ORIGIN", ""),
             sink=sink,
         )
@@ -111,7 +113,7 @@ class EmailDeliveryService:
     ) -> None:
         if not self.is_configured():
             raise EmailDeliveryError(
-                "Transactional SMTP email delivery is not configured (set SMTP_HOST, SMTP_FROM, APP_PUBLIC_ORIGIN)."
+                "Password reset email service is not enabled on this server yet."
             )
 
         reset_link = self.build_reset_link(raw_token)
@@ -152,6 +154,14 @@ class EmailDeliveryService:
         msg.set_content(text_body)
         msg.add_alternative(html_body, subtype="html")
 
+        smtp_pass = self.smtp_pass
+        if (
+            self.smtp_host.lower().endswith("gmail.com")
+            and " " in smtp_pass
+            and len(smtp_pass.replace(" ", "")) == 16
+        ):
+            smtp_pass = smtp_pass.replace(" ", "")
+
         try:
             if self.smtp_security == "ssl":
                 ctx = ssl.create_default_context()
@@ -162,7 +172,7 @@ class EmailDeliveryService:
                     context=ctx,
                 ) as server:
                     if self.smtp_user:
-                        server.login(self.smtp_user, self.smtp_pass)
+                        server.login(self.smtp_user, smtp_pass)
                     server.send_message(msg)
             else:
                 with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=self.timeout_seconds) as server:
@@ -172,7 +182,7 @@ class EmailDeliveryService:
                         server.starttls(context=ctx)
                         server.ehlo()
                     if self.smtp_user:
-                        server.login(self.smtp_user, self.smtp_pass)
+                        server.login(self.smtp_user, smtp_pass)
                     server.send_message(msg)
             logger.info("Password reset email queued for delivery via SMTP.")
         except Exception as exc:

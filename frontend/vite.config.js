@@ -16,6 +16,19 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
+        timeout: 120000,
+        proxyTimeout: 120000,
+        configure: (proxy) => {
+          proxy.on('error', (_err, _req, res) => {
+            if (res && !res.headersSent) {
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({
+                error_type: 'backend_unreachable',
+                message: 'PDFGPT API server did not respond (HTTP 502). Ensure the FastAPI backend is running and retry.',
+              }));
+            }
+          });
+        },
       },
     },
   },

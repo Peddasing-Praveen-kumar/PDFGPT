@@ -51,6 +51,15 @@ class SentenceTransformerEmbedder:
         if self._model is None:
             with self._load_lock:
                 if self._model is None:
+                    import os
+
+                    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+                    try:
+                        import torch
+
+                        torch.set_num_threads(1)
+                    except Exception:
+                        pass
                     from sentence_transformers import SentenceTransformer
 
                     try:
@@ -64,12 +73,25 @@ class SentenceTransformerEmbedder:
 
     def encode(self, texts: list[str]) -> np.ndarray:
         model = self._ensure_loaded()
-        vectors = model.encode(
-            texts,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-        )
+        try:
+            import torch
+
+            with torch.inference_mode():
+                vectors = model.encode(
+                    texts,
+                    batch_size=16,
+                    convert_to_numpy=True,
+                    normalize_embeddings=True,
+                    show_progress_bar=False,
+                )
+        except Exception:
+            vectors = model.encode(
+                texts,
+                batch_size=16,
+                convert_to_numpy=True,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
         arr = np.asarray(vectors, dtype=np.float32)
         if arr.ndim == 1:
             arr = arr.reshape(1, -1)

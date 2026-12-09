@@ -1,4 +1,5 @@
 import React, { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, X } from 'lucide-react';
 import {
   fetchAnalytics,
   fetchAuthMe,
@@ -204,6 +205,7 @@ function AppWorkspace() {
     auth_required: false,
     demo_login_enabled: false,
     demo_accounts: [],
+    password_reset_available: true,
   });
   const [studioSubTab, setStudioSubTab] = useState('tutor');
   const [sourceCollapsed, setSourceCollapsed] = useState(false);
@@ -437,10 +439,15 @@ function AppWorkspace() {
                 auth_required: Boolean(me.auth_required),
                 demo_login_enabled: Boolean(me.demo_login_enabled),
                 demo_accounts: me.demo_accounts || [],
+                password_reset_available:
+                  typeof me.password_reset_available === 'boolean'
+                    ? me.password_reset_available
+                    : true,
               });
               if (me.authenticated && me.user) {
                 setAuthUser(me.user);
                 setWorkspaceId(me.user.default_workspace_id);
+                activeWorkspaceKeyRef.current = me.user.default_workspace_id;
                 const refreshedHealth = await fetchHealth().catch(() => data);
                 applyWorkspaceData(refreshedHealth);
                 setActiveView((prev) => (prev === 'login' && !resetTokenFromUrl ? 'overview' : prev));
@@ -586,6 +593,17 @@ function AppWorkspace() {
       },
     ]);
     refreshLibraryAndConversations();
+  };
+
+  const openPasteModal = () => {
+    setUploadError(null);
+    setPasteModalOpen(true);
+  };
+
+  const closePasteModal = () => {
+    if (isUploading) return;
+    setUploadError(null);
+    setPasteModalOpen(false);
   };
 
   const handleUploadFile = async (file) => {
@@ -972,7 +990,7 @@ function AppWorkspace() {
             onModelChange={setModelId}
             groqKeyConfigured={groqKeyConfigured}
             onUploadFile={handleUploadFile}
-            onOpenPasteModal={() => setPasteModalOpen(true)}
+            onOpenPasteModal={openPasteModal}
             theme={theme}
             onToggleTheme={handleToggleTheme}
             authUser={authUser}
@@ -1021,7 +1039,7 @@ function AppWorkspace() {
                   uploadError={uploadError}
                   onDismissUploadError={() => setUploadError(null)}
                   onUploadFile={handleUploadFile}
-                  onOpenPasteModal={() => setPasteModalOpen(true)}
+                  onOpenPasteModal={openPasteModal}
                   onAskQuestion={(q) => handleAskQuestion(q)}
                   onStopGeneration={handleStopGeneration}
                   onRetryQuestion={handleRetryQuestion}
@@ -1045,6 +1063,24 @@ function AppWorkspace() {
               </main>
             ) : (
               <main className="lazy-view-wrap">
+                {uploadError && !pasteModalOpen && (
+                  <div
+                    className="global-upload-error-banner"
+                    role="alert"
+                    data-testid="global-upload-error"
+                  >
+                    <AlertCircle size={15} />
+                    <span>{uploadError}</span>
+                    <button
+                      type="button"
+                      className="global-upload-error-close"
+                      onClick={() => setUploadError(null)}
+                      aria-label="Dismiss upload error"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
                 <MotionPage
                   pageKey={activeView}
                   variant={activeView === 'overview' && postAuthZoom ? 'zoom-through' : 'slide'}
@@ -1068,7 +1104,7 @@ function AppWorkspace() {
                         onSelectStudioTab={handleOpenStudioTab}
                         onQuickAsk={handleQuickAskFromOverview}
                         onTriggerUpload={triggerHeaderUpload}
-                        onOpenPasteModal={() => setPasteModalOpen(true)}
+                        onOpenPasteModal={openPasteModal}
                       />
                     )}
                     {activeView === 'landing' && (
@@ -1077,7 +1113,7 @@ function AppWorkspace() {
                         onOpenChat={() => navigateView('chat')}
                         onNavigate={navigateView}
                         onTriggerUpload={triggerHeaderUpload}
-                        onOpenPasteModal={() => setPasteModalOpen(true)}
+                        onOpenPasteModal={openPasteModal}
                       />
                     )}
                     {activeView === 'studio_hub' && (
@@ -1097,7 +1133,7 @@ function AppWorkspace() {
                         selectedDocIds={selectedDocIds}
                         onToggleSelectedDoc={handleToggleSelectedDoc}
                         onUploadFile={handleUploadFile}
-                        onOpenPasteModal={() => setPasteModalOpen(true)}
+                        onOpenPasteModal={openPasteModal}
                         isUploading={isUploading}
                         onDocumentsChanged={handleDocumentsChanged}
                         onOpenChat={() => navigateView('chat')}
@@ -1160,7 +1196,9 @@ function AppWorkspace() {
           open={pasteModalOpen}
           isOpen={pasteModalOpen}
           isSubmitting={isUploading}
-          onClose={() => setPasteModalOpen(false)}
+          error={uploadError}
+          onClearError={() => setUploadError(null)}
+          onClose={closePasteModal}
           onSubmit={handlePasteSubmit}
         />
 
@@ -1176,7 +1214,7 @@ function AppWorkspace() {
           onLoadConversation={handleLoadConversation}
           onToggleTheme={handleToggleTheme}
           onTriggerUpload={triggerHeaderUpload}
-          onOpenPasteModal={() => setPasteModalOpen(true)}
+          onOpenPasteModal={openPasteModal}
         />
       </div>
   );

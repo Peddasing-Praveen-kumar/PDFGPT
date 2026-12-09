@@ -2241,3 +2241,40 @@ select.compact-select {
   font-size: 0.88rem;
   color: var(--text-secondary);
 }
+
+.global-upload-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2.5px solid #000000;
+  background: var(--error-bg, #fee2e2);
+  color: var(--error-text, #991b1b);
+  box-shadow: 3px 3px 0px #000000;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+[data-theme='dark'] .global-upload-error-banner {
+  border-color: var(--error-border, #fca5a5);
+  box-shadow: 3px 3px 0px #020617;
+}
+
+.global-upload-error-banner span {
+  flex: 1;
+}
+
+.global-upload-error-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

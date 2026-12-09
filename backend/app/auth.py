@@ -634,7 +634,7 @@ class AuthService:
             raise AuthError(
                 503,
                 "email_delivery_unconfigured",
-                "Password reset email delivery is not configured (SMTP_HOST, SMTP_FROM, APP_PUBLIC_ORIGIN).",
+                "Password reset email service is not enabled on this server yet.",
             )
 
         clean_email = normalize_email(email)

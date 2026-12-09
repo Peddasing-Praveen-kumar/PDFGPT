@@ -68,6 +68,48 @@ function baseHeaders(extra = {}) {
   return headers;
 }
 
+const DEFAULT_API_TIMEOUT_MS = 65000;
+const UPLOAD_TIMEOUT_MS = 95000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_API_TIMEOUT_MS, timeoutMessage) {
+  const controller = new AbortController();
+  const externalSignal = options.signal;
+  if (externalSignal?.aborted) {
+    controller.abort();
+  }
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener?.('abort', onExternalAbort);
+
+  let timedOut = false;
+  const timer =
+    typeof timeoutMs === 'number' && timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut) {
+      const timeoutErr = new Error(
+        timeoutMessage ||
+          'The backend server took too long to respond (it may still be waking up on Render). Please retry in a few seconds.'
+      );
+      timeoutErr.errorType = 'request_timeout';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+    externalSignal?.removeEventListener?.('abort', onExternalAbort);
+  }
+}
+
 async function parseErrorResponse(response) {
   let payload;
   try {
@@ -77,10 +119,20 @@ async function parseErrorResponse(response) {
   }
 
   const errorType = payload?.error_type || (response.status >= 500 ? 'server_error' : 'request_error');
+  let fallbackMessage = `Request failed with HTTP ${response.status}.`;
+  if (response.status === 413 && !payload?.message && !payload?.detail) {
+    fallbackMessage =
+      'This file is larger than the hosting request limit (about 4.5 MB via Vercel proxy). Try a smaller text PDF or split it into parts.';
+  } else if (response.status === 502 || response.status === 503 || response.status === 504) {
+    fallbackMessage =
+      'The backend server returned HTTP ' +
+      response.status +
+      ' (it may be starting up, restarting, or out of memory on a small instance). Please wait a few seconds and retry.';
+  }
   const message =
     payload?.message ||
     payload?.detail ||
-    `Request failed with HTTP ${response.status}.`;
+    fallbackMessage;
 
   const err = new Error(message);
   err.status = response.status;
@@ -89,15 +141,20 @@ async function parseErrorResponse(response) {
 }
 
 async function apiJson(path, options = {}) {
+  const { timeoutMs = DEFAULT_API_TIMEOUT_MS, ...fetchOpts } = options;
   let response;
   try {
-    response = await fetch(buildUrl(path), {
-      credentials: 'include',
-      ...options,
-      headers: baseHeaders(options.headers || {}),
-    });
+    response = await fetchWithTimeout(
+      buildUrl(path),
+      {
+        credentials: 'include',
+        ...fetchOpts,
+        headers: baseHeaders(fetchOpts.headers || {}),
+      },
+      timeoutMs
+    );
   } catch (err) {
-    if (err?.name === 'AbortError') {
+    if (err?.errorType === 'request_timeout' || err?.name === 'AbortError') {
       throw err;
     }
     const netErr = new Error('Cannot connect to the Python backend server. Make sure FastAPI is running and retry.');
@@ -172,16 +229,24 @@ export async function uploadHandoutFile(file) {
 
   let response;
   try {
-    response = await fetch(buildUrl('/api/upload'), {
-      method: 'POST',
-      credentials: 'include',
-      headers: baseHeaders(),
-      body: formData,
-    });
-  } catch {
-    const err = new Error('Could not reach the backend server while uploading notes.');
-    err.errorType = 'backend_unreachable';
-    throw err;
+    response = await fetchWithTimeout(
+      buildUrl('/api/upload'),
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: baseHeaders(),
+        body: formData,
+      },
+      UPLOAD_TIMEOUT_MS,
+      'Upload timed out while waiting for the backend server to index your file. If the backend just woke up, wait 10 seconds and try again.'
+    );
+  } catch (err) {
+    if (err?.errorType === 'request_timeout') {
+      throw err;
+    }
+    const netErr = new Error('Could not reach the backend server while uploading notes.');
+    netErr.errorType = 'backend_unreachable';
+    throw netErr;
   }
 
   if (!response.ok) {
@@ -195,6 +260,7 @@ export async function uploadPastedNotes({ filename, text }) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ filename, text }),
+    timeoutMs: UPLOAD_TIMEOUT_MS,
   });
 }
 

@@ -112,7 +112,9 @@ export default function LoginView({
   onAuthSuccess,
   initialResetToken = '',
   onClearResetToken,
+  authMeta = {},
 }) {
+  void authMeta;
   const [mode, setMode] = useState(initialResetToken ? 'reset' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -492,6 +494,16 @@ export default function LoginView({
                 >
                   <AlertCircle size={15} />
                   <span>{error}</span>
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      className="login-forgot-link"
+                      onClick={() => switchMode('forgot')}
+                      style={{ marginLeft: 'auto' }}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
                 </div>
               )}
 

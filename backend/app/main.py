@@ -2003,6 +2003,12 @@ def create_app(
             }
         except AuthError as exc:
             return auth_error_response(exc)
+        except Exception:
+            return _error_response(
+                500,
+                "auth_error",
+                "Could not create account right now. Please try again in a moment.",
+            )
 
     @app.post("/api/auth/login", response_model=None)
     def auth_login(request: Request, response: Response, payload: LoginRequest) -> dict[str, Any] | JSONResponse:
@@ -2019,6 +2025,12 @@ def create_app(
             }
         except AuthError as exc:
             return auth_error_response(exc)
+        except Exception:
+            return _error_response(
+                500,
+                "auth_error",
+                "Could not complete sign-in right now. Please try again in a moment.",
+            )
 
     @app.post("/api/auth/demo", response_model=None)
     def auth_demo_login(request: Request, response: Response, payload: DemoLoginRequest) -> dict[str, Any] | JSONResponse:
@@ -2074,6 +2086,12 @@ def create_app(
             return auth.request_password_reset(email=clean_email, email_service=mailer)
         except AuthError as exc:
             return auth_error_response(exc)
+        except Exception:
+            return _error_response(
+                500,
+                "auth_error",
+                "Could not process password recovery right now. Please try again shortly.",
+            )
 
     @app.post("/api/auth/reset-password/validate", response_model=None)
     def auth_validate_reset_token(
@@ -2085,6 +2103,12 @@ def create_app(
             return auth.validate_password_reset_token(payload.token)
         except AuthError as exc:
             return auth_error_response(exc)
+        except Exception:
+            return _error_response(
+                500,
+                "auth_error",
+                "Could not validate reset token right now.",
+            )
 
     @app.post("/api/auth/reset-password", response_model=None)
     def auth_reset_password(
@@ -2099,6 +2123,12 @@ def create_app(
             return res
         except AuthError as exc:
             return auth_error_response(exc)
+        except Exception:
+            return _error_response(
+                500,
+                "auth_error",
+                "Could not complete password reset right now.",
+            )
 
     # ---------- Progressive Batched Generation Jobs (v8.0) ----------
 

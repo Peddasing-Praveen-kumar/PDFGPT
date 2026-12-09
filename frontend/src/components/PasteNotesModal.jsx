@@ -1,10 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import { MotionModal } from './motion/MotionEngine';
 import { PaperGlassButton } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 
-export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmit }) {
+export default function PasteNotesModal({
+  isOpen,
+  isSubmitting,
+  error = null,
+  onClearError,
+  onClose,
+  onSubmit,
+}) {
   const [title, setTitle] = useState('Pasted Workshop Notes.txt');
   const [text, setText] = useState('');
   const dialogRef = useRef(null);
@@ -101,9 +108,12 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
             id="pasted-notes-title"
             type="text"
             className="text-input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
             placeholder="Workshop Handout.txt"
+            value={title}
+            onChange={(e) => {
+              onClearError?.();
+              setTitle(e.target.value);
+            }}
           />
 
           <label className="field-label" htmlFor="pasted-notes-body">
@@ -115,10 +125,20 @@ export default function PasteNotesModal({ isOpen, isSubmitting, onClose, onSubmi
             rows={8}
             className="textarea-input"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              onClearError?.();
+              setText(e.target.value);
+            }}
             placeholder="Paste your workshop handout or notes here..."
             required
           />
+
+          {error && (
+            <div className="login-error-banner" role="alert" data-testid="paste-notes-error">
+              <AlertCircle size={15} />
+              <span>{error}</span>
+            </div>
+          )}
 
           <div className="modal-actions">
             <PaperGlassButton type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>

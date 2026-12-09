@@ -25,7 +25,6 @@ import {
   Settings2,
   Sun,
   Upload,
-  User,
   X,
 } from 'lucide-react';
 import WorkshopLogo from './WorkshopLogo';
@@ -548,13 +547,13 @@ export default function FloatingNav({
               className="haven-rail-item haven-rail-utility-btn"
               onClick={() => onSignOut?.()}
               aria-label="Sign out"
-              title={`Signed in as ${authUser.display_name} — Click to sign out`}
+              title="Sign out"
               data-testid="nav-signout-btn"
             >
               <span className="haven-rail-icon-box">
                 <LogOut size={17} strokeWidth={1.65} />
               </span>
-              {railExpanded && <span className="haven-rail-label">Sign out ({authUser.display_name})</span>}
+              {railExpanded && <span className="haven-rail-label">Sign out</span>}
             </button>
           ) : authAvailable && onOpenLogin ? (
             <button
@@ -827,13 +826,6 @@ export default function FloatingNav({
           >
             <span className="hide-compact-label">Paste Notes</span>
           </PaperGlassButton>
-
-          {authUser && (
-            <span className="haven-user-chip retro-glass-chip hide-compact" title={authUser.email}>
-              <User size={13} />
-              <span>{authUser.display_name}</span>
-            </span>
-          )}
         </div>
       </header>
 
