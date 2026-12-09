@@ -8180,7 +8180,7 @@ html[data-theme='dark'] .ember-highlight {
 
 .landing-hero-title {
   font-size: var(--text-hero);
-  line-height: 1.02;
+  line-height: 1.12;
   font-weight: 600;
   color: var(--text);
 }
@@ -10140,25 +10140,25 @@ html[data-graphics='essential'] .doc-card.doc-card-ember-active {
 .motion-text-mask {
   display: inline-block;
   overflow: hidden;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
   vertical-align: bottom;
 }
 
 .motion-text-mask-inner {
   display: inline-block;
-  animation: motionMaskReveal 420ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation: motionMaskReveal 260ms var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
   animation-delay: var(--motion-text-delay, 0ms);
 }
 
 @keyframes motionMaskReveal {
   0% {
     opacity: 0.01;
-    transform: translateY(28%);
-    clip-path: inset(0 0 100% 0);
+    transform: translateY(16%);
   }
   100% {
     opacity: 1;
     transform: translateY(0);
-    clip-path: inset(0 0 0% 0);
   }
 }
 

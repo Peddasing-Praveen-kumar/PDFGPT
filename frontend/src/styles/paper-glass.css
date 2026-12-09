@@ -1621,6 +1621,13 @@ select.compact-select {
   width: 100%;
   box-sizing: border-box;
   border-radius: 20px !important;
+  position: relative;
+  z-index: 1;
+}
+
+.docs-list-col .doc-card.doc-card-menu-open,
+.docs-list-col .doc-card:has(.doc-more-popover) {
+  z-index: 80 !important;
 }
 
 .doc-ext-badge {

@@ -335,7 +335,7 @@ export default function DocumentsView({
                   <div
                     key={doc.doc_id}
                     style={{ '--motion-stagger-i': Math.min(docIdx, 6) }}
-                    className={`doc-card motion-card-pop ${isActive ? 'doc-active doc-card-ember-active' : ''} ${isInspected ? 'doc-inspected' : ''}`}
+                    className={`doc-card motion-card-pop ${isActive ? 'doc-active doc-card-ember-active' : ''} ${isInspected ? 'doc-inspected' : ''} ${openMenuDocId === doc.doc_id ? 'doc-card-menu-open' : ''}`}
                   >
                     <div className="doc-card-top">
                       <div className="doc-title-row">

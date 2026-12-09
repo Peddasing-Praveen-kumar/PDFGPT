@@ -107,6 +107,7 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     await screen.findByText(/^Active$/, {}, { timeout: 3000 });
     const moreBtn = screen.getByRole('button', { name: 'More actions for beta_secondary.txt' });
     fireEvent.click(moreBtn);
+    expect(moreBtn.closest('.doc-card')).toHaveClass('doc-card-menu-open');
     fireEvent.click(await screen.findByRole('menuitem', { name: /Rename/i }));
 
     const renameInput = screen.getByDisplayValue('beta_secondary.txt');

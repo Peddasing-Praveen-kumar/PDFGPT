@@ -306,6 +306,8 @@ body:not(.archive-active) h1:not(.retro-banner-title):not(.retro-login-display),
   align-items: center;
   justify-content: center;
   gap: 8px;
+  line-height: 1.25;
+  padding-block: 3px;
   color: #102344;
   transition:
     transform var(--motion-uiverse-text) cubic-bezier(0.22, 1, 0.36, 1),
