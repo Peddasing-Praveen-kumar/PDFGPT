@@ -295,3 +295,62 @@ def test_concurrent_distinct_user_logins_and_legacy_rehash(tmp_path):
     upgraded = db._conn.execute("SELECT password_hash FROM auth_users WHERE email = ?", (creds[0][0],)).fetchone()
     assert upgraded is not None and upgraded["password_hash"] != legacy_hash
     db.close()
+
+
+def test_session_pruning_and_proxy_ip_rate_limit_isolation(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from fastapi.testclient import TestClient
+
+    from app.auth import AuthService
+    from app.config import get_settings
+    from app.main import create_app
+    from app.storage import SQLiteStorage
+    from app.vector_store import ActiveNoteStore
+    from tests.conftest import DeterministicTestEmbedder
+
+    db = SQLiteStorage(str(tmp_path / "prune_proxy.db"))
+    auth = AuthService(storage=db, auth_required=True, apply_password_reset_migration=True)
+    user = auth.register_user(email="prune_student@uni.edu", password="PrunePass123", display_name="Prune")
+    active_sess = auth.create_session(user["user_id"])
+    old_sess = auth.create_session(user["user_id"])
+
+    cutoff_past = (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat()
+    db._conn.execute(
+        "UPDATE auth_sessions SET expires_at = ? WHERE session_id = ?",
+        (cutoff_past, old_sess["session_id"]),
+    )
+    db._conn.commit()
+
+    deleted = auth.prune_expired_tokens()
+    assert deleted >= 1
+    assert db._conn.execute(
+        "SELECT 1 FROM auth_sessions WHERE session_id = ?",
+        (active_sess["session_id"],),
+    ).fetchone() is not None
+    assert db._conn.execute(
+        "SELECT 1 FROM auth_sessions WHERE session_id = ?",
+        (old_sess["session_id"],),
+    ).fetchone() is None
+
+    # Verify X-Forwarded-For proxy headers isolate rate limits per client IP cleanly
+    store = ActiveNoteStore(DeterministicTestEmbedder(), max_passage_chars=400, storage=db)
+    app = create_app(settings=get_settings(), store=store, storage=db, auth_service=auth)
+    client = TestClient(app)
+
+    for _ in range(12):
+        r1 = client.post(
+            "/api/auth/login",
+            headers={"X-Forwarded-For": "203.0.113.10"},
+            json={"email": "prune_student@uni.edu", "password": "WrongPassword9"},
+        )
+    assert r1.status_code == 429
+
+    # Different real student IP behind the same reverse proxy can still sign in!
+    r2 = client.post(
+        "/api/auth/login",
+        headers={"X-Forwarded-For": "203.0.113.11"},
+        json={"email": "prune_student@uni.edu", "password": "PrunePass123"},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["authenticated"] is True
+    db.close()

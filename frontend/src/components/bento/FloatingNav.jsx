@@ -51,6 +51,7 @@ export default function FloatingNav({
   isUploading,
   documents = [],
   conversations = [],
+  onLoadConversation,
   groqKeyConfigured,
   onUploadFile,
   onOpenPasteModal,
@@ -561,14 +562,17 @@ export default function FloatingNav({
                 id: `cv-${c.conv_id}`,
                 group: 'Thread',
                 label: c.title,
-                action: () => handleSelectNav('chat'),
+                action: () => {
+                  onLoadConversation?.(c.conv_id);
+                  handleSelectNav('chat');
+                },
               })),
               ...(Array.isArray(activeDoc?.passages) ? activeDoc.passages.slice(0, 24) : [])
                 .filter((p) => q && (p.excerpt || p.text || '').toLowerCase().includes(q))
                 .slice(0, 3)
-                .map((p) => ({
-                  id: `pg-${p.chunk_id || p.citation_label}`,
-                  group: `Source ${p.citation_label || 'p.'}`,
+                .map((p, idx) => ({
+                  id: `pg-${p.doc_id || ''}-${p.passage_id || p.chunk_id || idx}`,
+                  group: `Source ${p.location_label || p.citation_label || 'p.'}`,
                   label: (p.excerpt || p.text || '').slice(0, 56),
                   action: () => handleSelectNav('chat'),
                 })),
@@ -844,6 +848,31 @@ export default function FloatingNav({
                 {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
                 {theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               </button>
+              {authUser ? (
+                <button
+                  type="button"
+                  className="drawer-item"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSignOut?.();
+                  }}
+                  data-testid="mobile-signout-btn"
+                >
+                  <LogOut size={16} /> Sign out
+                </button>
+              ) : authAvailable && onOpenLogin ? (
+                <button
+                  type="button"
+                  className="drawer-item"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenLogin();
+                  }}
+                  data-testid="mobile-signin-btn"
+                >
+                  <LogIn size={16} /> Sign in
+                </button>
+              ) : null}
             </div>
           </nav>
         </div>

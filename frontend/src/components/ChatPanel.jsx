@@ -205,11 +205,13 @@ export default function ChatPanel({
   const [showJumpLatest, setShowJumpLatest] = useState(false);
   const [docSuggestions, setDocSuggestions] = useState([]);
   const [inlineVisuals, setInlineVisuals] = useState({});
+  const [inlineVisualError, setInlineVisualError] = useState(null);
   const [visualLoadingId, setVisualLoadingId] = useState(null);
 
   const handleVisualizeResponse = async (msg) => {
     if (!msg?.content) return;
     setVisualLoadingId(msg.id);
+    setInlineVisualError(null);
     try {
       const idx = messages.findIndex((m) => m.id === msg.id);
       const prevUser = idx > 0 ? [...messages.slice(0, idx)].reverse().find((m) => m.kind === 'user') : null;
@@ -220,8 +222,11 @@ export default function ChatPanel({
         language,
       });
       setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
-    } catch {
-      // Keep UI resilient if visual endpoint fails
+    } catch (err) {
+      setInlineVisualError({
+        msgId: msg.id,
+        message: err?.message || 'Could not generate diagram right now.',
+      });
     } finally {
       setVisualLoadingId(null);
     }
@@ -1333,18 +1338,31 @@ export default function ChatPanel({
 
                       {(inlineVisuals[msg.id] || msg.visualSpec) && (
                         <div className="chat-inline-visual-wrap motion-modal-pop">
+                          {inlineVisualError?.msgId === msg.id && (
+                            <div className="inline-alert-error" role="status" style={{ marginBottom: 8 }}>
+                              {inlineVisualError.message}
+                            </div>
+                          )}
                           <Suspense fallback={<div className="view-skeleton">Loading visual diagram…</div>}>
                             <VisualExplanationRenderer
                               visualSpec={inlineVisuals[msg.id] || msg.visualSpec}
                               onSelectVisualType={async (nextType) => {
-                                const spec = await generateVisualExplanation({
-                                  question: msg.content.slice(0, 120),
-                                  answer_text: msg.content,
-                                  doc_ids: msg.docId ? [msg.docId] : [],
-                                  preferred_type: nextType,
-                                  language,
-                                });
-                                setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
+                                setInlineVisualError(null);
+                                try {
+                                  const spec = await generateVisualExplanation({
+                                    question: msg.content.slice(0, 120),
+                                    answer_text: msg.content,
+                                    doc_ids: msg.docId ? [msg.docId] : [],
+                                    preferred_type: nextType,
+                                    language,
+                                  });
+                                  setInlineVisuals((prev) => ({ ...prev, [msg.id]: spec }));
+                                } catch (err) {
+                                  setInlineVisualError({
+                                    msgId: msg.id,
+                                    message: err?.message || 'Could not switch diagram view right now.',
+                                  });
+                                }
                               }}
                             />
                           </Suspense>

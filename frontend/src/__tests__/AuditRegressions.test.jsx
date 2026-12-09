@@ -2,12 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { vi } from 'vitest';
 import App from '../App';
+import ChatPanel from '../components/ChatPanel';
+import DocumentsView from '../components/DocumentsView';
 import EvalLabView from '../components/EvalLabView';
 import LoginView from '../components/LoginView';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import PasteNotesModal from '../components/PasteNotesModal';
 import QuizLabView from '../components/QuizLabView';
+import RecoveryView from '../components/RecoveryView';
+import FloatingNav from '../components/bento/FloatingNav';
 import StudioSubNav from '../components/bento/StudioSubNav';
+import { MotionProvider } from '../components/motion/MotionEngine';
 import { fetchHealth, uploadHandoutFile } from '../api';
 
 function jsonResponse(body, status = 200) {
@@ -464,5 +469,151 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
 
     fireEvent.click(screen.getByRole('button', { name: /^New Quiz$/i }));
     expect(screen.queryByText('Quiz Result: 100%')).not.toBeInTheDocument();
+  });
+
+  test('FloatingNav search loads selected saved thread, renders distinct passage locations, and mobile drawer exposes Sign out', () => {
+    const onSelectView = vi.fn();
+    const onLoadConversation = vi.fn();
+    const onSignOut = vi.fn();
+    render(
+      <MotionProvider>
+        <FloatingNav
+          activeView="overview"
+          onSelectView={onSelectView}
+          onSelectStudioView={vi.fn()}
+          onOpenLanding={vi.fn()}
+          onOpenCommandPalette={vi.fn()}
+          activeDoc={{
+            doc_id: 'doc_1',
+            filename: 'notes.pdf',
+            passages: [
+              { doc_id: 'doc_1', passage_id: 'P1', location_label: 'Page 1', text: 'Attenuation measures signal loss' },
+              { doc_id: 'doc_1', passage_id: 'P2', location_label: 'Page 2', text: 'Attenuation across fiber cables' },
+            ],
+          }}
+          docCount={1}
+          documents={[]}
+          conversations={[{ conv_id: 'conv_abc', title: 'Fiber Attenuation Thread', message_count: 3 }]}
+          onLoadConversation={onLoadConversation}
+          groqKeyConfigured
+          onUploadFile={vi.fn()}
+          onOpenPasteModal={vi.fn()}
+          theme="light"
+          onToggleTheme={vi.fn()}
+          authUser={{ user_id: 'u1', email: 'student@uni.edu', display_name: 'Student' }}
+          authAvailable
+          onOpenLogin={vi.fn()}
+          onSignOut={onSignOut}
+        />
+      </MotionProvider>
+    );
+
+    const searchInput = screen.getByTestId('toolbar-search-input');
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: 'Attenuation' } });
+
+    expect(screen.getByText('Source Page 1')).toBeInTheDocument();
+    expect(screen.getByText('Source Page 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Fiber Attenuation Thread'));
+    expect(onLoadConversation).toHaveBeenCalledWith('conv_abc');
+    expect(onSelectView).toHaveBeenCalledWith('chat');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mobile More Menu' }));
+    const mobileSignOut = screen.getByTestId('mobile-signout-btn');
+    fireEvent.click(mobileSignOut);
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('DocumentsView closes card action menu on Escape and RecoveryView validates custom duration strictly', async () => {
+    const doc = {
+      doc_id: 'doc_escape',
+      filename: 'escape_notes.pdf',
+      source_type: 'pdf',
+      passage_count: 2,
+      page_count: 1,
+      size_bytes: 512,
+      version: 1,
+      uploaded_at: '2026-12-09T10:00:00Z',
+      passages: [],
+    };
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith('/api/recovery')) return jsonResponse([]);
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MotionProvider>
+        <DocumentsView
+          documents={[doc]}
+          activeDoc={doc}
+          selectedDocIds={[]}
+          onToggleSelectedDoc={vi.fn()}
+          onUploadFile={vi.fn()}
+          onOpenPasteModal={vi.fn()}
+          isUploading={false}
+          onDocumentsChanged={vi.fn()}
+          onOpenChat={vi.fn()}
+          onNavigate={vi.fn()}
+        />
+        <RecoveryView activeDoc={doc} documents={[doc]} />
+      </MotionProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for escape_notes.pdf' }));
+    expect(screen.getByRole('menuitem', { name: /Rename/i })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('menuitem', { name: /Rename/i })).not.toBeInTheDocument();
+
+    const minsInput = screen.getByLabelText('Custom Session Minutes');
+    fireEvent.change(minsInput, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Generate Recovery Plan/i }));
+    expect(await screen.findByText(/Count must stay between 5 and 180 minutes/i)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, opts]) => (opts?.method || 'GET') === 'POST')).toHaveLength(0);
+  });
+
+  test('ChatPanel catches inline visual layout switch failures cleanly without unhandled rejection', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        if (String(url).includes('/api/visual/generate')) {
+          return jsonResponse({ error_type: 'groq_rate_limit', message: 'Visual endpoint rate limited.' }, 429);
+        }
+        return jsonResponse({ suggestions: [] });
+      })
+    );
+
+    render(
+      <MotionProvider>
+        <ChatPanel
+          activeDoc={{ doc_id: 'd1', filename: 'os.pdf', passages: [] }}
+          documents={[{ doc_id: 'd1', filename: 'os.pdf', passages: [] }]}
+          messages={[
+            {
+              id: 'm1',
+              kind: 'assistant',
+              docId: 'd1',
+              content: 'Deadlock involves circular wait [1].',
+              grounded: true,
+              citations: [],
+              visualSpec: {
+                visual_type: 'flowchart',
+                title: 'Deadlock Flow',
+                diagram_spec: { nodes: [{ id: '1', label: 'P1' }], edges: [] },
+              },
+            },
+          ]}
+          isUploading={false}
+          isAsking={false}
+          onUploadFile={vi.fn()}
+          onOpenPasteModal={vi.fn()}
+          onAskQuestion={vi.fn()}
+        />
+      </MotionProvider>
+    );
+
+    const layoutSelect = await screen.findByLabelText('Visual layout type');
+    fireEvent.change(layoutSelect, { target: { value: 'concept_map' } });
+    expect(await screen.findByText(/Visual endpoint rate limited/i)).toBeInTheDocument();
   });
 });

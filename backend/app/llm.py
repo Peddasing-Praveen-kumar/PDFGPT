@@ -832,6 +832,8 @@ def stream_groq_chat(
     messages: list[dict[str, str]],
     model: Optional[str] = None,
     http_client: Optional[httpx.Client] = None,
+    temperature: float = 0.1,
+    json_mode: bool = True,
     runtime: Optional[ProviderRuntime] = None,
 ) -> Iterator[tuple[str, str]]:
     """
@@ -881,8 +883,8 @@ def stream_groq_chat(
     payload = _build_groq_payload(
         model=selected_model,
         messages=messages,
-        temperature=0.1,
-        json_mode=True,
+        temperature=temperature,
+        json_mode=json_mode,
         stream=True,
     )
 

@@ -280,6 +280,14 @@ class FreshGenerationService:
         with self._locks_guard:
             lock = self._ws_locks.get(key)
             if lock is None:
+                # Bound idle workspace lock retention so high-user bursts never leak memory.
+                if len(self._ws_locks) >= 512:
+                    idle_keys = [
+                        k for k, lk in self._ws_locks.items()
+                        if not lk.locked() and k not in self._inflight
+                    ]
+                    for old_k in idle_keys[: len(idle_keys) - 255]:
+                        self._ws_locks.pop(old_k, None)
                 lock = threading.Lock()
                 self._ws_locks[key] = lock
             return lock

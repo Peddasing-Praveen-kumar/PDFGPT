@@ -76,6 +76,7 @@ class Settings:
     smtp_from: str = ""
     smtp_security: str = "starttls"
     app_public_origin: str = ""
+    max_cached_workspaces: int = 32
 
 
 def get_groq_env_status() -> dict[str, Any]:
@@ -154,4 +155,5 @@ def get_settings() -> Settings:
         smtp_from=os.getenv("SMTP_FROM", "").strip(),
         smtp_security=(os.getenv("SMTP_SECURITY", "starttls").strip().lower() or "starttls"),
         app_public_origin=os.getenv("APP_PUBLIC_ORIGIN", "").strip(),
+        max_cached_workspaces=max(4, min(256, _env_int("MAX_CACHED_WORKSPACES", 32))),
     )

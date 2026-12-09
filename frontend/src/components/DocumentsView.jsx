@@ -78,6 +78,26 @@ export default function DocumentsView({
   }, [previewDoc?.doc_id, activeDoc?.doc_id]);
 
   useEffect(() => {
+    if (!openMenuDocId) return undefined;
+    const handleDocClick = (e) => {
+      if (!e.target?.closest?.('.doc-more-menu-wrap')) {
+        setOpenMenuDocId(null);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setOpenMenuDocId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleDocClick);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleDocClick);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [openMenuDocId]);
+
+  useEffect(() => {
     if (!confirmDeleteDoc) return undefined;
     const handleKey = (e) => {
       if (e.key === 'Escape' && !busyDocId) {

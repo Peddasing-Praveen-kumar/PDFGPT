@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 import re
@@ -61,6 +63,8 @@ _ARGON2_TIME_COST = max(2, min(6, _env_int("AUTH_ARGON2_TIME_COST", 3)))
 _ARGON2_PARALLELISM = max(1, min(4, _env_int("AUTH_ARGON2_PARALLELISM", 1)))
 _HASH_CONCURRENCY_LIMIT = max(1, min(32, _env_int("AUTH_MAX_CONCURRENT_HASHES", 8)))
 _HASH_SEMAPHORE = threading.BoundedSemaphore(_HASH_CONCURRENCY_LIMIT)
+# Dedicated bounded executor isolates Argon2 bursts from FastAPI worker threads.
+_HASH_EXECUTOR = ThreadPoolExecutor(max_workers=_HASH_CONCURRENCY_LIMIT, thread_name_prefix="argon2_worker")
 
 _PASSWORD_HASHER = PasswordHasher(
     time_cost=_ARGON2_TIME_COST,
@@ -79,6 +83,13 @@ def _hash_password_bounded(password: str) -> str:
 def _verify_password_bounded(pw_hash: str, password: str) -> bool:
     with _HASH_SEMAPHORE:
         return _PASSWORD_HASHER.verify(pw_hash, password)
+
+
+def _dummy_verify_safe(password: str) -> None:
+    try:
+        _verify_password_bounded(_DUMMY_PASSWORD_HASH, password)
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        pass
 
 
 # Constant-time fallback hash used to equalize timing when email lookup misses.
@@ -193,6 +204,7 @@ class AuthService:
         self._storage = storage
         self._conn = storage._conn
         self._lock = getattr(storage, "_lock", threading.RLock())
+        self._session_insert_count = 0
         self._apply_reset_migration_flag = apply_password_reset_migration
         self.password_reset_schema_ready: bool = False
 
@@ -412,18 +424,7 @@ class AuthService:
             "is_demo": bool(row["is_demo"]),
         }
 
-    def register_user(self, *, email: str, password: str, display_name: str = "") -> dict[str, Any]:
-        try:
-            clean_email = validate_email(email)
-            validate_password_strength(password)
-        except ValueError as exc:
-            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
-
-        clean_name = (display_name or "").strip()[:80]
-        if not clean_name:
-            clean_name = clean_email.split("@", 1)[0].replace(".", " ").title()[:40] or "Student"
-
-        pw_hash = _hash_password_bounded(password)
+    def _insert_registered_user(self, *, clean_email: str, clean_name: str, pw_hash: str) -> dict[str, Any]:
         user_id = f"usr_{secrets.token_hex(8)}"
         # Isolated fresh private workspace; never inherits existing unassigned documents.
         default_ws = f"ws_u_{secrets.token_hex(6)}"
@@ -459,28 +460,67 @@ class AuthService:
             ).fetchone()
             return self._public_user_dict(row)
 
+    def register_user(self, *, email: str, password: str, display_name: str = "") -> dict[str, Any]:
+        try:
+            clean_email = validate_email(email)
+            validate_password_strength(password)
+        except ValueError as exc:
+            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
+
+        clean_name = (display_name or "").strip()[:80]
+        if not clean_name:
+            clean_name = clean_email.split("@", 1)[0].replace(".", " ").title()[:40] or "Student"
+
+        pw_hash = _hash_password_bounded(password)
+        return self._insert_registered_user(clean_email=clean_email, clean_name=clean_name, pw_hash=pw_hash)
+
+    async def async_register_user(self, *, email: str, password: str, display_name: str = "") -> dict[str, Any]:
+        try:
+            clean_email = validate_email(email)
+            validate_password_strength(password)
+        except ValueError as exc:
+            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
+
+        clean_name = (display_name or "").strip()[:80]
+        if not clean_name:
+            clean_name = clean_email.split("@", 1)[0].replace(".", " ").title()[:40] or "Student"
+
+        loop = asyncio.get_running_loop()
+        pw_hash = await loop.run_in_executor(_HASH_EXECUTOR, _hash_password_bounded, password)
+        return await asyncio.to_thread(
+            self._insert_registered_user,
+            clean_email=clean_email,
+            clean_name=clean_name,
+            pw_hash=pw_hash,
+        )
+
+    def _lookup_user_for_login(self, clean_email: str) -> Any:
+        reader_fn = getattr(self._storage, "_read_fetchone", None)
+        if reader_fn is not None:
+            return reader_fn("SELECT * FROM auth_users WHERE email = ?", (clean_email,))
+        with self._lock:
+            return self._conn.execute(
+                "SELECT * FROM auth_users WHERE email = ?",
+                (clean_email,),
+            ).fetchone()
+
+    def _update_user_password_hash(self, user_id: str, new_hash: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE auth_users SET password_hash = ? WHERE user_id = ?",
+                (new_hash, user_id),
+            )
+            self._conn.commit()
+
     def authenticate_password(self, *, email: str, password: str) -> dict[str, Any]:
         clean_email = normalize_email(email)
         pw = password or ""
         if not clean_email or not pw:
             raise AuthError(401, "invalid_credentials", "Invalid email or password.")
 
-        reader_fn = getattr(self._storage, "_read_fetchone", None)
-        if reader_fn is not None:
-            row = reader_fn("SELECT * FROM auth_users WHERE email = ?", (clean_email,))
-        else:
-            with self._lock:
-                row = self._conn.execute(
-                    "SELECT * FROM auth_users WHERE email = ?",
-                    (clean_email,),
-                ).fetchone()
-
+        row = self._lookup_user_for_login(clean_email)
         if row is None:
-            # Constant-time dummy verify to mitigate email-enumeration timing leaks.
-            try:
-                _verify_password_bounded(_DUMMY_PASSWORD_HASH, pw)
-            except (VerifyMismatchError, VerificationError, InvalidHashError):
-                pass
+            _dummy_verify_safe(pw)
             raise AuthError(401, "invalid_credentials", "Invalid email or password.")
 
         # Production mode refuses demo accounts on password login too when demo is disabled.
@@ -494,12 +534,33 @@ class AuthService:
 
         if _PASSWORD_HASHER.check_needs_rehash(row["password_hash"]):
             new_hash = _hash_password_bounded(pw)
-            with self._lock:
-                self._conn.execute(
-                    "UPDATE auth_users SET password_hash = ? WHERE user_id = ?",
-                    (new_hash, row["user_id"]),
-                )
-                self._conn.commit()
+            self._update_user_password_hash(row["user_id"], new_hash)
+
+        return self._public_user_dict(row)
+
+    async def async_authenticate_password(self, *, email: str, password: str) -> dict[str, Any]:
+        clean_email = normalize_email(email)
+        pw = password or ""
+        if not clean_email or not pw:
+            raise AuthError(401, "invalid_credentials", "Invalid email or password.")
+
+        row = await asyncio.to_thread(self._lookup_user_for_login, clean_email)
+        loop = asyncio.get_running_loop()
+        if row is None:
+            await loop.run_in_executor(_HASH_EXECUTOR, _dummy_verify_safe, pw)
+            raise AuthError(401, "invalid_credentials", "Invalid email or password.")
+
+        if bool(row["is_demo"]) and not self.allow_demo_login:
+            raise AuthError(403, "demo_disabled", "Demo accounts are disabled in this environment.")
+
+        try:
+            await loop.run_in_executor(_HASH_EXECUTOR, _verify_password_bounded, row["password_hash"], pw)
+        except (VerifyMismatchError, VerificationError, InvalidHashError) as exc:
+            raise AuthError(401, "invalid_credentials", "Invalid email or password.") from exc
+
+        if _PASSWORD_HASHER.check_needs_rehash(row["password_hash"]):
+            new_hash = await loop.run_in_executor(_HASH_EXECUTOR, _hash_password_bounded, pw)
+            await asyncio.to_thread(self._update_user_password_hash, row["user_id"], new_hash)
 
         return self._public_user_dict(row)
 
@@ -533,6 +594,13 @@ class AuthService:
                 """,
                 (session_id, token_hash, csrf_token, user_id, _utc_iso(expires), _utc_iso(now)),
             )
+            self._session_insert_count += 1
+            if self._session_insert_count % 200 == 0:
+                cutoff = _utc_iso(now - timedelta(hours=24))
+                self._conn.execute(
+                    "DELETE FROM auth_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)",
+                    (cutoff, cutoff),
+                )
             self._conn.commit()
 
         return {
@@ -541,6 +609,24 @@ class AuthService:
             "csrf_token": csrf_token,
             "expires_at": _utc_iso(expires),
         }
+
+    def prune_expired_tokens(self) -> int:
+        cutoff = _utc_iso(_utc_now() - timedelta(hours=24))
+        total = 0
+        with self._lock:
+            c1 = self._conn.execute(
+                "DELETE FROM auth_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)",
+                (cutoff, cutoff),
+            )
+            total += int(c1.rowcount or 0)
+            if self.password_reset_schema_ready:
+                c2 = self._conn.execute(
+                    "DELETE FROM auth_password_reset_tokens WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)",
+                    (cutoff, cutoff),
+                )
+                total += int(c2.rowcount or 0)
+            self._conn.commit()
+        return total
 
     def set_session_cookies(self, response: Response, session: dict[str, Any]) -> None:
         max_age = self.session_ttl_hours * 3600
@@ -760,28 +846,8 @@ class AuthService:
             )
         return {"valid": True, "expires_at": row["expires_at"]}
 
-    def complete_password_reset(self, *, raw_token: str, new_password: str) -> dict[str, Any]:
-        if not self.password_reset_schema_ready:
-            raise AuthError(
-                503,
-                "password_reset_migration_required",
-                "Password reset is unavailable until the database migration is applied.",
-            )
-        try:
-            validate_password_strength(new_password)
-        except ValueError as exc:
-            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
-
-        tok = (raw_token or "").strip()
-        if len(tok) < 16:
-            raise AuthError(
-                400,
-                "invalid_or_expired_reset_token",
-                "This password reset link is invalid or has expired.",
-            )
-
+    def _apply_password_reset_with_hash(self, *, tok: str, new_pw_hash: str) -> dict[str, Any]:
         token_hash = _hash_session_token(tok)
-        new_pw_hash = _hash_password_bounded(new_password)
         now = _utc_now()
         now_iso = _utc_iso(now)
 
@@ -847,6 +913,53 @@ class AuthService:
             "reset": True,
             "message": "Your password has been reset. Please sign in with your new password.",
         }
+
+    def complete_password_reset(self, *, raw_token: str, new_password: str) -> dict[str, Any]:
+        if not self.password_reset_schema_ready:
+            raise AuthError(
+                503,
+                "password_reset_migration_required",
+                "Password reset is unavailable until the database migration is applied.",
+            )
+        try:
+            validate_password_strength(new_password)
+        except ValueError as exc:
+            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
+
+        tok = (raw_token or "").strip()
+        if len(tok) < 16:
+            raise AuthError(
+                400,
+                "invalid_or_expired_reset_token",
+                "This password reset link is invalid or has expired.",
+            )
+
+        new_pw_hash = _hash_password_bounded(new_password)
+        return self._apply_password_reset_with_hash(tok=tok, new_pw_hash=new_pw_hash)
+
+    async def async_complete_password_reset(self, *, raw_token: str, new_password: str) -> dict[str, Any]:
+        if not self.password_reset_schema_ready:
+            raise AuthError(
+                503,
+                "password_reset_migration_required",
+                "Password reset is unavailable until the database migration is applied.",
+            )
+        try:
+            validate_password_strength(new_password)
+        except ValueError as exc:
+            raise AuthError(400, "invalid_credentials_input", str(exc)) from exc
+
+        tok = (raw_token or "").strip()
+        if len(tok) < 16:
+            raise AuthError(
+                400,
+                "invalid_or_expired_reset_token",
+                "This password reset link is invalid or has expired.",
+            )
+
+        loop = asyncio.get_running_loop()
+        new_pw_hash = await loop.run_in_executor(_HASH_EXECUTOR, _hash_password_bounded, new_password)
+        return await asyncio.to_thread(self._apply_password_reset_with_hash, tok=tok, new_pw_hash=new_pw_hash)
 
     def get_workspace_owner(self, workspace_id: str) -> Optional[str]:
         reader_fn = getattr(self._storage, "_read_fetchone", None)

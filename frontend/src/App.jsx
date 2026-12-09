@@ -1014,6 +1014,7 @@ function AppWorkspace() {
             availableModels={availableModels}
             documents={documents}
             conversations={conversations}
+            onLoadConversation={handleLoadConversation}
             onModelChange={setModelId}
             groqKeyConfigured={groqKeyConfigured}
             onUploadFile={handleUploadFile}
@@ -1037,9 +1038,13 @@ function AppWorkspace() {
             )}
 
             {activeView === 'chat' ? (
-              <main
-                className={`workspace-grid ${sourceCollapsed ? 'source-collapsed' : ''}`}
+              <ViewErrorBoundary
+                resetKey={`chat-${activeDoc?.doc_id || ''}-${conversationId || ''}`}
+                onReturnToChat={handleNewConversation}
               >
+                <main
+                  className={`workspace-grid ${sourceCollapsed ? 'source-collapsed' : ''}`}
+                >
                 <ChatPanel
                   activeDoc={activeDoc}
                   documents={documents}
@@ -1087,7 +1092,8 @@ function AppWorkspace() {
                   onToggleCollapse={() => setSourceCollapsed((c) => !c)}
                   onNavigate={navigateView}
                 />
-              </main>
+                </main>
+              </ViewErrorBoundary>
             ) : (
               <main className="lazy-view-wrap">
                 {uploadError && !pasteModalOpen && (

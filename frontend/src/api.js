@@ -376,6 +376,9 @@ export async function streamChatQuestion({
       selectedDocIds,
       retrievalMode,
       language,
+      responseLength,
+      answerMode,
+      includeVisual,
       conversationId,
       signal,
     });

@@ -341,7 +341,7 @@ export default function QuizLabView({ activeDoc, documents, modelId }) {
           compact={Boolean(quiz || result)}
         />
 
-        <form className="studio-form-card" onSubmit={handleGenerate}>
+        <form className="studio-form-card" onSubmit={handleGenerate} noValidate>
           <div>
             <label className="field-label" htmlFor="quiz-topic">Topic Focus</label>
             <input

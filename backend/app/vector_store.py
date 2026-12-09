@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import threading
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Literal, Optional, Protocol
@@ -253,7 +255,8 @@ class IndexedDocument:
 class ActiveNoteStore:
     """
     Thread-safe hybrid FAISS + BM25 document store with SQLite persistence,
-    content-hash embedding caching, atomic replacement, and multi-document search.
+    bounded LRU workspace memory cache, lazy hydration, content-hash embedding
+    caching, atomic replacement, and multi-document search.
     """
 
     def __init__(
@@ -264,6 +267,7 @@ class ActiveNoteStore:
         max_upload_mb: int = 15,
         enable_cross_encoder: bool = False,
         enable_ocr: bool = False,
+        max_cached_workspaces: Optional[int] = None,
     ) -> None:
         self._embedder = embedder
         self._max_passage_chars = max_passage_chars
@@ -274,10 +278,112 @@ class ActiveNoteStore:
         self._cross_encoder: Optional[OptionalCrossEncoderReranker] = (
             OptionalCrossEncoderReranker() if enable_cross_encoder else None
         )
+        if max_cached_workspaces is None:
+            try:
+                max_cached_workspaces = int((os.getenv("MAX_CACHED_WORKSPACES") or "32").strip())
+            except ValueError:
+                max_cached_workspaces = 32
+        self._max_cached_workspaces = max(2, min(512, int(max_cached_workspaces)))
         self._lock = threading.RLock()
-        self._docs: dict[str, dict[str, IndexedDocument]] = {}
+        self._docs: OrderedDict[str, dict[str, IndexedDocument]] = OrderedDict()
         self._active_id: dict[str, str] = {}
+        self._empty_workspaces: OrderedDict[str, None] = OrderedDict()
         self._restore_from_storage()
+
+    def get_cached_workspace_count(self) -> int:
+        with self._lock:
+            return len(self._docs)
+
+    def _evict_if_needed_locked(self, protect_workspace: Optional[str] = None) -> None:
+        while len(self._docs) > self._max_cached_workspaces:
+            evict_ws: Optional[str] = None
+            for ws_key in self._docs.keys():
+                if ws_key != protect_workspace:
+                    evict_ws = ws_key
+                    break
+            if evict_ws is None:
+                break
+            self._docs.pop(evict_ws, None)
+            self._active_id.pop(evict_ws, None)
+
+    def _mark_empty_locked(self, workspace_id: str) -> None:
+        self._empty_workspaces[workspace_id] = None
+        self._empty_workspaces.move_to_end(workspace_id)
+        while len(self._empty_workspaces) > 4096:
+            self._empty_workspaces.popitem(last=False)
+
+    def _build_workspace_docs(self, workspace_id: str) -> tuple[dict[str, IndexedDocument], Optional[str]]:
+        docs = self._storage.list_documents(workspace_id, include_passages=True)
+        ws_map: dict[str, IndexedDocument] = {}
+        active_doc_id: Optional[str] = None
+        for doc in docs:
+            if not doc.passages:
+                continue
+            content_hash = doc.content_hash or ""
+            cached_vecs = self._storage.get_cached_embeddings(content_hash, self._model_cache_key())
+            if (
+                cached_vecs is not None
+                and cached_vecs.shape[0] == len(doc.passages)
+                and np.all(np.isfinite(cached_vecs))
+            ):
+                index = self._build_faiss_index(cached_vecs)
+            else:
+                vecs = self._embedder.encode([p.text for p in doc.passages])
+                if content_hash and np.all(np.isfinite(vecs)):
+                    self._storage.save_cached_embeddings(content_hash, self._model_cache_key(), vecs)
+                index = self._build_faiss_index(vecs)
+
+            ws_map[doc.doc_id] = IndexedDocument(
+                doc_id=doc.doc_id,
+                workspace_id=workspace_id,
+                filename=doc.filename,
+                source_type=doc.source_type,
+                passages=doc.passages,
+                passage_by_id={p.passage_id: p for p in doc.passages},
+                index=index,
+                bm25=BM25Index(doc.passages),
+                page_count=doc.page_count,
+                paragraph_count=doc.paragraph_count,
+                uploaded_at=doc.uploaded_at,
+                content_hash=content_hash,
+                size_bytes=doc.size_bytes or 0,
+                version=doc.version,
+                duplicate_of=doc.duplicate_of,
+                ocr_used=doc.ocr_used,
+            )
+            if doc.is_active:
+                active_doc_id = doc.doc_id
+        if ws_map and not active_doc_id:
+            active_doc_id = next(iter(ws_map.keys()))
+        return ws_map, active_doc_id
+
+    def _ensure_workspace_loaded(self, workspace_id: str) -> None:
+        with self._lock:
+            if workspace_id in self._docs:
+                self._docs.move_to_end(workspace_id)
+                return
+            if workspace_id in self._empty_workspaces:
+                self._empty_workspaces.move_to_end(workspace_id)
+                return
+
+        try:
+            ws_map, active_doc_id = self._build_workspace_docs(workspace_id)
+        except Exception:
+            return
+
+        with self._lock:
+            if workspace_id in self._docs:
+                self._docs.move_to_end(workspace_id)
+                return
+            if not ws_map:
+                self._mark_empty_locked(workspace_id)
+                return
+            self._empty_workspaces.pop(workspace_id, None)
+            self._docs[workspace_id] = ws_map
+            self._docs.move_to_end(workspace_id)
+            if active_doc_id:
+                self._active_id[workspace_id] = active_doc_id
+            self._evict_if_needed_locked(protect_workspace=workspace_id)
 
     def _model_cache_key(self) -> str:
         base = getattr(self._embedder, "model_name", type(self._embedder).__name__)
@@ -307,56 +413,24 @@ class ActiveNoteStore:
         return vectors
 
     def _restore_from_storage(self) -> None:
-        # Load documents persisted in SQLite across workspace partitions if any exist.
+        # Warm only the hottest recent workspaces at boot; older workspaces hydrate lazily on demand.
         try:
-            workspaces = self._storage.list_workspaces()
+            warmup_limit = min(8, self._max_cached_workspaces)
+            workspaces = self._storage.list_workspaces(limit=warmup_limit)
         except Exception:
             return
 
         for ws in workspaces:
-            docs = self._storage.list_documents(ws, include_passages=True)
-            ws_map: dict[str, IndexedDocument] = {}
-            for doc in docs:
-                if not doc.passages:
-                    continue
-                content_hash = doc.content_hash or ""
-                cached_vecs = self._storage.get_cached_embeddings(content_hash, self._model_cache_key())
-                if (
-                    cached_vecs is not None
-                    and cached_vecs.shape[0] == len(doc.passages)
-                    and np.all(np.isfinite(cached_vecs))
-                ):
-                    index = self._build_faiss_index(cached_vecs)
-                else:
-                    vecs = self._embedder.encode([p.text for p in doc.passages])
-                    if content_hash and np.all(np.isfinite(vecs)):
-                        self._storage.save_cached_embeddings(content_hash, self._model_cache_key(), vecs)
-                    index = self._build_faiss_index(vecs)
-
-                ws_map[doc.doc_id] = IndexedDocument(
-                    doc_id=doc.doc_id,
-                    workspace_id=ws,
-                    filename=doc.filename,
-                    source_type=doc.source_type,
-                    passages=doc.passages,
-                    passage_by_id={p.passage_id: p for p in doc.passages},
-                    index=index,
-                    bm25=BM25Index(doc.passages),
-                    page_count=doc.page_count,
-                    paragraph_count=doc.paragraph_count,
-                    uploaded_at=doc.uploaded_at,
-                    content_hash=content_hash,
-                    size_bytes=doc.size_bytes or 0,
-                    version=doc.version,
-                    duplicate_of=doc.duplicate_of,
-                    ocr_used=doc.ocr_used,
-                )
-                if doc.is_active:
-                    self._active_id[ws] = doc.doc_id
+            try:
+                ws_map, active_doc_id = self._build_workspace_docs(ws)
+            except Exception:
+                continue
             if ws_map:
-                self._docs[ws] = ws_map
-                if ws not in self._active_id:
-                    self._active_id[ws] = docs[0].doc_id
+                with self._lock:
+                    self._docs[ws] = ws_map
+                    if active_doc_id:
+                        self._active_id[ws] = active_doc_id
+                    self._evict_if_needed_locked(protect_workspace=ws)
 
     def replace_with_file(
         self,
@@ -409,10 +483,14 @@ class ActiveNoteStore:
         meta = indexed.to_metadata(include_passages=True, is_active=True)
 
         # Persist to SQLite FIRST inside the lock so storage failures never leave RAM split-brained.
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             self._storage.save_document(workspace_id, meta, set_active=True)
+            self._empty_workspaces.pop(workspace_id, None)
             self._docs.setdefault(workspace_id, {})[doc_id] = indexed
+            self._docs.move_to_end(workspace_id)
             self._active_id[workspace_id] = doc_id
+            self._evict_if_needed_locked(protect_workspace=workspace_id)
 
         return meta
 
@@ -464,10 +542,14 @@ class ActiveNoteStore:
         meta = indexed.to_metadata(include_passages=True, is_active=True)
 
         # Persist to SQLite FIRST inside the lock so storage failures never leave RAM split-brained.
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             self._storage.save_document(workspace_id, meta, set_active=True)
+            self._empty_workspaces.pop(workspace_id, None)
             self._docs.setdefault(workspace_id, {})[doc_id] = indexed
+            self._docs.move_to_end(workspace_id)
             self._active_id[workspace_id] = doc_id
+            self._evict_if_needed_locked(protect_workspace=workspace_id)
 
         return meta
 
@@ -476,6 +558,7 @@ class ActiveNoteStore:
         include_passages: bool = True,
         workspace_id: str = "default",
     ) -> Optional[DocumentMetadata]:
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             active_id = self._active_id.get(workspace_id)
             if not active_id:
@@ -490,6 +573,7 @@ class ActiveNoteStore:
         workspace_id: str = "default",
         include_passages: bool = False,
     ) -> list[DocumentMetadata]:
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             active_id = self._active_id.get(workspace_id)
             ws_docs = list(self._docs.get(workspace_id, {}).values())
@@ -500,6 +584,7 @@ class ActiveNoteStore:
         ]
 
     def get_document(self, doc_id: str, workspace_id: str = "default") -> Optional[DocumentMetadata]:
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             active_id = self._active_id.get(workspace_id)
             doc = self._docs.get(workspace_id, {}).get(doc_id)
@@ -508,6 +593,7 @@ class ActiveNoteStore:
             return doc.to_metadata(include_passages=True, is_active=(doc.doc_id == active_id))
 
     def activate_document(self, doc_id: str, workspace_id: str = "default") -> Optional[DocumentMetadata]:
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             doc = self._docs.get(workspace_id, {}).get(doc_id)
             if doc is None:
@@ -523,6 +609,7 @@ class ActiveNoteStore:
         workspace_id: str = "default",
     ) -> Optional[DocumentMetadata]:
         safe_name = sanitize_filename(new_filename, fallback="workshop_notes.txt")
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             doc = self._docs.get(workspace_id, {}).get(doc_id)
             if doc is None:
@@ -537,18 +624,20 @@ class ActiveNoteStore:
             return doc.to_metadata(include_passages=True, is_active=(doc.doc_id == active_id))
 
     def delete_document(self, doc_id: str, workspace_id: str = "default") -> bool:
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             ws_docs = self._docs.get(workspace_id, {})
             if doc_id not in ws_docs:
                 return False
             self._storage.delete_document(workspace_id, doc_id)
             del ws_docs[doc_id]
-            if self._active_id.get(workspace_id) == doc_id:
+            if not ws_docs:
+                self._docs.pop(workspace_id, None)
+                self._active_id.pop(workspace_id, None)
+                self._mark_empty_locked(workspace_id)
+            elif self._active_id.get(workspace_id) == doc_id:
                 remaining = sorted(ws_docs.values(), key=lambda d: d.uploaded_at, reverse=True)
-                if remaining:
-                    self._active_id[workspace_id] = remaining[0].doc_id
-                else:
-                    self._active_id.pop(workspace_id, None)
+                self._active_id[workspace_id] = remaining[0].doc_id
             return True
 
     def _resolve_target_docs(
@@ -558,6 +647,7 @@ class ActiveNoteStore:
         expected_doc_id: Optional[str],
         selected_doc_ids: Optional[list[str]],
     ) -> list[IndexedDocument]:
+        self._ensure_workspace_loaded(workspace_id)
         with self._lock:
             ws_docs = self._docs.get(workspace_id, {})
             active_id = self._active_id.get(workspace_id)

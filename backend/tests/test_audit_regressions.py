@@ -361,3 +361,127 @@ def test_omega_studio_visual_lesson_and_exam_coach_paths():
         http_client=coach_client,
     )
     assert eval_resp.evaluation["score_out_of_10"] == 8
+
+
+def test_active_note_store_lru_bounds_and_lazy_sqlite_rehydration(tmp_path):
+    db = SQLiteStorage(str(tmp_path / "lru_rehydrate.db"))
+    store = ActiveNoteStore(
+        DeterministicTestEmbedder(),
+        storage=db,
+        max_cached_workspaces=2,
+    )
+
+    # Index across 4 distinct workspaces while RAM capacity is bounded to 2.
+    d1_alpha = store.replace_with_pasted_text(
+        filename="alpha.txt",
+        text="Section 1: Fourier Transform\nFourier analysis decomposes signals into sine frequencies.",
+        workspace_id="ws_1",
+    )
+    store.replace_with_pasted_text(
+        filename="beta.txt",
+        text="Section 1: Sorting\nQuicksort averages O(n log n) comparisons.",
+        workspace_id="ws_2",
+    )
+    store.replace_with_pasted_text(
+        filename="gamma.txt",
+        text="Section 1: Graph BFS\nBreadth-first search uses a FIFO queue.",
+        workspace_id="ws_3",
+    )
+    store.replace_with_pasted_text(
+        filename="delta.txt",
+        text="Section 1: Hashing\nOpen addressing probes sequential slots.",
+        workspace_id="ws_4",
+    )
+
+    assert store.get_cached_workspace_count() <= 2
+    assert "ws_1" not in store._docs  # Cold workspace was evicted from RAM cleanly
+
+    # Cold workspace ws_1 must re-hydrate transparently from SQLite & cached embeddings.
+    ws1_docs = store.list_documents(workspace_id="ws_1")
+    assert [d.doc_id for d in ws1_docs] == [d1_alpha.doc_id]
+    primary, hits = store.search(["Fourier frequencies"], workspace_id="ws_1")
+    assert primary.doc_id == d1_alpha.doc_id
+    assert len(hits) >= 1 and "Fourier" in hits[0][0].text
+
+    # Uploading a second doc to cold/re-hydrated ws_1 preserves d1_alpha too.
+    d1_beta = store.replace_with_pasted_text(
+        filename="alpha2.txt",
+        text="Section 1: Laplace\nLaplace transform generalizes Fourier to complex s-plane.",
+        workspace_id="ws_1",
+    )
+    ws1_all = store.list_documents(workspace_id="ws_1")
+    assert {d.doc_id for d in ws1_all} == {d1_alpha.doc_id, d1_beta.doc_id}
+    assert store.get_cached_workspace_count() <= 2
+    db.close()
+
+
+def test_stream_groq_chat_429_model_fallback_without_nameerror(monkeypatch):
+    from app.llm import stream_groq_chat
+
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_dummy_key_for_stream")
+    seen_models: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_models.append(body.get("model", ""))
+        if len(seen_models) == 1:
+            return httpx.Response(429, json={"error": {"message": "Rate limit reached"}})
+        sse = (
+            'data: {"choices":[{"delta":{"content":"{\\"answer\\":\\"Verified.\\",\\"grounded\\":true,\\"cited_passage_ids\\":[]}"}}]}\n\n'
+            "data: [DONE]\n\n"
+        )
+        return httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})
+
+    class _StreamFallbackClient(httpx.Client):
+        pass
+
+    orig_stream = httpx.Client.stream
+
+    def fake_transport_factory(*args, **kwargs):
+        return _StreamFallbackClient(transport=httpx.MockTransport(handler))
+
+    # Exercise internal stream path directly with runtime=None, http_client=None
+    monkeypatch.setattr("app.llm.httpx.Client", fake_transport_factory)
+    cfg = get_settings()
+    events = list(
+        stream_groq_chat(
+            settings=cfg,
+            messages=[{"role": "user", "content": "hi"}],
+            model="openai/gpt-oss-20b",
+            http_client=None,
+            runtime=None,
+        )
+    )
+    assert len(seen_models) == 2
+    assert seen_models[0] == "openai/gpt-oss-20b"
+    assert seen_models[1] == "openai/gpt-oss-120b"
+    assert events[-1][0] == "done"
+    del orig_stream
+
+
+def test_fresh_generation_locks_bounded_and_cache_prune(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from app.fresh_generation import FreshGenerationService
+
+    fresh = FreshGenerationService()
+    for i in range(620):
+        fresh.workspace_lock(f"ws_ephem_{i}", "quiz")
+    assert len(fresh._ws_locks) <= 512
+
+    db = SQLiteStorage(str(tmp_path / "cache_prune.db"))
+    past_iso = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+    db._conn.execute(
+        """
+        INSERT INTO external_cache (cache_key, provider, query_text, payload_json, expires_at, created_at)
+        VALUES ('expired_1', 'openalex', 'q', '{"items":[]}', ?, ?)
+        """,
+        (past_iso, past_iso),
+    )
+    db._conn.commit()
+    db.set_external_cache("fresh_1", "openalex", "q2", {"items": [1]}, ttl_seconds=1800)
+
+    pruned = db.prune_expired_external_cache()
+    assert pruned == 1
+    assert db.get_external_cache("expired_1") is None
+    assert db.get_external_cache("fresh_1") == {"items": [1]}
+    db.close()

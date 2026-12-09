@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import faiss  # noqa: F401  # Load FAISS native DLL before other C-extensions on Windows
 import hmac
 import json
@@ -170,6 +171,7 @@ def create_app(
             max_upload_mb=cfg.max_upload_mb,
             enable_cross_encoder=cfg.enable_cross_encoder,
             enable_ocr=cfg.enable_ocr,
+            max_cached_workspaces=cfg.max_cached_workspaces,
         )
 
     rate_limiter = SlidingWindowRateLimiter(max_requests_per_minute=cfg.rate_limit_rpm)
@@ -189,6 +191,10 @@ def create_app(
         max_concurrency=cfg.groq_max_concurrency,
     )
     job_manager = GenerationJobManager()
+    gen_executor = ThreadPoolExecutor(
+        max_workers=min(12, max(4, cfg.groq_max_concurrency * 2)),
+        thread_name_prefix="gen_job",
+    )
     fresh_service = FreshGenerationService(embedder=embedder)
 
     @asynccontextmanager
@@ -200,6 +206,11 @@ def create_app(
                 limiter.total_tokens = 64
         except Exception:
             pass
+        try:
+            auth.prune_expired_tokens()
+            db.prune_expired_external_cache()
+        except Exception:
+            pass
         if isinstance(embedder, SentenceTransformerEmbedder) and os.getenv("SKIP_EMBEDDER_WARMUP", "").strip() != "1":
             def _bg_warmup() -> None:
                 try:
@@ -209,6 +220,7 @@ def create_app(
 
             threading.Thread(target=_bg_warmup, daemon=True).start()
         yield
+        gen_executor.shutdown(wait=False, cancel_futures=True)
         provider_runtime.close()
 
     app = FastAPI(
@@ -292,9 +304,19 @@ def create_app(
             return scoped
         return validate_workspace_id(x_workspace_id)
 
+    def _extract_client_ip(request: Request) -> str:
+        # Preserve distinct end-user IPs behind Vercel/Render reverse proxies.
+        for hdr in ("x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"):
+            raw = (request.headers.get(hdr) or "").strip()
+            if raw:
+                first = raw.split(",", 1)[0].strip()[:64]
+                if first:
+                    return first
+        return request.client.host if request.client else "local"
+
     def _check_rate_limit(request: Request, bucket: str) -> Optional[JSONResponse]:
         ws_actor = _authorized_workspace_var.get()
-        actor = f"ws:{ws_actor}" if ws_actor else (request.client.host if request.client else "local")
+        actor = f"ws:{ws_actor}" if ws_actor else _extract_client_ip(request)
         try:
             rate_limiter.check(f"{actor}:{bucket}")
             return None
@@ -1972,7 +1994,7 @@ def create_app(
     # ---------- Additive Authentication & Student Ownership Isolation Routes ----------
 
     def _client_key(request: Request, suffix: str = "") -> str:
-        host = request.client.host if request.client else "local"
+        host = _extract_client_ip(request)
         return f"{host}:{suffix}".strip(":")
 
     @app.get("/api/auth/me", response_model=None)
@@ -1993,15 +2015,15 @@ def create_app(
         }
 
     @app.post("/api/auth/register", response_model=None)
-    def auth_register(request: Request, response: Response, payload: RegisterRequest) -> dict[str, Any] | JSONResponse:
+    async def auth_register(request: Request, response: Response, payload: RegisterRequest) -> dict[str, Any] | JSONResponse:
         try:
             auth.check_auth_rate_limit(_client_key(request, f"reg:{payload.email.strip().lower()}"))
-            user = auth.register_user(
+            user = await auth.async_register_user(
                 email=payload.email,
                 password=payload.password,
                 display_name=payload.display_name,
             )
-            sess = auth.create_session(user["user_id"])
+            sess = await run_in_threadpool(auth.create_session, user["user_id"])
             auth.set_session_cookies(response, sess)
             return {
                 "authenticated": True,
@@ -2019,11 +2041,11 @@ def create_app(
             )
 
     @app.post("/api/auth/login", response_model=None)
-    def auth_login(request: Request, response: Response, payload: LoginRequest) -> dict[str, Any] | JSONResponse:
+    async def auth_login(request: Request, response: Response, payload: LoginRequest) -> dict[str, Any] | JSONResponse:
         try:
             auth.check_auth_rate_limit(_client_key(request, f"login:{payload.email.strip().lower()}"))
-            user = auth.authenticate_password(email=payload.email, password=payload.password)
-            sess = auth.create_session(user["user_id"])
+            user = await auth.async_authenticate_password(email=payload.email, password=payload.password)
+            sess = await run_in_threadpool(auth.create_session, user["user_id"])
             auth.set_session_cookies(response, sess)
             return {
                 "authenticated": True,
@@ -2119,14 +2141,14 @@ def create_app(
             )
 
     @app.post("/api/auth/reset-password", response_model=None)
-    def auth_reset_password(
+    async def auth_reset_password(
         request: Request,
         response: Response,
         payload: CompletePasswordResetRequest,
     ) -> dict[str, Any] | JSONResponse:
         try:
             auth.check_auth_rate_limit(_client_key(request, "reset_submit"))
-            res = auth.complete_password_reset(raw_token=payload.token, new_password=payload.new_password)
+            res = await auth.async_complete_password_reset(raw_token=payload.token, new_password=payload.new_password)
             auth.clear_session_cookies(response)
             return res
         except AuthError as exc:
@@ -2240,7 +2262,7 @@ def create_app(
                     current_request_id.reset(tok_id)
                     current_provider_runtime.reset(tok_rt)
 
-            threading.Thread(target=_run_fc_job, daemon=True).start()
+            gen_executor.submit(_run_fc_job)
             return job_manager.get_job(ws, job_id)  # type: ignore[return-value]
 
         req_q = payload.quiz or QuizGenerateRequest()
@@ -2330,7 +2352,7 @@ def create_app(
                 current_request_id.reset(tok_id)
                 current_provider_runtime.reset(tok_rt)
 
-        threading.Thread(target=_run_quiz_job, daemon=True).start()
+        gen_executor.submit(_run_quiz_job)
         return job_manager.get_job(ws, job_id)  # type: ignore[return-value]
 
     @app.get("/api/generation/jobs/{job_id}", response_model=GenerationJobStatus)

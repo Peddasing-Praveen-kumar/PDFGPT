@@ -324,8 +324,20 @@ class SQLiteStorage:
         row = self._read_fetchone("SELECT version FROM schema_version LIMIT 1")
         return int(row["version"]) if row else 0
 
-    def list_workspaces(self) -> list[str]:
-        rows = self._read_fetchall("SELECT DISTINCT workspace_id FROM documents")
+    def list_workspaces(self, limit: Optional[int] = None) -> list[str]:
+        if limit is not None and limit > 0:
+            rows = self._read_fetchall(
+                """
+                SELECT workspace_id, MAX(uploaded_at) AS latest_at
+                FROM documents
+                GROUP BY workspace_id
+                ORDER BY latest_at DESC
+                LIMIT ?
+                """,
+                (int(limit),),
+            )
+        else:
+            rows = self._read_fetchall("SELECT DISTINCT workspace_id FROM documents")
         return [str(r[0]) for r in rows if r[0]]
 
     # ---------- Embedding Cache ----------
@@ -430,6 +442,13 @@ class SQLiteStorage:
                 (cache_key, provider, query_text[:200], json.dumps(payload), expires_iso, now_dt.isoformat()),
             )
             self._conn.commit()
+
+    def prune_expired_external_cache(self) -> int:
+        now_iso = _utc_now()
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM external_cache WHERE expires_at <= ?", (now_iso,))
+            self._conn.commit()
+            return int(cur.rowcount or 0)
 
     # ---------- Documents ----------
 

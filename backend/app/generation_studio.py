@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
@@ -1053,10 +1054,12 @@ class GenerationJobManager:
     def _prune_jobs_locked(self) -> None:
         if len(self._jobs) <= self._max_retained_jobs:
             return
+        now_mono = time.monotonic()
         terminal = [
             jid
             for jid, entry in self._jobs.items()
             if entry["status"].status in ("completed", "partial", "failed", "cancelled")
+            or (now_mono - float(entry.get("created_at_mono", now_mono))) > 3600.0
         ]
         while len(self._jobs) > self._max_retained_jobs and terminal:
             oldest = terminal.pop(0)
@@ -1071,6 +1074,7 @@ class GenerationJobManager:
             self._cancel_events[job_id] = cancel_event
             self._jobs[job_id] = {
                 "workspace_id": workspace_id,
+                "created_at_mono": time.monotonic(),
                 "status": GenerationJobStatus(
                     job_id=job_id,
                     target=target,  # type: ignore[arg-type]

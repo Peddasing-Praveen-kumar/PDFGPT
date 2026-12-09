@@ -65,6 +65,14 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
   const touchStartXRef = useRef(null);
   const fcTts = useSpeechSynthesis({ language });
   const activeJobIdRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     saveStudioPrefs('flashcards', {
@@ -200,9 +208,11 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
             model: modelId || undefined,
           },
           onJobCreated: (j) => {
+            if (!mountedRef.current) return;
             activeJobIdRef.current = j.job_id;
           },
           onProgress: (j) => {
+            if (!mountedRef.current) return;
             setJobProgress({
               active: j.status === 'running',
               generatedCount: j.generated_count,
@@ -213,6 +223,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
             });
           },
         });
+        if (!mountedRef.current) return;
         const created = Array.isArray(jobResult?.items) ? jobResult.items : [];
         if (jobResult?.warning_message) {
           setPartialWarning(jobResult.warning_message);
@@ -259,8 +270,9 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
               model: modelId || undefined,
             };
         const created = await generateFlashcards(payload, (meta) => {
-          if (meta?.warning) setPartialWarning(meta.warning);
+          if (mountedRef.current && meta?.warning) setPartialWarning(meta.warning);
         });
+        if (!mountedRef.current) return;
         if (Array.isArray(created) && created.length > 0) {
           setCards((prev) => [...created, ...prev]);
           setIdx(0);
@@ -271,27 +283,28 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
         }
       }
     } catch (err) {
-      setError(err.message || 'Could not generate flashcards.');
+      if (mountedRef.current) setError(err.message || 'Could not generate flashcards.');
     } finally {
       activeJobIdRef.current = null;
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   };
 
   const handleRate = async (rating) => {
-    const card = visibleCards[idx];
+    const card = visibleCards[safeIdx];
     if (!card || isReviewing) return;
     setIsReviewing(true);
     try {
       const updated = await reviewFlashcard(card.card_id, rating);
+      if (!mountedRef.current) return;
       setCards((prev) => prev.map((c) => (c.card_id === updated.card_id ? updated : c)));
       setFlipped(false);
       setShowHint(false);
-      setIdx((prev) => (prev + 1 < visibleCards.length ? prev + 1 : 0));
+      setIdx(visibleCards.length > 0 ? (safeIdx + 1 < visibleCards.length ? safeIdx + 1 : 0) : 0);
     } catch (err) {
-      setError(err.message);
+      if (mountedRef.current) setError(err.message);
     } finally {
-      setIsReviewing(false);
+      if (mountedRef.current) setIsReviewing(false);
     }
   };
 
@@ -313,6 +326,10 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
   const safeIdx = visibleCards.length > 0 ? Math.min(idx, visibleCards.length - 1) : 0;
   const current = visibleCards[safeIdx] || null;
 
+  useEffect(() => {
+    setIdx((prev) => (visibleCards.length === 0 ? 0 : Math.min(prev, visibleCards.length - 1)));
+  }, [visibleCards.length]);
+
   return (
     <div className="view-scroll">
       <div className="page-container">
@@ -324,7 +341,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
           compact={Boolean(current)}
         />
 
-        <form className="studio-form-card" onSubmit={handleGenerate}>
+        <form className="studio-form-card" onSubmit={handleGenerate} noValidate>
           <div>
             <label className="field-label" htmlFor="fc-topic">Topic</label>
             <input
@@ -600,7 +617,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                   setFlipped(false);
                   setShowHint(false);
                   setActiveCitation(null);
-                  setIdx((prev) => (prev - 1 + visibleCards.length) % visibleCards.length);
+                  setIdx((safeIdx - 1 + visibleCards.length) % visibleCards.length);
                 }}
               >
                 Prev
@@ -625,7 +642,7 @@ export default function FlashcardsView({ activeDoc, documents, modelId }) {
                   setFlipped(false);
                   setShowHint(false);
                   setActiveCitation(null);
-                  setIdx((prev) => (prev + 1) % visibleCards.length);
+                  setIdx((safeIdx + 1) % visibleCards.length);
                 }}
               >
                 Next

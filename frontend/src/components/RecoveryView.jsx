@@ -20,7 +20,7 @@ import LayeredIllustration from './retro/LayeredIllustration';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
 import LiquidWaveButton from './retro/LiquidWaveButton';
 import { AnimatedLine, MotionNumber, MotionText, ParticleBurst } from './motion/MotionEngine';
-import GenerationConfig, { loadStudioPrefs, saveStudioPrefs } from './studio/GenerationConfig';
+import GenerationConfig, { loadStudioPrefs, saveStudioPrefs, validateStrictQuantity } from './studio/GenerationConfig';
 import ProgressRing from './spatial/ProgressRing';
 
 const DURATION_OPTIONS = [
@@ -109,9 +109,25 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
     };
   }, []);
 
+  useEffect(() => {
+    const valid = new Set(documents.map((d) => d.doc_id));
+    setSelectedDocIds((prev) => (prev.some((id) => !valid.has(id)) ? prev.filter((id) => valid.has(id)) : prev));
+  }, [documents]);
+
   const handleGenerate = async (e) => {
     e.preventDefault();
     if (!activeDoc && documents.length === 0) return;
+    if (!topic.trim()) {
+      setError('Enter a workshop topic to build your recovery roadmap.');
+      return;
+    }
+    const minsCheck = validateStrictQuantity(durationDraft, 5, 180, 'minutes');
+    if (!minsCheck.valid) {
+      setError(minsCheck.error);
+      return;
+    }
+    const targetMinutes = minsCheck.value;
+    setDurationMinutes(targetMinutes);
     setIsGenerating(true);
     setError(null);
     try {
@@ -123,7 +139,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
             : [documents[0].doc_id];
 
       const isBaseline =
-        [5, 15, 30, 60].includes(Number(durationMinutes)) &&
+        [5, 15, 30, 60].includes(targetMinutes) &&
         depth === 'balanced' &&
         Number(practiceCount) === 3 &&
         difficulty === 'intermediate';
@@ -134,7 +150,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
               topic,
               doc_ids: docIds,
               knowledge_level: knowledgeLevel,
-              duration_minutes: Number(durationMinutes),
+              duration_minutes: targetMinutes,
               language,
               objective,
               model: modelId || undefined,
@@ -143,7 +159,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
               topic,
               doc_ids: docIds,
               knowledge_level: knowledgeLevel,
-              duration_minutes: Number(durationMinutes),
+              duration_minutes: targetMinutes,
               depth,
               practice_count: Number(practiceCount),
               difficulty,
@@ -204,7 +220,7 @@ export default function RecoveryView({ activeDoc, documents, modelId }) {
           compact={Boolean(activeSession)}
         />
 
-        <form className="studio-form-card" onSubmit={handleGenerate}>
+        <form className="studio-form-card" onSubmit={handleGenerate} noValidate>
           <div className="form-grid-2">
             <div>
               <label className="field-label" htmlFor="rec-topic">Missed Workshop Topic</label>
