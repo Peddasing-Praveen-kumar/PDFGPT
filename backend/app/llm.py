@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from typing import Any, Iterator, Optional
@@ -500,18 +501,32 @@ def _should_retry_rate_limit(resp: httpx.Response, attempt: int, max_retries: in
     return 1.5 * (2**attempt)
 
 
+_RATE_LIMIT_FALLBACK_MODELS: tuple[str, ...] = (
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+)
+
+
+def _format_rate_limit_wait(raw_wait: str) -> str:
+    clean_wait = raw_wait.strip().rstrip(".")
+    sec_match = re.fullmatch(r"(\d+\.\d{3,})s", clean_wait, flags=re.IGNORECASE)
+    if sec_match:
+        return f"{max(1, int(math.ceil(float(sec_match.group(1)))))}s"
+    return clean_wait
+
+
 def _build_rate_limit_error(resp: httpx.Response) -> GroqServiceError:
     detail = _extract_groq_error_message(resp)
     wait_match = re.search(r"try again in\s+([0-9hms.]+)", detail, flags=re.IGNORECASE)
     retry_after = _parse_retry_after_seconds(resp)
     if wait_match:
-        clean_wait = wait_match.group(1).rstrip(".")
-        wait_hint = f" (try again in {clean_wait}, or switch model in the top bar)."
+        clean_wait = _format_rate_limit_wait(wait_match.group(1))
+        wait_hint = f" (try again in {clean_wait})."
     elif retry_after is not None and retry_after > 0:
-        secs = max(1, int(round(retry_after)))
-        wait_hint = f" (try again in ~{secs}s, or switch model in the top bar)"
+        secs = max(1, int(math.ceil(retry_after)))
+        wait_hint = f" (try again in ~{secs}s)."
     else:
-        wait_hint = " Wait a moment and retry, or switch model in the top bar."
+        wait_hint = ". Wait a few seconds and retry."
     return GroqServiceError(
         error_type="groq_rate_limit",
         message=f"Groq API rate limit reached{wait_hint}",
@@ -608,7 +623,9 @@ def call_groq_chat(
     ))
 
     def _run_attempts() -> tuple[str, str]:
+        nonlocal selected_model, payload
         last_exc: Optional[GroqServiceError] = None
+        tried_models: set[str] = {selected_model}
         for attempt in range(max_retries + 1):
             t0 = time.perf_counter()
             try:
@@ -669,6 +686,21 @@ def call_groq_chat(
                     )
                 raise GroqServiceError(error_type="groq_auth_error", message=msg, status_code=502)
             if response.status_code == 429:
+                should_retry = (response.headers.get("x-should-retry") or "").strip().lower()
+                # On live requests without an explicit caller model override, fail over to another Groq model bucket before surfacing 429.
+                if http_client is None and should_retry != "false":
+                    alt_model = next((m for m in _RATE_LIMIT_FALLBACK_MODELS if m not in tried_models), None)
+                    if alt_model:
+                        tried_models.add(alt_model)
+                        selected_model = alt_model
+                        payload = _build_groq_payload(
+                            model=selected_model,
+                            messages=messages,
+                            temperature=temperature,
+                            json_mode=json_mode,
+                            stream=False,
+                        )
+                        continue
                 wait_s = _should_retry_rate_limit(response, attempt, max_retries)
                 if wait_s is not None:
                     time.sleep(wait_s)
@@ -906,6 +938,25 @@ def stream_groq_chat(
                     raise GroqServiceError(error_type="groq_unavailable", message=str(exc), status_code=503) from exc
             try:
                 with client.stream("POST", url, headers=headers, json=payload) as resp:
+                    if resp.status_code == 429 and http_client is None:
+                        should_retry = (resp.headers.get("x-should-retry") or "").strip().lower()
+                        alt_model = (
+                            next((m for m in _RATE_LIMIT_FALLBACK_MODELS if m != selected_model), None)
+                            if should_retry != "false"
+                            else None
+                        )
+                        if alt_model:
+                            selected_model = alt_model
+                            payload = _build_groq_payload(
+                                model=selected_model,
+                                messages=messages,
+                                temperature=temperature,
+                                json_mode=json_mode,
+                                stream=True,
+                            )
+                            with client.stream("POST", url, headers=headers, json=payload) as fallback_resp:
+                                yield from _consume_and_track(fallback_resp)
+                                return
                     if resp.status_code == 400:
                         err_lower = resp.read().decode("utf-8", errors="ignore").lower()
                         fallback_payload = _strip_rejected_optional_params(payload, err_lower)

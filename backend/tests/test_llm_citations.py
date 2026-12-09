@@ -166,6 +166,31 @@ def test_groq_long_rate_limit_fails_fast_and_strips_org_id(monkeypatch):
     assert exc_info.value.error_type == "groq_rate_limit"
     assert "7m29.28s" in exc_info.value.message
     assert "org_secret123" not in exc_info.value.message
+    assert "top bar" not in exc_info.value.message.lower()
+
+
+def test_rate_limit_wait_rounds_noisy_decimals_without_stale_hint(monkeypatch):
+    monkeypatch.setattr("app.llm.get_groq_api_key", lambda: "gsk_test_123")
+    cfg = Settings(
+        groq_api_base_url="https://api.groq.com/openai/v1",
+        groq_model="openai/gpt-oss-20b",
+        embedding_model="sentence-transformers/all-MiniLM-L6-v2",
+        allowed_origins=["http://localhost:5173"],
+    )
+
+    def _frac_rate_limit(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429,
+            headers={"retry-after": "19.064999999", "x-should-retry": "false"},
+            json={"error": {"message": "Rate limit reached. Please try again in 19.064999999s."}},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(_frac_rate_limit))
+    with pytest.raises(GroqServiceError) as exc_info:
+        call_groq_chat(settings=cfg, messages=[{"role": "user", "content": "hi"}], http_client=client)
+    assert "20s" in exc_info.value.message
+    assert "19.064999999s" not in exc_info.value.message
+    assert "top bar" not in exc_info.value.message.lower()
 
 
 def test_stream_empty_content_raises_invalid_response(monkeypatch):
