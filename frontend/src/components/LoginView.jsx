@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Lock, Mail, UserPlus } from 'lucide-react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
+import { AlertCircle, Eye, EyeOff, Lock, UserPlus } from 'lucide-react';
 import { StudioLearningLogo } from './retro/LiquidGlass';
 import { HybridCard, PaperGlassLogin } from './ui/PaperGlass';
 import LiquidWaveButton from './retro/LiquidWaveButton';
@@ -10,11 +10,8 @@ const IS_TEST_ENV =
   (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') ||
   (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || ''));
 import {
-  completePasswordReset,
   loginStudent,
   registerStudent,
-  requestPasswordReset,
-  validatePasswordResetToken,
 } from '../api';
 
 const LazyLoginLiquidScene3D = lazy(() =>
@@ -110,117 +107,25 @@ function LoginRetroStage() {
 
 export default function LoginView({
   onAuthSuccess,
-  initialResetToken = '',
-  onClearResetToken,
-  authMeta = {},
 }) {
-  void authMeta;
-  const [mode, setMode] = useState(initialResetToken ? 'reset' : 'signin');
+  const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const [infoMessage, setInfoMessage] = useState('');
-  const [resetTokenStatus, setResetTokenStatus] = useState(
-    initialResetToken ? 'checking' : 'idle'
-  );
   const { allowHeroWebGL, reducedMotion } = useMotionPreferences();
   const useWebGLLogin = allowHeroWebGL && !reducedMotion && !IS_TEST_ENV;
-
-  useEffect(() => {
-    const tok = (initialResetToken || '').trim();
-    if (!tok) return undefined;
-    let active = true;
-    setMode('reset');
-    setError(null);
-    setInfoMessage('');
-    setResetTokenStatus('checking');
-    validatePasswordResetToken(tok)
-      .then(() => {
-        if (active) setResetTokenStatus('valid');
-      })
-      .catch((err) => {
-        if (active) {
-          setResetTokenStatus('invalid');
-          setError(err?.message || 'This password reset link is invalid or has expired.');
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [initialResetToken]);
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
     setError(null);
-    setInfoMessage('');
-    if (nextMode !== 'reset' && initialResetToken) {
-      onClearResetToken?.();
-    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    setInfoMessage('');
-
-    if (mode === 'forgot') {
-      const cleanEmail = email.trim();
-      if (!cleanEmail || !cleanEmail.includes('@')) {
-        setError('Enter the email address associated with your account.');
-        return;
-      }
-      setSubmitting(true);
-      try {
-        const res = await requestPasswordReset({ email: cleanEmail });
-        setInfoMessage(
-          res?.message ||
-            'If an account matches that email, password reset instructions have been sent.'
-        );
-      } catch (err) {
-        setError(err?.message || 'Could not process your password reset request right now.');
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (mode === 'reset') {
-      if (!password) {
-        setError('Enter a new password.');
-        return;
-      }
-      if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
-        setError('Password must be at least 8 characters including a letter and digit.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError('Passwords do not match.');
-        return;
-      }
-      setSubmitting(true);
-      try {
-        const res = await completePasswordReset({
-          token: initialResetToken,
-          newPassword: password,
-        });
-        setPassword('');
-        setConfirmPassword('');
-        setResetTokenStatus('completed');
-        setInfoMessage(
-          res?.message || 'Your password has been reset. Sign in with your new password.'
-        );
-        onClearResetToken?.();
-      } catch (err) {
-        setError(err?.message || 'This password reset link is invalid or has expired.');
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -301,296 +206,129 @@ export default function LoginView({
             aria-label="Student authentication"
           >
           <div className="login-auth-header">
-            {(mode === 'signin' || mode === 'register') && (
-              <div className="login-mode-tabs" role="tablist" aria-label="Authentication mode">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signin'}
-                  className={`login-mode-tab ${mode === 'signin' ? 'active' : ''}`}
-                  onClick={() => switchMode('signin')}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'register'}
-                  className={`login-mode-tab ${mode === 'register' ? 'active' : ''}`}
-                  onClick={() => switchMode('register')}
-                >
-                  <UserPlus size={14} />
-                  <span>Create account</span>
-                </button>
-              </div>
-            )}
-            <h2>
-              {mode === 'register'
-                ? 'Create account'
-                : mode === 'forgot'
-                  ? 'Reset your password'
-                  : mode === 'reset'
-                    ? 'Set a new password'
-                    : 'Welcome back'}
-            </h2>
+            <div className="login-mode-tabs" role="tablist" aria-label="Authentication mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signin'}
+                className={`login-mode-tab ${mode === 'signin' ? 'active' : ''}`}
+                onClick={() => switchMode('signin')}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={`login-mode-tab ${mode === 'register' ? 'active' : ''}`}
+                onClick={() => switchMode('register')}
+              >
+                <UserPlus size={14} />
+                <span>Create account</span>
+              </button>
+            </div>
+            <h2>{mode === 'register' ? 'Create account' : 'Welcome back'}</h2>
             <p>
               {mode === 'register'
                 ? 'Set up your personal workspace for handouts, quizzes, and study notes.'
-                : mode === 'forgot'
-                  ? 'Enter your email address and we will send a single-use reset link if an account exists.'
-                  : mode === 'reset'
-                    ? 'Choose a strong new password with at least 8 characters, including a letter and digit.'
-                    : 'Sign in with your account email and password to continue.'}
+                : 'Sign in with your account email and password to continue.'}
             </p>
           </div>
 
-          {mode === 'reset' && resetTokenStatus === 'checking' ? (
-            <div className="login-reset-status" role="status" data-testid="reset-validating">
-              Validating your reset link…
-            </div>
-          ) : mode === 'reset' && resetTokenStatus === 'invalid' ? (
-            <div className="login-form" data-testid="reset-invalid-panel">
-              {error && (
-                <div className="login-error-banner" role="alert" data-testid="reset-invalid-banner">
-                  <AlertCircle size={15} />
-                  <span>{error}</span>
-                </div>
-              )}
-              <div className="login-recovery-actions">
+          <form onSubmit={handleSubmit} className="login-form" noValidate>
+            {mode === 'register' && (
+              <label className="login-field-group login-stagger-item" style={{ '--login-step': 1.5 }} htmlFor="login-name">
+                <span>Full name</span>
+                <input
+                  id="login-name"
+                  type="text"
+                  className="login-input"
+                  autoComplete="name"
+                  placeholder="e.g., Priya Nair"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  disabled={submitting}
+                />
+              </label>
+            )}
+
+            <label className="login-field-group login-stagger-item" style={{ '--login-step': 2 }} htmlFor="login-email">
+              <span>Email</span>
+              <input
+                id="login-email"
+                type="email"
+                className="login-input"
+                autoComplete="email"
+                placeholder="you@student.edu"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={submitting}
+              />
+            </label>
+
+            <div className="login-field-group login-stagger-item" style={{ '--login-step': 3 }}>
+              <div className="login-label-row">
+                <label htmlFor="login-password">Password</label>
+              </div>
+              <div className="login-password-wrap">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className="login-input login-password-input"
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  placeholder="Your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={submitting}
+                />
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => switchMode('forgot')}
+                  className="password-eye-btn"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  Request a new reset link
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => switchMode('signin')}
-                >
-                  <ArrowLeft size={14} />
-                  <span>Back to sign in</span>
+                  <MotionIcon iconKey={showPassword ? 'hide' : 'show'}>
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </MotionIcon>
                 </button>
               </div>
             </div>
-          ) : mode === 'reset' && resetTokenStatus === 'completed' ? (
-            <div className="login-form" data-testid="reset-completed-panel">
-              {infoMessage && (
-                <div className="login-success-banner" role="status" data-testid="reset-success-banner">
-                  <CheckCircle2 size={15} />
-                  <span>{infoMessage}</span>
-                </div>
-              )}
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                data-testid="reset-done-signin-btn"
-                onClick={() => switchMode('signin')}
+
+            {error && (
+              <div
+                key={error}
+                className="login-error-banner motion-impact-shake"
+                role="alert"
+                aria-live="polite"
+                data-testid="login-error"
               >
-                Sign in with new password
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="login-form" noValidate>
-              {mode === 'register' && (
-                <label className="login-field-group login-stagger-item" style={{ '--login-step': 1.5 }} htmlFor="login-name">
-                  <span>Full name</span>
-                  <input
-                    id="login-name"
-                    type="text"
-                    className="login-input"
-                    autoComplete="name"
-                    placeholder="e.g., Priya Nair"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    disabled={submitting}
-                  />
-                </label>
-              )}
+                <AlertCircle size={15} />
+                <span>{error}</span>
+              </div>
+            )}
 
-              {(mode === 'signin' || mode === 'register' || mode === 'forgot') && (
-                <label className="login-field-group login-stagger-item" style={{ '--login-step': 2 }} htmlFor="login-email">
-                  <span>Email</span>
-                  <input
-                    id="login-email"
-                    type="email"
-                    className="login-input"
-                    autoComplete="email"
-                    placeholder="you@student.edu"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={submitting}
-                  />
-                </label>
-              )}
-
-              {(mode === 'signin' || mode === 'register' || mode === 'reset') && (
-                <div className="login-field-group login-stagger-item" style={{ '--login-step': 3 }}>
-                  <div className="login-label-row">
-                    <label htmlFor="login-password">
-                      {mode === 'reset' ? 'New password' : 'Password'}
-                    </label>
-                    {mode === 'signin' && (
-                      <button
-                        type="button"
-                        className="login-forgot-link"
-                        data-testid="forgot-password-link"
-                        onClick={() => switchMode('forgot')}
-                      >
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-                  <div className="login-password-wrap">
-                    <input
-                      id="login-password"
-                      type={showPassword ? 'text' : 'password'}
-                      className="login-input login-password-input"
-                      autoComplete={mode === 'register' || mode === 'reset' ? 'new-password' : 'current-password'}
-                      placeholder={mode === 'reset' ? 'New strong password' : 'Your password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      disabled={submitting}
-                    />
-                    <button
-                      type="button"
-                      className="password-eye-btn"
-                      onClick={() => setShowPassword((s) => !s)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      title={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      <MotionIcon iconKey={showPassword ? 'hide' : 'show'}>
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </MotionIcon>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {mode === 'reset' && (
-                <label className="login-field-group login-stagger-item" style={{ '--login-step': 3.5 }} htmlFor="reset-confirm-password">
-                  <span>Confirm new password</span>
-                  <input
-                    id="reset-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
-                    className="login-input"
-                    autoComplete="new-password"
-                    placeholder="Re-enter your new password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={submitting}
-                  />
-                </label>
-              )}
-
-              {error && (
-                <div
-                  key={error}
-                  className="login-error-banner motion-impact-shake"
-                  role="alert"
-                  aria-live="polite"
-                  data-testid="login-error"
-                >
-                  <AlertCircle size={15} />
-                  <span>{error}</span>
-                  {mode === 'signin' && (
-                    <button
-                      type="button"
-                      className="login-forgot-link"
-                      onClick={() => switchMode('forgot')}
-                      style={{ marginLeft: 'auto' }}
-                    >
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {infoMessage && (
-                <div
-                  className="login-success-banner"
-                  role="status"
-                  aria-live="polite"
-                  data-testid="forgot-success-banner"
-                >
-                  <CheckCircle2 size={15} />
-                  <span>{infoMessage}</span>
-                </div>
-              )}
-
-              <LiquidWaveButton
-                type="submit"
-                disabled={submitting}
-                loading={submitting}
-                initialLabel={
-                  submitting
-                    ? mode === 'register'
-                      ? 'Creating private workspace…'
-                      : mode === 'forgot'
-                        ? 'Sending reset link…'
-                        : mode === 'reset'
-                          ? 'Updating password…'
-                          : 'Signing in…'
-                    : mode === 'register'
-                      ? 'Create account'
-                      : mode === 'forgot'
-                        ? 'Send reset link'
-                        : mode === 'reset'
-                          ? 'Reset password'
-                          : 'Sign in'
-                }
-                hoverLabel={
-                  mode === 'register'
-                    ? 'Launch Studio'
-                    : mode === 'forgot'
-                      ? 'Send Email'
-                      : mode === 'reset'
-                        ? 'Save Password'
-                        : 'Enter Studio'
-                }
-                loadingLabel={
-                  mode === 'register'
+            <LiquidWaveButton
+              type="submit"
+              disabled={submitting}
+              loading={submitting}
+              initialLabel={
+                submitting
+                  ? mode === 'register'
                     ? 'Creating private workspace…'
-                    : mode === 'forgot'
-                      ? 'Sending reset link…'
-                      : mode === 'reset'
-                        ? 'Updating password…'
-                        : 'Signing in…'
-                }
-                aria-label={
-                  mode === 'register'
+                    : 'Signing in…'
+                  : mode === 'register'
                     ? 'Create account'
-                    : mode === 'forgot'
-                      ? 'Send reset link'
-                      : mode === 'reset'
-                        ? 'Reset password'
-                        : 'Sign in'
-                }
-                icon={mode === 'forgot' ? <Mail size={15} /> : mode === 'reset' ? <KeyRound size={15} /> : <Lock size={15} />}
-                className="login-submit-btn login-stagger-item"
-                data-testid={
-                  mode === 'forgot'
-                    ? 'forgot-submit-btn'
-                    : mode === 'reset'
-                      ? 'reset-submit-btn'
-                      : 'login-submit-btn'
-                }
-              />
-
-              {mode === 'forgot' && (
-                <button
-                  type="button"
-                  className="login-back-link"
-                  data-testid="back-to-signin-link"
-                  onClick={() => switchMode('signin')}
-                >
-                  <ArrowLeft size={14} />
-                  <span>Back to sign in</span>
-                </button>
-              )}
-            </form>
-          )}
+                    : 'Sign in'
+              }
+              hoverLabel={mode === 'register' ? 'Launch Studio' : 'Enter Studio'}
+              loadingLabel={mode === 'register' ? 'Creating private workspace…' : 'Signing in…'}
+              aria-label={mode === 'register' ? 'Create account' : 'Sign in'}
+              icon={<Lock size={15} />}
+              className="login-submit-btn login-stagger-item"
+              data-testid="login-submit-btn"
+            />
+          </form>
           </HybridCard>
         </div>
       </div>

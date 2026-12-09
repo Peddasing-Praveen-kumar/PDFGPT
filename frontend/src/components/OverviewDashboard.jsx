@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   ClipboardPaste,
-  Compass,
   FileText,
   GraduationCap,
   Layers,
@@ -160,16 +159,6 @@ export default function OverviewDashboard({
             ) : (
               <span className="pill-subtle rounded-xl border-2 border-black bg-white/80 px-3 py-1 font-bold">No handout indexed</span>
             )}
-            <PaperGlassButton
-              type="button"
-              size="sm"
-              variant="secondary"
-              data-testid="overview-open-explorer"
-              icon={<Compass size={14} />}
-              onClick={() => onNavigate('explorer')}
-            >
-              3D Knowledge Explorer
-            </PaperGlassButton>
           </div>
         </header>
 

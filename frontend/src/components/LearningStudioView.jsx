@@ -36,7 +36,7 @@ export default function LearningStudioView({
           description={
             activeDoc
               ? `Grounded in ${activeDoc.filename}${weakCount > 0 ? ` · ${weakCount} review focus areas ready` : ''}`
-              : 'Select any of the 6 active studio modules below to turn your notes into interactive active recall.'
+              : `Select any of the ${modules.length} active studio modules below to turn your notes into interactive active recall.`
           }
           illustration="lessons"
           compact

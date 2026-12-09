@@ -1,10 +1,9 @@
 import React from 'react';
-import { Cpu, Monitor, Moon, Sparkles, Sun, Zap } from 'lucide-react';
+import { Moon, Sparkles, Sun } from 'lucide-react';
 import StudioEditorialBanner from './retro/StudioEditorialBanner';
-import { HybridCard, PaperGlassButton, PaperGlassInput } from './ui/PaperGlass';
+import { HybridCard } from './ui/PaperGlass';
 import {
   GRAPHICS_MODES,
-  OMEGA_QUALITY_TIERS,
   useMotionPreferences,
 } from './motion/MotionEngine';
 
@@ -15,46 +14,24 @@ const MODE_DETAILS = {
   },
   balanced: {
     label: 'Balanced',
-    summary: 'Crisp Framer spring interactions with smooth selective 3D scenes.',
+    summary: 'Crisp Framer spring interactions with smooth selective visual scenes.',
   },
   immersive: {
     label: 'Cinematic MAX',
-    summary: 'Full multi-layer spatial optical rendering, fluid transitions, and WebGL depth.',
+    summary: 'Full multi-layer spatial optical styling and fluid page transitions.',
   },
 };
 
 export default function SettingsView({
   theme = 'light',
   onToggleTheme,
-  modelId = '',
-  defaultModelId = '',
-  availableModels = [],
-  onModelChange,
 }) {
   const {
     graphicsMode,
     setGraphicsMode,
-    qualityTier,
-    setQualityTier,
-    measuredFps,
     reducedMotion,
     effectiveMode,
   } = useMotionPreferences();
-
-  const [draftModel, setDraftModel] = React.useState(modelId);
-  const [savedBanner, setSavedBanner] = React.useState('');
-
-  React.useEffect(() => {
-    setDraftModel(modelId);
-  }, [modelId]);
-
-  const handleSaveModel = (e) => {
-    e.preventDefault();
-    const cleaned = draftModel.trim() || defaultModelId;
-    onModelChange?.(cleaned);
-    setSavedBanner(`Model updated to ${cleaned}`);
-    window.setTimeout(() => setSavedBanner(''), 2500);
-  };
 
   return (
     <div className="view-scroll">
@@ -62,7 +39,7 @@ export default function SettingsView({
         <StudioEditorialBanner
           titlePrimary="Workspace"
           titleAccent="Settings"
-          description="Configure interface theme, rendering fidelity, 3D GPU tier, and active Groq language model."
+          description="Configure interface theme and visual motion comfort."
           illustration="default"
           compact
         />
@@ -104,7 +81,7 @@ export default function SettingsView({
             </div>
           </HybridCard>
 
-          {/* Spatial Graphics Quality */}
+          {/* Motion & Visual Comfort */}
           <HybridCard as="section" interactive={false} className="settings-panel-card">
             <div className="settings-card-head">
               <span className="haven-icon-circle tone-peach">
@@ -147,99 +124,6 @@ export default function SettingsView({
                 );
               })}
             </div>
-          </HybridCard>
-
-          {/* 3D Quality Tier */}
-          <HybridCard as="section" interactive={false} className="settings-panel-card">
-            <div className="settings-card-head">
-              <span className="haven-icon-circle tone-stone">
-                <Monitor size={16} />
-              </span>
-              <div>
-                <h2>3D Rendering Tier</h2>
-                <p className="muted-sm">Measured frame cadence: <strong className="mono-num">{measuredFps} FPS</strong></p>
-              </div>
-            </div>
-
-            <div className="quality-tiers-grid" role="group" aria-label="3D rendering quality tier">
-              {OMEGA_QUALITY_TIERS.map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  className={`choice-tile-btn ${qualityTier === tier ? 'selected' : ''}`}
-                  aria-pressed={qualityTier === tier}
-                  onClick={() => setQualityTier(tier)}
-                  data-testid={`quality-tier-${tier}`}
-                >
-                  <strong>{tier.toUpperCase()}</strong>
-                  <small>{tier === 'auto' ? 'Adaptive' : 'Fixed tier'}</small>
-                </button>
-              ))}
-            </div>
-          </HybridCard>
-
-          {/* Groq Model Configurator */}
-          <HybridCard as="section" interactive={false} className="settings-panel-card">
-            <div className="settings-card-head">
-              <span className="haven-icon-circle tone-amber">
-                <Cpu size={16} />
-              </span>
-              <div>
-                <h2>AI Language Model</h2>
-                <p className="muted-sm">Default backend model: <code>{defaultModelId}</code></p>
-              </div>
-            </div>
-
-            <form className="settings-model-form" onSubmit={handleSaveModel}>
-              <label htmlFor="settings-model-id-input" className="field-label">
-                Active Groq Model ID
-              </label>
-              <PaperGlassInput
-                id="settings-model-id-input"
-                type="text"
-                list="settings-groq-model-suggestions"
-                value={draftModel}
-                onChange={(e) => setDraftModel(e.target.value)}
-                placeholder={defaultModelId}
-              />
-              <datalist id="settings-groq-model-suggestions">
-                <option value={defaultModelId} />
-                {availableModels.map((m) => {
-                  const modelVal = typeof m === 'string' ? m : m?.id;
-                  const modelLabel = typeof m === 'string' ? m : m?.label || m?.id;
-                  if (!modelVal || modelVal === defaultModelId) return null;
-                  return (
-                    <option key={modelVal} value={modelVal}>
-                      {modelLabel}
-                    </option>
-                  );
-                })}
-              </datalist>
-
-              <div className="mini-action-row" style={{ marginTop: 12 }}>
-                <PaperGlassButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setDraftModel(defaultModelId);
-                    onModelChange?.(defaultModelId);
-                    setSavedBanner(`Reset to default (${defaultModelId})`);
-                    window.setTimeout(() => setSavedBanner(''), 2500);
-                  }}
-                >
-                  Use Default
-                </PaperGlassButton>
-                <PaperGlassButton type="submit" variant="primary" size="sm" icon={<Zap size={14} />}>
-                  Apply Model
-                </PaperGlassButton>
-              </div>
-              {savedBanner && (
-                <p className="muted-sm" role="status" style={{ marginTop: 8 }}>
-                  {savedBanner}
-                </p>
-              )}
-            </form>
           </HybridCard>
         </div>
       </div>

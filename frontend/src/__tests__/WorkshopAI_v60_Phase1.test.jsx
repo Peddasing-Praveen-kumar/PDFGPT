@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import DiagnosticsView from '../components/DiagnosticsView';
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -143,14 +144,18 @@ describe('Workshop AI v6.0 Phase 1: Diagnostics Telemetry, Verified Models & Par
     });
 
     vi.stubGlobal('fetch', fetchMock);
-    render(<App />);
+    const { unmount } = render(<App />);
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Insights/i })).toBeInTheDocument();
     });
 
+    // Insights goes directly to Learning Analytics; API Diagnostics is hidden from user nav
     fireEvent.click(screen.getByRole('button', { name: /Insights/i }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /API Diagnostics/i }));
+    expect(screen.queryByRole('menuitem', { name: /API Diagnostics/i })).not.toBeInTheDocument();
+    unmount();
+
+    render(<DiagnosticsView modelId="openai/gpt-oss-20b" onSelectModel={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByText('API Intelligence Console')).toBeInTheDocument();

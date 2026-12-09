@@ -321,12 +321,8 @@ describe('Workshop AI 8.0: Spatial OS, Flicker-Free Metrics & Custom Generation 
     expect(screen.getByTestId('settings-view')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('graphics-mode-balanced'));
     expect(document.documentElement.getAttribute('data-graphics')).toBe('balanced');
-    fireEvent.click(screen.getByTestId('quality-tier-high'));
-    fireEvent.change(screen.getByLabelText(/Active Groq Model ID/i), {
-      target: { value: 'llama-3.3-70b-versatile' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Apply Model/i }));
-    expect(onModelChange).toHaveBeenCalledWith('llama-3.3-70b-versatile');
+    expect(screen.queryByTestId('quality-tier-high')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Active Groq Model ID/i)).not.toBeInTheDocument();
     unmount();
 
     const doc = {
@@ -392,8 +388,8 @@ describe('Workshop AI 8.0: Spatial OS, Flicker-Free Metrics & Custom Generation 
     expect(screen.getByText('Ask Your PDFs Anything.')).toBeInTheDocument();
     expect(screen.getByText('No handouts yet. Upload your first document.')).toBeInTheDocument();
     expect(document.querySelector('.haven-masonry-columns')).toBeTruthy();
-    expect(document.querySelectorAll('.overview-studio-tile')).toHaveLength(6);
-    expect(screen.getByRole('button', { name: /Visual Lessons/i })).toBeInTheDocument();
+    expect(document.querySelectorAll('.overview-studio-tile')).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: /Visual Lessons/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /AI Tutor & Exam Coach/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Study Notes/i })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Quiz Lab/i }).length).toBeGreaterThanOrEqual(1);

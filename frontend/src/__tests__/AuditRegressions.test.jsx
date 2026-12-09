@@ -260,7 +260,7 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     expect(onClearError).toHaveBeenCalledTimes(1);
   });
 
-  test('LoginView offers inline Forgot password recovery on auth failure without exposing raw server env vars', async () => {
+  test('LoginView omits Forgot Password recovery links and server env vars on auth failure', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValueOnce(jsonResponse({ detail: 'Invalid email or password.' }, 401))
@@ -279,12 +279,7 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
 
     const errBanner = await screen.findByTestId('login-error');
     expect(errBanner).toHaveTextContent('Invalid email or password.');
-
-    const inlineForgot = errBanner.querySelector('button');
-    expect(inlineForgot).toBeTruthy();
-    fireEvent.click(inlineForgot);
-
-    expect(await screen.findByTestId('forgot-submit-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('forgot-password-link')).not.toBeInTheDocument();
     expect(screen.queryByTestId('smtp-config-notice')).not.toBeInTheDocument();
   });
 });

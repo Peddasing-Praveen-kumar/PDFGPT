@@ -242,13 +242,13 @@ describe('Workshop AI 7.0: Spatial Intelligence, Real Login & 3D Interactions', 
       { timeout: 5000 }
     );
 
-    // Settings view holds Spatial Graphics Quality Switcher toggling data-graphics on <html>, 3D tier, and model config
+    // Settings view holds Spatial Graphics Quality Switcher toggling data-graphics on <html> while hiding 3D tier & model config
     fireEvent.click(screen.getByTestId('graphics-mode-trigger'));
     expect(await screen.findByTestId('settings-view')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('graphics-mode-immersive'));
     expect(document.documentElement.getAttribute('data-graphics')).toBe('immersive');
-    fireEvent.click(screen.getByTestId('quality-tier-medium'));
-    expect(screen.getByLabelText(/Active Groq Model ID/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('quality-tier-medium')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Active Groq Model ID/i)).not.toBeInTheDocument();
 
     // Sign out returns cleanly to LoginView
     fireEvent.click(screen.getByTestId('nav-signout-btn'));

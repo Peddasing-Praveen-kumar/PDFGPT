@@ -108,17 +108,6 @@ export default function LandingView({
                     <span>Or paste workshop notes directly</span>
                   </button>
                 )}
-                {onNavigate && (
-                  <button
-                    type="button"
-                    className="text-link-btn"
-                    data-testid="landing-open-explorer"
-                    onClick={() => onNavigate('explorer')}
-                  >
-                    <span>Open 3D Knowledge Explorer</span>
-                    <ArrowRight size={14} />
-                  </button>
-                )}
               </div>
 
               <div className="landing-stack-strip">
@@ -284,21 +273,20 @@ export default function LandingView({
             <div className="bento-showcase-card haven-showcase-card">
               <div className="showcase-head-row">
                 <BookOpen size={18} />
-                <span>Visual Studio</span>
+                <span>Exam Prep &amp; Coaching</span>
               </div>
               <ConnectedNetworkIllustration className="showcase-art-sm" />
-              <h3>Visual Lessons</h3>
-              <p>Step-by-step narrated diagrams and simulations grounded in your handouts.</p>
+              <h3>AI Tutor &amp; Exam Coach</h3>
+              <p>Step-by-step concept tutoring, 5-mark and 10-mark exam prep, and study sheets.</p>
             </div>
 
             <div className="bento-showcase-card bento-span-2 accent-forest-deep">
               <div className="showcase-split">
                 <div>
-                  <span className="bento-chip-light">Technical Transparency</span>
-                  <h3>Learning Analytics &amp; Live RAG Eval Lab</h3>
+                  <span className="bento-chip-light">Learning Insights</span>
+                  <h3>Learning Analytics</h3>
                   <p>
-                    Inspect recorded quiz topic scores alongside live Recall@1, Recall@3, MRR,
-                    latency percentiles, and injection-guard checks.
+                    Inspect recorded quiz topic mastery, spaced repetition progress, and study streaks.
                   </p>
                   <div className="showcase-black-actions">
                     <button
@@ -308,14 +296,6 @@ export default function LandingView({
                     >
                       <BarChart3 size={15} />
                       <span>Analytics</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn hero-btn-outline-light btn-sm"
-                      onClick={() => onNavigate?.('eval')}
-                    >
-                      <BookOpen size={15} />
-                      <span>RAG Eval Lab</span>
                     </button>
                   </div>
                 </div>

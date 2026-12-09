@@ -237,7 +237,7 @@ describe('WorkshopNotes AI OMEGA V6.0 Suite', () => {
     expect(screen.getByText(/Session saved and all audio channels closed/)).toBeInTheDocument();
   });
 
-  it('supports ChatPanel 10-mode selector, inline Visualize action, and TutorNotesView Exam Coach / Audio Briefing / Whiteboard', async () => {
+  it('supports ChatPanel 10-mode selector, inline Visualize action, and TutorNotesView Exam Coach without retired tabs', async () => {
     const fetchMock = vi.fn((url, opts) => {
       if (url.includes('/suggestions')) return jsonResponse({ suggestions: [] });
       if (url.endsWith('/api/visual/generate')) {
@@ -260,17 +260,6 @@ describe('WorkshopNotes AI OMEGA V6.0 Suite', () => {
           coach_mode: JSON.parse(opts.body).coach_mode,
           topic: 'OS',
           items: [{ question: 'Explain mutual exclusion.', marks: '5 Marks', model_answer: 'Only one process holds a resource at once.', key_terms: ['Mutex'], citations: [] }],
-          citations: [],
-        });
-      }
-      if (url.endsWith('/api/podcast/generate')) {
-        return jsonResponse({
-          podcast_id: 'pod_1',
-          title: 'OS Briefing',
-          topic: 'OS',
-          language: 'en',
-          chapters: [{ chapter_id: 'c1', title: 'Chapter 1', speaker: 'Workshop Narrator', narration: 'Welcome to the recap.' }],
-          full_transcript: 'Welcome to the recap.',
           citations: [],
         });
       }
@@ -312,12 +301,7 @@ describe('WorkshopNotes AI OMEGA V6.0 Suite', () => {
     fireEvent.click(screen.getByRole('button', { name: /Run Exam Coach/i }));
     await waitFor(() => expect(screen.getByText(/Explain mutual exclusion\./)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByTestId('tab-podcast-briefing'));
-    expect(screen.getByText(/Narrated using single browser speech voice/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Generate Audio Briefing/i }));
-    await waitFor(() => expect(screen.getByText('OS Briefing')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId('tab-whiteboard'));
-    expect(screen.getByRole('button', { name: /Clear Canvas/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('tab-podcast-briefing')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tab-whiteboard')).not.toBeInTheDocument();
   });
 });

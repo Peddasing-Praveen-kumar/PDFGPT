@@ -4,36 +4,16 @@ import {
   BrainCircuit,
   GraduationCap,
   Layers,
-  Presentation,
 } from 'lucide-react';
 
 /**
  * Centralized Learning Studio module registry.
  * Controls visible navigation, Learning Studio Hub, Overview shortcuts,
- * Command Palette, global search, mobile navigation, and Knowledge Explorer.
+ * Command Palette, global search, and mobile navigation.
  *
- * Intentionally excludes retired modules (`voice_tutor`, `labs`/`concept_lab`, `mindmap`).
+ * Excludes retired modules (`voice_tutor`, `concept_lab`, `labs`, `mindmap`, `lessons`).
  */
 export const ENABLED_STUDIO_MODULES = [
-  {
-    id: 'lessons',
-    route: 'lessons',
-    title: 'Visual Lessons',
-    label: 'Visual Lessons',
-    shortDesc: 'Narrated step slides',
-    description: 'Explore concepts step by step with narrated visual diagrams from your notes.',
-    cta: 'Open Visual Studio',
-    illustration: 'lessons',
-    icon: Presentation,
-    accent: 'lavender',
-    overviewTone: 'peach',
-    commandHint: 'Synchronized diagrams + voice narration',
-    archiveId: 'archive_lessons',
-    archiveCategory: 'Step-Synchronized Concept Studio',
-    archiveNote:
-      'Narrated interactive walkthroughs and interactive system state simulations including OS Deadlock resolution and TCP 3-Way Handshake stepping.',
-    archiveMotif: 'diagrams',
-  },
   {
     id: 'studio-tutor',
     route: 'studio',
@@ -62,7 +42,7 @@ export const ENABLED_STUDIO_MODULES = [
     studioTab: 'notes',
     title: 'Study Notes',
     label: 'Study Notes',
-    shortDesc: 'Revision digests & audio',
+    shortDesc: 'Printable revision digests',
     description: 'Generate clean printable one-page revision sheets directly from handouts.',
     cta: 'Open Study Notes',
     illustration: 'notes',
@@ -71,9 +51,9 @@ export const ENABLED_STUDIO_MODULES = [
     overviewTone: 'amber',
     commandHint: 'One-page printable revision guide',
     archiveId: 'archive_notes',
-    archiveCategory: 'Audio Briefings & Revision Sheets',
+    archiveCategory: 'Structured Revision Sheets',
     archiveNote:
-      'Structured study notes, quick-revision sheets, audio briefings, and an interactive visual whiteboard.',
+      'Structured study notes and printable quick-revision sheets grounded in active handouts.',
     archiveMotif: 'notebook',
   },
   {
@@ -140,11 +120,21 @@ export const DISABLED_STUDIO_ROUTES = new Set([
   'concept_lab',
   'labs',
   'mindmap',
+  'lessons',
+]);
+
+export const DISABLED_INSIGHTS_ROUTES = new Set([
+  'research',
+  'eval',
+  'diagnostics',
+]);
+
+export const DISABLED_WORKSPACE_ROUTES = new Set([
+  'explorer',
 ]);
 
 export const STUDIO_ACTIVE_VIEWS = new Set([
   'studio_hub',
-  'lessons',
   'studio',
   'quiz',
   'flashcards',
@@ -156,6 +146,12 @@ export function normalizeEnabledRoute(viewId) {
   if (!clean) return 'overview';
   if (DISABLED_STUDIO_ROUTES.has(clean)) {
     return 'studio_hub';
+  }
+  if (DISABLED_INSIGHTS_ROUTES.has(clean)) {
+    return 'analytics';
+  }
+  if (DISABLED_WORKSPACE_ROUTES.has(clean)) {
+    return 'overview';
   }
   return clean;
 }

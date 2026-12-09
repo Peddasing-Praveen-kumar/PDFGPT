@@ -1,16 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Activity,
   AlertTriangle,
   BarChart3,
   CheckCircle2,
   ChevronRight,
   ClipboardPaste,
-  Compass,
-  Cpu,
   FolderOpen,
-  Globe2,
   GraduationCap,
   LayoutGrid,
   Loader2,
@@ -39,16 +35,13 @@ const BASE_STUDIO_ITEMS = [
   ...ENABLED_STUDIO_MODULES,
 ];
 
-const BASE_INSIGHTS_ITEMS = [
+const INSIGHTS_ITEMS = [
   { id: 'analytics', label: 'Learning Analytics', icon: BarChart3 },
-  { id: 'eval', label: 'RAG Evaluation Lab', icon: Cpu },
-  { id: 'diagnostics', label: 'API Diagnostics', icon: Activity },
 ];
 
 export default function FloatingNav({
   activeView,
   studioSubTab = 'tutor',
-  features = {},
   onSelectView,
   onSelectStudioView,
   onOpenLanding,
@@ -69,29 +62,17 @@ export default function FloatingNav({
   onSignOut,
 }) {
   const studioItems = BASE_STUDIO_ITEMS;
-
-  const insightsItems =
-    features.public_research !== false
-      ? [
-          { id: 'research', label: 'Research & Glossary', icon: Globe2 },
-          ...BASE_INSIGHTS_ITEMS,
-        ]
-      : BASE_INSIGHTS_ITEMS;
+  const insightsItems = INSIGHTS_ITEMS;
 
   const fileInputRef = useRef(null);
   const studioWrapperRef = useRef(null);
   const studioTriggerRef = useRef(null);
   const studioMenuRef = useRef(null);
-  const insightsWrapperRef = useRef(null);
-  const insightsTriggerRef = useRef(null);
-  const insightsMenuRef = useRef(null);
   const mobileToggleRef = useRef(null);
 
   const [railExpanded, setRailExpanded] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
-  const [insightsOpen, setInsightsOpen] = useState(false);
   const [studioMenuStyle, setStudioMenuStyle] = useState(null);
-  const [insightsMenuStyle, setInsightsMenuStyle] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -130,26 +111,19 @@ export default function FloatingNav({
     } else {
       setStudioMenuStyle(null);
     }
-
-    if (insightsOpen) {
-      computeFlyoutStyle(insightsWrapperRef.current, insightsMenuRef.current, setInsightsMenuStyle);
-    } else {
-      setInsightsMenuStyle(null);
-    }
-  }, [studioOpen, insightsOpen, railExpanded]);
+  }, [studioOpen, railExpanded]);
 
   useEffect(() => {
-    if (!studioOpen && !insightsOpen) return undefined;
+    if (!studioOpen) return undefined;
     const onResize = () => {
       setStudioOpen(false);
-      setInsightsOpen(false);
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [studioOpen, insightsOpen]);
+  }, [studioOpen]);
 
   useEffect(() => {
-    const anyOpen = studioOpen || insightsOpen || mobileMenuOpen || searchOpen;
+    const anyOpen = studioOpen || mobileMenuOpen || searchOpen;
     if (!anyOpen) return undefined;
 
     const handleKeyDown = (e) => {
@@ -157,10 +131,6 @@ export default function FloatingNav({
         if (studioOpen) {
           setStudioOpen(false);
           studioTriggerRef.current?.focus?.() || studioWrapperRef.current?.querySelector('button')?.focus?.();
-        }
-        if (insightsOpen) {
-          setInsightsOpen(false);
-          insightsTriggerRef.current?.focus?.() || insightsWrapperRef.current?.querySelector('button')?.focus?.();
         }
         setSearchOpen(false);
         if (mobileMenuOpen) {
@@ -178,14 +148,6 @@ export default function FloatingNav({
       ) {
         setStudioOpen(false);
       }
-      if (
-        insightsOpen &&
-        insightsWrapperRef.current &&
-        !insightsWrapperRef.current.contains(e.target) &&
-        !insightsMenuRef.current?.contains(e.target)
-      ) {
-        setInsightsOpen(false);
-      }
       if (searchOpen && searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
         setSearchOpen(false);
       }
@@ -197,7 +159,7 @@ export default function FloatingNav({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleOutside);
     };
-  }, [studioOpen, insightsOpen, mobileMenuOpen, searchOpen]);
+  }, [studioOpen, mobileMenuOpen, searchOpen]);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -206,7 +168,7 @@ export default function FloatingNav({
   };
 
   const isStudioActive = STUDIO_ACTIVE_VIEWS.has(activeView);
-  const isInsightsActive = ['research', 'analytics', 'eval', 'diagnostics'].includes(activeView);
+  const isInsightsActive = activeView === 'analytics';
 
   const navigateStudioItem = (item) => {
     setStudioOpen(false);
@@ -220,7 +182,6 @@ export default function FloatingNav({
 
   const handleSelectNav = (view) => {
     setStudioOpen(false);
-    setInsightsOpen(false);
     setMobileMenuOpen(false);
     onSelectView(view);
   };
@@ -310,24 +271,6 @@ export default function FloatingNav({
           </DoodleButton>
 
           <DoodleButton
-            active={activeView === 'explorer'}
-            icon={Compass}
-            className={cn(
-              'haven-rail-item sidebar-nav-item',
-              activeView === 'explorer' && 'active',
-              !railExpanded && 'w-11 justify-center px-0',
-              railExpanded && 'w-full justify-start',
-            )}
-            onClick={() => handleSelectNav('explorer')}
-            aria-label="Knowledge Explorer"
-            title="3D Knowledge Archive & Fibonacci Sphere"
-            aria-current={activeView === 'explorer' ? 'page' : undefined}
-            data-testid="nav-explorer-btn"
-          >
-            <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Knowledge Explorer</span>
-          </DoodleButton>
-
-          <DoodleButton
             active={activeView === 'documents'}
             icon={FolderOpen}
             className={cn(
@@ -381,7 +324,6 @@ export default function FloatingNav({
                 railExpanded && 'w-full justify-start',
               )}
               onClick={() => {
-                setInsightsOpen(false);
                 setStudioOpen((o) => !o);
               }}
               aria-label="Learning Studio"
@@ -443,65 +385,22 @@ export default function FloatingNav({
                 : null)}
           </div>
 
-          <div className="haven-rail-popover-wrap" ref={insightsWrapperRef}>
-            <DoodleButton
-              active={isInsightsActive}
-              icon={BarChart3}
-              className={cn(
-                'haven-rail-item',
-                isInsightsActive && 'active',
-                !railExpanded && 'w-11 justify-center px-0',
-                railExpanded && 'w-full justify-start',
-              )}
-              onClick={() => {
-                setStudioOpen(false);
-                setInsightsOpen((o) => !o);
-              }}
-              aria-label="Insights"
-              title="Insights, Analytics & RAG Eval"
-              aria-expanded={insightsOpen}
-              aria-haspopup="menu"
-              badge={railExpanded ? <ChevronRight size={14} className="haven-rail-chev ml-auto" /> : null}
-            >
-              {railExpanded && <span className="haven-rail-label">Insights</span>}
-            </DoodleButton>
-
-            {insightsOpen &&
-              (typeof document !== 'undefined'
-                ? createPortal(
-                    <div
-                      ref={insightsMenuRef}
-                      style={insightsMenuStyle || undefined}
-                      onKeyDown={(e) => handleFlyoutKeyDown(e, insightsMenuRef)}
-                      className="haven-rail-menu retro-glass retro-glass--menu motion-modal-pop"
-                      role="menu"
-                      aria-label="Insights modules"
-                    >
-                      <div className="haven-menu-caption font-sketch text-sm">Insights &amp; Telemetry</div>
-                      {insightsItems.map((item) => {
-                        const Icon = item.icon;
-                        const active = activeView === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            className={`dropdown-item-btn ${active ? 'active' : ''}`}
-                            onClick={() => {
-                              setInsightsOpen(false);
-                              onSelectView(item.id);
-                            }}
-                          >
-                            <Icon size={15} strokeWidth={2} />
-                            <span>{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>,
-                    document.body,
-                  )
-                : null)}
-          </div>
+          <DoodleButton
+            active={isInsightsActive}
+            icon={BarChart3}
+            className={cn(
+              'haven-rail-item sidebar-nav-item',
+              isInsightsActive && 'active',
+              !railExpanded && 'w-11 justify-center px-0',
+              railExpanded && 'w-full justify-start',
+            )}
+            onClick={() => handleSelectNav('analytics')}
+            aria-label="Insights"
+            title="Learning Analytics & Insights"
+            aria-current={isInsightsActive ? 'page' : undefined}
+          >
+            <span className={railExpanded ? 'haven-rail-label' : 'visually-hidden'}>Insights</span>
+          </DoodleButton>
         </nav>
 
         <div className="haven-rail-separator" role="separator" aria-hidden="true" />
@@ -532,7 +431,7 @@ export default function FloatingNav({
             onClick={() => handleSelectNav('settings')}
             aria-label="Workspace Settings"
             aria-current={activeView === 'settings' ? 'page' : undefined}
-            title="Workspace Settings (Graphics, 3D Tier & AI Model)"
+            title="Workspace Settings"
             data-testid="graphics-mode-trigger"
           >
             <span className="haven-rail-icon-box">
@@ -637,7 +536,6 @@ export default function FloatingNav({
           {(() => {
             const q = searchQuery.trim().toLowerCase();
             const searchCandidates = [
-              { id: 'v-explorer', group: 'View', label: 'Knowledge Explorer', action: () => handleSelectNav('explorer') },
               { id: 'v-overview', group: 'View', label: 'Overview Dashboard', action: () => handleSelectNav('overview') },
               { id: 'v-chat', group: 'View', label: 'AI Chat & Evidence', action: () => handleSelectNav('chat') },
               { id: 'v-docs', group: 'View', label: 'Document Library', action: () => handleSelectNav('documents') },
@@ -907,9 +805,6 @@ export default function FloatingNav({
               <span className="drawer-section-label">Workspace</span>
               <button type="button" className={`drawer-item ${activeView === 'overview' ? 'active' : ''}`} onClick={() => handleSelectNav('overview')}>
                 <LayoutGrid size={16} /> Overview
-              </button>
-              <button type="button" className={`drawer-item ${activeView === 'explorer' ? 'active' : ''}`} onClick={() => handleSelectNav('explorer')}>
-                <Compass size={16} /> Knowledge Explorer
               </button>
               <button type="button" className={`drawer-item ${activeView === 'documents' ? 'active' : ''}`} onClick={() => handleSelectNav('documents')}>
                 <FolderOpen size={16} /> Document Library ({docCount})

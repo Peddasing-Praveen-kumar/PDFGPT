@@ -491,13 +491,12 @@ describe('Workshop AI 3.0 Platform Features', () => {
       expect(screen.getByText(/AI Tutor & Smart Study Notes/i)).toBeInTheDocument();
     });
 
-    // Insights dropdown opens RAG Evaluation Lab
+    // Insights navigates directly to Learning Analytics (Research, Eval Lab & API Diagnostics hidden)
     fireEvent.click(screen.getByRole('button', { name: /Insights/i }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /RAG Evaluation Lab/i }));
+    expect(screen.queryByRole('menuitem', { name: /RAG Evaluation Lab/i })).not.toBeInTheDocument();
     await waitFor(
       () => {
-        expect(screen.getByRole('heading', { name: /RAG Evaluation Lab/i })).toBeInTheDocument();
-        expect(screen.getByText(/Benchmark Dataset/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: /Learning Analytics/i })).toBeInTheDocument();
       },
       { timeout: 5000 }
     );
@@ -657,17 +656,16 @@ describe('Workshop AI 3.0 Platform Features', () => {
     expect(screen.getByRole('button', { name: /Replace active handout/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /View PDFGPT landing tour/i })).toBeInTheDocument();
 
-    // Update model in Settings and confirm Quiz Lab receives and sends the configured model
+    // Verify Settings hides AI Language Model & 3D Rendering while Quiz Lab uses default configured model
     fireEvent.click(screen.getByRole('button', { name: /Workspace Settings/i }));
-    const settingsModelInput = await screen.findByLabelText(/Active Groq Model ID/i);
-    fireEvent.change(settingsModelInput, { target: { value: 'openai/gpt-oss-120b' } });
-    fireEvent.click(screen.getByRole('button', { name: /Apply Model/i }));
+    expect(await screen.findByTestId('settings-view')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Active Groq Model ID/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Learning Studio/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Quiz Lab/i }));
     await waitFor(() => expect(screen.getByText('Smart Quiz Lab')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Generate Quiz/i }));
-    await waitFor(() => expect(lastQuizBody?.model).toBe('openai/gpt-oss-120b'));
+    await waitFor(() => expect(lastQuizBody?.model).toBe('openai/gpt-oss-20b'));
 
     // Navigate to Overview (confirm no embedded Quick Ask clutter) then test starter-chip double-click race lock in AI Chat
     fireEvent.click(screen.getByRole('button', { name: /^Overview$/i }));

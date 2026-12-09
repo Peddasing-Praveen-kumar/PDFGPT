@@ -37,7 +37,6 @@ import {
 const LoginView = lazy(() => import('./components/LoginView'));
 
 const OverviewDashboard = lazy(() => import('./components/OverviewDashboard'));
-const KnowledgeExplorer = lazy(() => import('./components/archive/KnowledgeExplorer'));
 const LandingView = lazy(() => import('./components/LandingView'));
 const LearningStudioView = lazy(() => import('./components/LearningStudioView'));
 const DocumentsView = lazy(() => import('./components/DocumentsView'));
@@ -45,11 +44,7 @@ const RecoveryView = lazy(() => import('./components/RecoveryView'));
 const QuizLabView = lazy(() => import('./components/QuizLabView'));
 const FlashcardsView = lazy(() => import('./components/FlashcardsView'));
 const TutorNotesView = lazy(() => import('./components/TutorNotesView'));
-const ResearchView = lazy(() => import('./components/ResearchView'));
 const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
-const EvalLabView = lazy(() => import('./components/EvalLabView'));
-const DiagnosticsView = lazy(() => import('./components/DiagnosticsView'));
-const LessonPlayer = lazy(() => import('./components/studio/LessonPlayer'));
 const SettingsView = lazy(() => import('./components/SettingsView'));
 
 const STUDIO_VIEWS = STUDIO_ACTIVE_VIEWS;
@@ -130,21 +125,10 @@ function AppWorkspace() {
         const q = new URLSearchParams(window.location.search);
         const requested = q.get('view');
         if (requested && DISABLED_STUDIO_ROUTES.has(requested)) {
-          return 'That module has been removed from this workspace. Choose from the 6 active Learning Studio modules below.';
+          return 'That module has been removed from this workspace. Choose from the 5 active Learning Studio modules below.';
         }
       } catch {
         // Ignore URL errors
-      }
-    }
-    return '';
-  });
-  const [resetTokenFromUrl, setResetTokenFromUrl] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const q = new URLSearchParams(window.location.search);
-        return (q.get('reset_token') || (window.location.pathname.includes('reset-password') ? q.get('token') : '') || '').trim();
-      } catch {
-        return '';
       }
     }
     return '';
@@ -153,9 +137,6 @@ function AppWorkspace() {
     if (typeof window !== 'undefined') {
       try {
         const q = new URLSearchParams(window.location.search);
-        if (q.get('reset_token') || (window.location.pathname.includes('reset-password') && q.get('token'))) {
-          return 'login';
-        }
         const requested = q.get('view');
         if (requested && DISABLED_STUDIO_ROUTES.has(requested)) return 'studio_hub';
         if (
@@ -165,21 +146,21 @@ function AppWorkspace() {
             'chat',
             'documents',
             'studio_hub',
-            'lessons',
             'studio',
             'quiz',
             'flashcards',
             'recovery',
             'analytics',
-            'eval',
-            'diagnostics',
-            'research',
             'settings',
             'landing',
             'explorer',
+            'lessons',
+            'research',
+            'eval',
+            'diagnostics',
           ].includes(requested)
         ) {
-          return requested;
+          return normalizeEnabledRoute(requested);
         }
       } catch {
         // Ignore URL errors
@@ -191,13 +172,13 @@ function AppWorkspace() {
     const clean = String(nextView || '').trim();
     if (DISABLED_STUDIO_ROUTES.has(clean)) {
       setRetiredModuleNotice(
-        'That module has been removed from this workspace. Choose from the 6 active Learning Studio modules below.'
+        'That module has been removed from this workspace. Choose from the 5 active Learning Studio modules below.'
       );
       setActiveView(normalizeEnabledRoute(clean));
       return;
     }
     setRetiredModuleNotice('');
-    setActiveView(clean);
+    setActiveView(normalizeEnabledRoute(clean));
   };
   const [authUser, setAuthUser] = useState(null);
   const [authMeta, setAuthMeta] = useState({
@@ -450,13 +431,13 @@ function AppWorkspace() {
                 activeWorkspaceKeyRef.current = me.user.default_workspace_id;
                 const refreshedHealth = await fetchHealth().catch(() => data);
                 applyWorkspaceData(refreshedHealth);
-                setActiveView((prev) => (prev === 'login' && !resetTokenFromUrl ? 'overview' : prev));
+                setActiveView((prev) => (prev === 'login' ? 'overview' : prev));
                 return;
               }
               const hasLocalGuest =
                 typeof window !== 'undefined' &&
                 window.sessionStorage?.getItem('workshop_ai_local_guest') === '1';
-              if (resetTokenFromUrl || me.auth_required || !hasLocalGuest) {
+              if (me.auth_required || !hasLocalGuest) {
                 setActiveView('login');
                 applyPublicHealthMeta(data);
                 return;
@@ -879,7 +860,9 @@ function AppWorkspace() {
   };
 
   const handleOpenStudioTab = (tab) => {
-    setStudioSubTab(tab);
+    const safeTab = ['tutor', 'notes', 'exam'].includes(tab) ? tab : 'tutor';
+    setStudioSubTab(safeTab);
+    setRetiredModuleNotice('');
     setActiveView('studio');
   };
 
@@ -916,43 +899,12 @@ function AppWorkspace() {
         <MotionPage pageKey="login" variant="fade">
           <Suspense fallback={<ViewLoader />}>
             <LoginView
-              authMeta={authMeta}
-              initialResetToken={resetTokenFromUrl}
-              onClearResetToken={() => {
-                setResetTokenFromUrl('');
-                if (typeof window !== 'undefined') {
-                  try {
-                    const url = new URL(window.location.href);
-                    url.searchParams.delete('reset_token');
-                    url.searchParams.delete('token');
-                    if (url.pathname.includes('reset-password')) {
-                      url.pathname = '/';
-                    }
-                    window.history.replaceState({}, '', url.toString());
-                  } catch {
-                    // Ignore history errors
-                  }
-                }
-              }}
               onAuthSuccess={handleAuthSuccess}
               onContinueLocal={authMeta.auth_required ? undefined : handleContinueLocalWorkspace}
             />
           </Suspense>
         </MotionPage>
       </div>
-    );
-  }
-
-  if (activeView === 'explorer') {
-    return (
-      <Suspense fallback={<ViewLoader />}>
-        <KnowledgeExplorer
-          documents={documents}
-          features={features}
-          onNavigate={navigateView}
-          onSelectStudioTab={handleOpenStudioTab}
-        />
-      </Suspense>
     );
   }
 
@@ -1157,31 +1109,13 @@ function AppWorkspace() {
                         modelId={modelId}
                       />
                     )}
-                    {activeView === 'lessons' && (
-                      <LessonPlayer
-                        activeDoc={activeDoc}
-                        documents={documents}
-                        language={language}
-                      />
-                    )}
-                    {activeView === 'research' && features.public_research !== false && (
-                      <ResearchView activeDoc={activeDoc} />
-                    )}
                     {activeView === 'analytics' && (
                       <AnalyticsView activeDoc={activeDoc} theme={theme} onNavigate={navigateView} />
-                    )}
-                    {activeView === 'eval' && <EvalLabView theme={theme} />}
-                    {activeView === 'diagnostics' && (
-                      <DiagnosticsView modelId={modelId} onSelectModel={setModelId} />
                     )}
                     {activeView === 'settings' && (
                       <SettingsView
                         theme={theme}
                         onToggleTheme={handleToggleTheme}
-                        modelId={modelId}
-                        defaultModelId={defaultModelId}
-                        availableModels={availableModels}
-                        onModelChange={setModelId}
                       />
                     )}
                   </Suspense>

@@ -321,7 +321,7 @@ describe('Chat with Your Workshop Notes UI', () => {
       if (url.endsWith('/api/chat')) {
         chatCalls += 1;
         const body = JSON.parse(options.body);
-        expect(body.model).toBe('openai/gpt-oss-120b');
+        expect(body.model).toBe('openai/gpt-oss-20b');
         if (chatCalls === 1) {
           return jsonResponse(
             {
@@ -351,7 +351,7 @@ describe('Chat with Your Workshop Notes UI', () => {
           rejected_citation_ids: [],
           doc_id: 'doc_pasted',
           filename: 'Pasted Handout.txt',
-          model: 'openai/gpt-oss-120b',
+          model: 'openai/gpt-oss-20b',
         });
       }
       throw new Error(`Unexpected fetch: ${url}`);
@@ -374,13 +374,10 @@ describe('Chat with Your Workshop Notes UI', () => {
       expect(screen.getByTestId('document-status-pill')).toHaveTextContent('Pasted Handout.txt');
     });
 
-    // Change Groq model ID via Settings view, then return to AI Chat
+    // Confirm model selector is hidden in Settings, then return to AI Chat
     fireEvent.click(screen.getByRole('button', { name: /Workspace Settings/i }));
-    const modelInput = await screen.findByLabelText(/Active Groq Model ID/i);
-    fireEvent.change(modelInput, {
-      target: { value: 'openai/gpt-oss-120b' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Apply Model/i }));
+    expect(await screen.findByTestId('settings-view')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Active Groq Model ID/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /AI Chat/i }));
 
     // Ask question -> first attempt fails with timeout -> Retry succeeds

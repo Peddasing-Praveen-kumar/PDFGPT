@@ -1,16 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MotionModal } from './motion/MotionEngine';
 import {
-  Activity,
   BarChart3,
-  Compass,
-  Cpu,
   FileText,
   FolderOpen,
-  Globe2,
+  LayoutGrid,
   MessageSquareText,
   Moon,
-  Radio,
   Search,
   Settings2,
   Sun,
@@ -25,7 +21,6 @@ export default function CommandPalette({
   onClose,
   documents = [],
   conversations = [],
-  features = {},
   theme = 'light',
   onSelectView,
   onSelectStudioTab,
@@ -57,20 +52,13 @@ export default function CommandPalette({
     }));
 
     const navItems = [
-      { id: 'nav-explorer', group: 'Navigate', label: '3D Knowledge Explorer', hint: 'Interactive Fibonacci 3D sphere & flat grid archive', icon: Compass, run: () => onSelectView('explorer') },
-      { id: 'nav-overview', group: 'Navigate', label: 'Overview Dashboard', hint: 'Workspace telemetry & quick start', icon: Compass, run: () => onSelectView('overview') },
+      { id: 'nav-overview', group: 'Navigate', label: 'Overview Dashboard', hint: 'Workspace telemetry & quick start', icon: LayoutGrid, run: () => onSelectView('overview') },
       { id: 'nav-chat', group: 'Navigate', label: 'AI Chat & Evidence Explorer', hint: 'Ask grounded questions in 10 modes', icon: MessageSquareText, run: () => onSelectView('chat') },
       { id: 'nav-docs', group: 'Navigate', label: 'Document Library', hint: 'Manage PDFs, TXT & multi-doc scope', icon: FolderOpen, run: () => onSelectView('documents') },
       ...studioCommands,
       { id: 'nav-exam-coach', group: 'Learning Studio', label: 'Exam Coach & Viva Prep', hint: '5-mark, 10-mark answers & rubric evaluator', icon: Trophy, run: () => onSelectStudioTab?.('exam') },
-      { id: 'nav-podcast', group: 'Learning Studio', label: 'Audio Briefing Studio', hint: 'Narrated podcast script from notes', icon: Radio, run: () => onSelectStudioTab?.('podcast') },
-      ...(features.public_research !== false
-        ? [{ id: 'nav-research', group: 'Interactive Tools', label: 'Academic Research & Glossary Explorer', hint: 'Crossref, OpenAlex, arXiv & Open Library search', icon: Globe2, run: () => onSelectView('research') }]
-        : []),
       { id: 'nav-analytics', group: 'Insights', label: 'Learning Analytics', hint: 'Topic accuracy & rule-explained recommendations', icon: BarChart3, run: () => onSelectView('analytics') },
-      { id: 'nav-eval', group: 'Insights', label: 'RAG Evaluation Lab', hint: '54-case Recall@K & MRR benchmark', icon: Cpu, run: () => onSelectView('eval') },
-      { id: 'nav-diag', group: 'Insights', label: 'API Diagnostics Console', hint: 'Groq auth telemetry, circuit breaker & rate limits', icon: Activity, run: () => onSelectView('diagnostics') },
-      { id: 'nav-settings', group: 'Insights', label: 'Workspace Settings & Graphics Quality', hint: 'Theme, rendering fidelity, 3D tier & Groq model ID', icon: Settings2, run: () => onSelectView('settings') },
+      { id: 'nav-settings', group: 'Insights', label: 'Workspace Settings', hint: 'Appearance theme and motion quality', icon: Settings2, run: () => onSelectView('settings') },
     ];
 
     const docItems = documents.slice(0, 8).map((doc) => ({
@@ -133,8 +121,6 @@ export default function CommandPalette({
   }, [
     conversations,
     documents,
-    features.concept_labs,
-    features.public_research,
     onLoadConversation,
     onOpenPasteModal,
     onSelectStudioTab,
