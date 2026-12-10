@@ -173,7 +173,7 @@ function nextRequestId(prefix = 'req') {
 }
 
 export async function fetchHealth() {
-  return apiJson('/api/health');
+  return apiJson('/api/health', { timeoutMs: 22000 });
 }
 
 export async function fetchModels(refresh = false) {

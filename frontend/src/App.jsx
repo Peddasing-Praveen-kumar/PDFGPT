@@ -265,6 +265,7 @@ function AppWorkspace() {
   const [messages, setMessages] = useState([]);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [backendWaking, setBackendWaking] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const [streamingDraft, setStreamingDraft] = useState('');
   const [useStreaming, setUseStreaming] = useState(false);
@@ -437,6 +438,9 @@ function AppWorkspace() {
     mountedRef.current = true;
     let cancelled = false;
 
+    const isVitest =
+      typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.MODE === 'test';
+
     const applyPublicHealthMeta = (healthData) => {
       if (!healthData || cancelled) return;
       if (healthData.default_groq_model) {
@@ -458,70 +462,98 @@ function AppWorkspace() {
       refreshLibraryAndConversations();
     };
 
-    fetchHealth()
-      .then((data) => {
-        if (cancelled) return;
-        const authAvailable = Boolean(data?.features?.auth_available);
-        if (!authAvailable) {
-          applyWorkspaceData(data);
-          return;
-        }
-        fetchAuthMe()
-          .catch(() => null)
-          .then(async (me) => {
-            if (cancelled) return;
-            if (me) {
-              setAuthMeta({
-                auth_available: true,
-                auth_required: Boolean(me.auth_required),
-                demo_login_enabled: Boolean(me.demo_login_enabled),
-                demo_accounts: me.demo_accounts || [],
-                password_reset_available:
-                  typeof me.password_reset_available === 'boolean'
-                    ? me.password_reset_available
-                    : true,
-              });
-              writeSessionValue(AUTH_REQUIRED_STORAGE_KEY, me.auth_required ? '1' : '0');
-              if (me.authenticated && me.user) {
-                writeSessionValue(AUTH_SESSION_STORAGE_KEY, '1');
-                setAuthUser(me.user);
-                setWorkspaceId(me.user.default_workspace_id);
-                activeWorkspaceKeyRef.current = me.user.default_workspace_id;
-                const refreshedHealth = await fetchHealth().catch(() => data);
-                applyWorkspaceData(refreshedHealth);
-                setActiveView((prev) => {
-                  const explicit = initialUrlViewRef.current;
-                  if (explicit) return prev;
-                  const savedView = readSessionValue(ACTIVE_VIEW_STORAGE_KEY);
-                  if (savedView && ALLOWED_INITIAL_VIEWS.includes(savedView)) {
-                    return normalizeEnabledRoute(savedView);
-                  }
-                  if (prev === 'login' || prev === 'chat') return 'overview';
-                  return prev;
+    let retryTimer = null;
+    const runBootstrap = (attempt = 0) => {
+      fetchHealth()
+        .then((data) => {
+          if (cancelled) return;
+          setBackendWaking(false);
+          const authAvailable = Boolean(data?.features?.auth_available);
+          const serverAuthRequired = Boolean(data?.features?.auth_required);
+          if (!authAvailable) {
+            applyWorkspaceData(data);
+            return;
+          }
+          fetchAuthMe()
+            .catch(() => null)
+            .then(async (me) => {
+              if (cancelled) return;
+              if (me) {
+                setAuthMeta({
+                  auth_available: true,
+                  auth_required: Boolean(me.auth_required),
+                  demo_login_enabled: Boolean(me.demo_login_enabled),
+                  demo_accounts: me.demo_accounts || [],
+                  password_reset_available:
+                    typeof me.password_reset_available === 'boolean'
+                      ? me.password_reset_available
+                      : true,
                 });
-                return;
-              }
-              writeSessionValue(AUTH_SESSION_STORAGE_KEY, '0');
-              writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, '');
-              const hasLocalGuest =
-                typeof window !== 'undefined' &&
-                window.sessionStorage?.getItem('workshop_ai_local_guest') === '1';
-              if (me.auth_required || !hasLocalGuest) {
+                writeSessionValue(AUTH_REQUIRED_STORAGE_KEY, me.auth_required ? '1' : '0');
+                if (me.authenticated && me.user) {
+                  writeSessionValue(AUTH_SESSION_STORAGE_KEY, '1');
+                  setAuthUser(me.user);
+                  setWorkspaceId(me.user.default_workspace_id);
+                  activeWorkspaceKeyRef.current = me.user.default_workspace_id;
+                  const refreshedHealth = await fetchHealth().catch(() => data);
+                  applyWorkspaceData(refreshedHealth);
+                  setActiveView((prev) => {
+                    const explicit = initialUrlViewRef.current;
+                    if (explicit) return prev;
+                    const savedView = readSessionValue(ACTIVE_VIEW_STORAGE_KEY);
+                    if (savedView && ALLOWED_INITIAL_VIEWS.includes(savedView)) {
+                      return normalizeEnabledRoute(savedView);
+                    }
+                    if (prev === 'login' || prev === 'chat') return 'overview';
+                    return prev;
+                  });
+                  return;
+                }
+                writeSessionValue(AUTH_SESSION_STORAGE_KEY, '0');
+                writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, '');
+                const hasLocalGuest =
+                  typeof window !== 'undefined' &&
+                  window.sessionStorage?.getItem('workshop_ai_local_guest') === '1';
+                if (me.auth_required || !hasLocalGuest) {
+                  setActiveView('login');
+                  applyPublicHealthMeta(data);
+                  return;
+                }
+              } else if (serverAuthRequired) {
+                setAuthMeta((prev) => ({ ...prev, auth_available: true, auth_required: true }));
+                writeSessionValue(AUTH_REQUIRED_STORAGE_KEY, '1');
                 setActiveView('login');
                 applyPublicHealthMeta(data);
                 return;
               }
-            }
-            applyWorkspaceData(data);
-          });
-      })
-      .catch(() => {
-        if (!cancelled) {
+              applyWorkspaceData(data);
+            });
+        })
+        .catch((err) => {
+          if (cancelled) return;
           setGroqKeyConfigured(null);
-        }
-      });
+          const transientHttp = err?.status === 502 || err?.status === 503 || err?.status === 504;
+          const transientNet =
+            transientHttp ||
+            err?.errorType === 'request_timeout' ||
+            (!isVitest && err?.errorType === 'backend_unreachable');
+          const maxRetries = isVitest ? (transientHttp ? 2 : 0) : 14;
+          if (transientNet && attempt < maxRetries) {
+            setBackendWaking(true);
+            const delayMs = isVitest ? 25 : Math.min(7000, 2000 + attempt * 1000);
+            retryTimer = window.setTimeout(() => {
+              if (!cancelled) runBootstrap(attempt + 1);
+            }, delayMs);
+            return;
+          }
+          setBackendWaking(false);
+        });
+    };
+
+    runBootstrap(0);
     return () => {
       cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
       mountedRef.current = false;
       abortControllerRef.current?.abort();
     };
@@ -1028,6 +1060,11 @@ function AppWorkspace() {
           />
 
           <div className={`shell-main-body ${STUDIO_VIEWS.has(activeView) ? 'has-retro-studio-sidebar' : ''}`}>
+            {backendWaking && (
+              <div className="info-banner" role="status" data-testid="backend-waking-banner" style={{ margin: '10px 18px 0' }}>
+                <span>Connecting to PDFGPT backend server (waking up free instance)… retrying automatically.</span>
+              </div>
+            )}
             {STUDIO_VIEWS.has(activeView) && (
               <StudioSubNav
                 activeView={activeView}

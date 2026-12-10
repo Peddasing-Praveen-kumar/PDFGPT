@@ -616,4 +616,39 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     fireEvent.change(layoutSelect, { target: { value: 'concept_map' } });
     expect(await screen.findByText(/Visual endpoint rate limited/i)).toBeInTheDocument();
   });
+
+  test('App automatically recovers from transient HTTP 502 cold-start health error and opens LoginView', async () => {
+    let healthCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const sUrl = String(url);
+        if (sUrl.endsWith('/api/health')) {
+          healthCalls += 1;
+          if (healthCalls === 1) {
+            return jsonResponse({ error_type: 'server_error', message: 'Backend waking up' }, 502);
+          }
+          return jsonResponse({
+            status: 'ok',
+            groq_key_configured: true,
+            active_document: null,
+            features: { auth_available: true, auth_required: true, demo_login_enabled: false },
+          });
+        }
+        if (sUrl.endsWith('/api/auth/me')) {
+          return jsonResponse({
+            authenticated: false,
+            auth_required: true,
+            demo_login_enabled: false,
+            user: null,
+          });
+        }
+        return jsonResponse([]);
+      })
+    );
+
+    render(<App />);
+    expect(await screen.findByTestId('login-view', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(healthCalls).toBeGreaterThanOrEqual(2);
+  });
 });
