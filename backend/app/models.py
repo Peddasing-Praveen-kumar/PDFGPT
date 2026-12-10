@@ -621,3 +621,17 @@ class GenerationJobStatus(BaseModel):
     items: list[dict[str, Any]] = Field(default_factory=list)
     quiz_id: Optional[str] = None
     quiz_meta: Optional[dict[str, Any]] = None
+
+
+class UploadJobStatus(BaseModel):
+    job_id: str
+    filename: str
+    status: Literal["running", "ready", "failed"]
+    stage: Literal["queued", "parsing", "indexing", "saving", "ready", "failed"]
+    stage_label: str
+    progress_pct: int = Field(default=0, ge=0, le=100)
+    processed_passages: int = 0
+    total_passages: int = 0
+    error_type: Optional[str] = None
+    message: Optional[str] = None
+    document: Optional[DocumentMetadata] = None

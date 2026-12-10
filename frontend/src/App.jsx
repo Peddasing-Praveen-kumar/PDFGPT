@@ -12,9 +12,10 @@ import {
   logoutStudent,
   sendChatQuestion,
   sendMessageFeedback,
+  setAuthExpiredHandler,
   setWorkspaceId,
   streamChatQuestion,
-  uploadHandoutFile,
+  uploadHandoutFileResilient,
   uploadPastedNotes,
 } from './api';
 import ChatPanel from './components/ChatPanel';
@@ -265,6 +266,8 @@ function AppWorkspace() {
   const [messages, setMessages] = useState([]);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [loginSessionNotice, setLoginSessionNotice] = useState(null);
   const [backendWaking, setBackendWaking] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const [streamingDraft, setStreamingDraft] = useState('');
@@ -356,6 +359,14 @@ function AppWorkspace() {
   const analyticsReqIdRef = useRef(0);
   const activeWorkspaceKeyRef = useRef(getWorkspaceId());
   const mountedRef = useRef(true);
+  const fallbackFileInputRef = useRef(null);
+  const authUserRef = useRef(null);
+  const authRequiredRef = useRef(false);
+
+  useEffect(() => {
+    authUserRef.current = authUser;
+    authRequiredRef.current = Boolean(authMeta?.auth_required);
+  }, [authUser, authMeta?.auth_required]);
 
   const refreshAnalytics = async (explicitKey) => {
     const targetKey = explicitKey || activeWorkspaceKeyRef.current || getWorkspaceId();
@@ -437,6 +448,25 @@ function AppWorkspace() {
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
+
+    setAuthExpiredHandler((err) => {
+      if (cancelled || !mountedRef.current) return;
+      if (!authRequiredRef.current && !authUserRef.current) return;
+      writeSessionValue(AUTH_SESSION_STORAGE_KEY, '0');
+      writeSessionValue(ACTIVE_VIEW_STORAGE_KEY, '');
+      setAuthUser(null);
+      setDocuments([]);
+      setActiveDoc(null);
+      setConversations([]);
+      setConversationId(null);
+      setMessages([]);
+      setSelectedCitation(null);
+      setSelectedDocIds([]);
+      setLoginSessionNotice(
+        err?.message || 'Your sign-in session expired (server restarted or timed out). Please sign in again.'
+      );
+      setActiveView('login');
+    });
 
     const isVitest =
       typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.MODE === 'test';
@@ -554,12 +584,14 @@ function AppWorkspace() {
     return () => {
       cancelled = true;
       if (retryTimer) window.clearTimeout(retryTimer);
+      setAuthExpiredHandler(null);
       mountedRef.current = false;
       abortControllerRef.current?.abort();
     };
   }, []);
 
   const handleAuthSuccess = async (payload) => {
+    setLoginSessionNotice(null);
     resetInFlightChat();
     setMessages([]);
     setSelectedCitation(null);
@@ -695,15 +727,26 @@ function AppWorkspace() {
   };
 
   const handleUploadFile = async (file) => {
+    if (!file || isUploading) return;
     setIsUploading(true);
     setUploadError(null);
+    setUploadProgress({
+      phase: 'uploading',
+      progressPct: 8,
+      stageLabel: `Uploading ${file.name || 'notes'}…`,
+    });
     try {
-      const docMeta = await uploadHandoutFile(file);
+      const docMeta = await uploadHandoutFileResilient(file, {
+        onProgress: (info) => {
+          if (mountedRef.current) setUploadProgress(info);
+        },
+      });
       handleDocumentReady(docMeta);
     } catch (err) {
       setUploadError(err.message || 'Could not process the uploaded file.');
     } finally {
       setIsUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -963,7 +1006,11 @@ function AppWorkspace() {
 
   const triggerHeaderUpload = () => {
     const input = document.querySelector('[data-testid="header-file-input"]');
-    input?.click();
+    if (input) {
+      input.click();
+      return;
+    }
+    fallbackFileInputRef.current?.click();
   };
 
   const handleOpenStudioTab = (tab) => {
@@ -1008,6 +1055,7 @@ function AppWorkspace() {
             <LoginView
               onAuthSuccess={handleAuthSuccess}
               onContinueLocal={authMeta.auth_required ? undefined : handleContinueLocalWorkspace}
+              sessionNotice={loginSessionNotice}
             />
           </Suspense>
         </MotionPage>
@@ -1133,6 +1181,25 @@ function AppWorkspace() {
               </ViewErrorBoundary>
             ) : (
               <main className="lazy-view-wrap">
+                {isUploading && uploadProgress && activeView !== 'documents' && (
+                  <div
+                    className="global-upload-progress-banner"
+                    role="status"
+                    aria-live="polite"
+                    data-testid="global-upload-progress"
+                  >
+                    <div className="global-upload-progress-row">
+                      <span>{uploadProgress.stageLabel || 'Parsing and indexing handout…'}</span>
+                      <strong className="mono-num">{Math.round(uploadProgress.progressPct || 10)}%</strong>
+                    </div>
+                    <div className="global-upload-progress-track">
+                      <div
+                        className="global-upload-progress-fill"
+                        style={{ width: `${Math.max(6, Math.min(100, Number(uploadProgress.progressPct) || 10))}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
                 {uploadError && !pasteModalOpen && (
                   <div
                     className="global-upload-error-banner"
@@ -1205,6 +1272,7 @@ function AppWorkspace() {
                         onUploadFile={handleUploadFile}
                         onOpenPasteModal={openPasteModal}
                         isUploading={isUploading}
+                        uploadProgress={uploadProgress}
                         onDocumentsChanged={handleDocumentsChanged}
                         onOpenChat={() => navigateView('chat')}
                         onNavigate={navigateView}
@@ -1267,6 +1335,19 @@ function AppWorkspace() {
           onToggleTheme={handleToggleTheme}
           onTriggerUpload={triggerHeaderUpload}
           onOpenPasteModal={openPasteModal}
+        />
+        <input
+          ref={fallbackFileInputRef}
+          type="file"
+          accept=".pdf,.txt,application/pdf,text/plain"
+          className="visually-hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) handleUploadFile(file);
+            e.target.value = '';
+          }}
         />
       </div>
   );

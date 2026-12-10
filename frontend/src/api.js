@@ -1,7 +1,39 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const WORKSPACE_STORAGE_KEY = 'workshop_ai_workspace_id';
+const SESSION_TOKEN_STORAGE_KEY = 'pdfgpt_session_token';
 
 let inMemoryCsrfToken = '';
+let inMemorySessionToken = '';
+let authExpiredHandler = null;
+
+export function setAuthExpiredHandler(fn) {
+  authExpiredHandler = typeof fn === 'function' ? fn : null;
+}
+
+export function setSessionToken(token) {
+  const clean = String(token || '').trim();
+  inMemorySessionToken = clean;
+  if (typeof window === 'undefined') return;
+  try {
+    if (clean) {
+      window.sessionStorage?.setItem(SESSION_TOKEN_STORAGE_KEY, clean);
+    } else {
+      window.sessionStorage?.removeItem(SESSION_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+}
+
+export function getSessionToken() {
+  if (inMemorySessionToken) return inMemorySessionToken;
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage?.getItem(SESSION_TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 export function setCsrfToken(token) {
   inMemoryCsrfToken = String(token || '').trim();
@@ -61,6 +93,10 @@ function baseHeaders(extra = {}) {
     'X-Workspace-Id': getWorkspaceId(),
     ...extra,
   };
+  const sessionToken = getSessionToken();
+  if (sessionToken && !headers.Authorization && !headers.authorization) {
+    headers.Authorization = `Bearer ${sessionToken}`;
+  }
   const csrf = getCsrfToken();
   if (csrf && !headers['X-CSRF-Token']) {
     headers['X-CSRF-Token'] = csrf;
@@ -70,6 +106,14 @@ function baseHeaders(extra = {}) {
 
 const DEFAULT_API_TIMEOUT_MS = 65000;
 const UPLOAD_TIMEOUT_MS = 95000;
+const UPLOAD_JOB_SUBMIT_TIMEOUT_MS = 35000;
+const UPLOAD_JOB_MAX_POLL_MS = 900000;
+const IS_VITEST_MODE =
+  typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.MODE === 'test';
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_API_TIMEOUT_MS, timeoutMessage) {
   const controller = new AbortController();
@@ -137,35 +181,119 @@ async function parseErrorResponse(response) {
   const err = new Error(message);
   err.status = response.status;
   err.errorType = errorType;
+
+  if (
+    response.status === 401 &&
+    (errorType === 'authentication_required' ||
+      errorType === 'session_expired' ||
+      errorType === 'invalid_session')
+  ) {
+    setSessionToken('');
+    setCsrfToken('');
+    authExpiredHandler?.(err);
+  }
   return err;
 }
 
-async function apiJson(path, options = {}) {
-  const { timeoutMs = DEFAULT_API_TIMEOUT_MS, ...fetchOpts } = options;
-  let response;
-  try {
-    response = await fetchWithTimeout(
-      buildUrl(path),
-      {
-        credentials: 'include',
-        ...fetchOpts,
-        headers: baseHeaders(fetchOpts.headers || {}),
-      },
-      timeoutMs
-    );
-  } catch (err) {
-    if (err?.errorType === 'request_timeout' || err?.name === 'AbortError') {
-      throw err;
+async function waitForBackendAwake({ onAttempt, maxWaitMs = 42000 } = {}) {
+  const deadline = Date.now() + maxWaitMs;
+  let attempt = 0;
+  while (Date.now() < deadline) {
+    attempt += 1;
+    onAttempt?.(attempt);
+    try {
+      const res = await fetchWithTimeout(
+        buildUrl('/api/health'),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: baseHeaders(),
+        },
+        15000
+      );
+      if (res.ok) {
+        return true;
+      }
+    } catch {
+      // Backend still waking on cold start
     }
-    const netErr = new Error('Cannot connect to the Python backend server. Make sure FastAPI is running and retry.');
-    netErr.errorType = 'backend_unreachable';
-    throw netErr;
+    const waitMs = Math.min(4000, 1200 + attempt * 700);
+    if (Date.now() + waitMs >= deadline) break;
+    await sleepMs(waitMs);
   }
+  return false;
+}
 
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
+async function verifySessionStillValid() {
+  try {
+    const res = await fetchWithTimeout(
+      buildUrl('/api/auth/me'),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: baseHeaders(),
+      },
+      12000
+    );
+    if (!res.ok) return true;
+    const me = await res.json();
+    if (me?.auth_required && !me?.authenticated) {
+      setSessionToken('');
+      setCsrfToken('');
+      const authErr = new Error('Your sign-in session expired (server restarted or timed out). Please sign in again.');
+      authErr.status = 401;
+      authErr.errorType = 'session_expired';
+      authExpiredHandler?.(authErr);
+      return false;
+    }
+  } catch {
+    // Non-fatal check
   }
-  return response.json();
+  return true;
+}
+
+async function apiJson(path, options = {}) {
+  const { timeoutMs = DEFAULT_API_TIMEOUT_MS, retryOnWake = false, ...fetchOpts } = options;
+  const maxTries = retryOnWake && !IS_VITEST_MODE ? 2 : 1;
+
+  for (let attempt = 0; attempt < maxTries; attempt += 1) {
+    let response;
+    try {
+      response = await fetchWithTimeout(
+        buildUrl(path),
+        {
+          credentials: 'include',
+          ...fetchOpts,
+          headers: baseHeaders(fetchOpts.headers || {}),
+        },
+        timeoutMs
+      );
+    } catch (err) {
+      if (err?.name === 'AbortError' && err?.errorType !== 'request_timeout') {
+        throw err;
+      }
+      if (attempt + 1 < maxTries) {
+        const awake = await waitForBackendAwake({ maxWaitMs: 36000 });
+        if (awake) continue;
+      }
+      if (err?.errorType === 'request_timeout') {
+        throw err;
+      }
+      const netErr = new Error('Cannot connect to the Python backend server. Make sure FastAPI is running and retry.');
+      netErr.errorType = 'backend_unreachable';
+      throw netErr;
+    }
+
+    if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt + 1 < maxTries) {
+      const awake = await waitForBackendAwake({ maxWaitMs: 36000 });
+      if (awake) continue;
+    }
+
+    if (!response.ok) {
+      throw await parseErrorResponse(response);
+    }
+    return response.json();
+  }
 }
 
 function nextRequestId(prefix = 'req') {
@@ -255,12 +383,173 @@ export async function uploadHandoutFile(file) {
   return response.json();
 }
 
+export async function uploadHandoutFileResilient(file, { onProgress, forceResilient = false } = {}) {
+  if (!file) {
+    throw new Error('Choose a PDF or TXT file to upload.');
+  }
+  if (IS_VITEST_MODE && !forceResilient) {
+    return uploadHandoutFile(file);
+  }
+  if (Number(file.size) === 0) {
+    const emptyErr = new Error(
+      'The uploaded file is empty. Upload a text-based PDF or TXT file, or paste your notes.'
+    );
+    emptyErr.errorType = 'no_readable_text';
+    throw emptyErr;
+  }
+
+  const filename = file.name || 'handout.pdf';
+
+  const postMultipartWithWake = async (path, timeoutMs) => {
+    const maxAttempts = 2;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const res = await fetchWithTimeout(
+          buildUrl(path),
+          {
+            method: 'POST',
+            credentials: 'include',
+            headers: baseHeaders(),
+            body: formData,
+          },
+          timeoutMs,
+          'Upload timed out while waiting for the backend server. Please try again.'
+        );
+        if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt + 1 < maxAttempts) {
+          onProgress?.({
+            phase: 'waking',
+            progressPct: 6,
+            stageLabel: 'Waking PDFGPT backend server… retrying upload automatically.',
+          });
+          const awake = await waitForBackendAwake({ maxWaitMs: 45000 });
+          if (awake) {
+            const sessionOk = await verifySessionStillValid();
+            if (!sessionOk) {
+              const expired = new Error('Your sign-in session expired. Please sign in again.');
+              expired.status = 401;
+              expired.errorType = 'session_expired';
+              throw expired;
+            }
+            continue;
+          }
+        }
+        return res;
+      } catch (err) {
+        if (err?.errorType === 'session_expired') throw err;
+        if (attempt + 1 < maxAttempts) {
+          onProgress?.({
+            phase: 'waking',
+            progressPct: 6,
+            stageLabel: 'Connecting to PDFGPT backend server… retrying upload automatically.',
+          });
+          const awake = await waitForBackendAwake({ maxWaitMs: 45000 });
+          if (awake) {
+            const sessionOk = await verifySessionStillValid();
+            if (!sessionOk) {
+              const expired = new Error('Your sign-in session expired. Please sign in again.');
+              expired.status = 401;
+              expired.errorType = 'session_expired';
+              throw expired;
+            }
+            continue;
+          }
+        }
+        if (err?.errorType === 'request_timeout') {
+          throw err;
+        }
+        const netErr = new Error(
+          'Could not reach the backend server while uploading notes. Please check your connection or retry in a few seconds.'
+        );
+        netErr.errorType = 'backend_unreachable';
+        throw netErr;
+      }
+    }
+    const netErr = new Error('Could not reach the backend server while uploading notes.');
+    netErr.errorType = 'backend_unreachable';
+    throw netErr;
+  };
+
+  onProgress?.({
+    phase: 'uploading',
+    progressPct: 8,
+    stageLabel: `Sending ${filename} to PDFGPT…`,
+  });
+
+  const jobRes = await postMultipartWithWake('/api/upload/jobs', UPLOAD_JOB_SUBMIT_TIMEOUT_MS);
+  if (jobRes.status === 404 || jobRes.status === 405) {
+    const syncRes = await postMultipartWithWake('/api/upload', UPLOAD_TIMEOUT_MS);
+    if (!syncRes.ok) {
+      throw await parseErrorResponse(syncRes);
+    }
+    return syncRes.json();
+  }
+
+  if (!jobRes.ok) {
+    throw await parseErrorResponse(jobRes);
+  }
+
+  let job = await jobRes.json();
+  onProgress?.({
+    phase: job.stage || 'indexing',
+    progressPct: job.progress_pct || 10,
+    processedPassages: job.processed_passages || 0,
+    totalPassages: job.total_passages || 0,
+    stageLabel: job.stage_label || `Parsing and indexing ${filename}…`,
+  });
+
+  const pollDeadline = Date.now() + UPLOAD_JOB_MAX_POLL_MS;
+  let transientPollErrors = 0;
+
+  while (job && job.status === 'running') {
+    if (Date.now() >= pollDeadline) {
+      const timeoutErr = new Error(
+        'PDF indexing took longer than expected. Please try again or split extremely large textbooks into chapters.'
+      );
+      timeoutErr.errorType = 'request_timeout';
+      throw timeoutErr;
+    }
+    await sleepMs(650);
+    try {
+      job = await apiJson(`/api/upload/jobs/${encodeURIComponent(job.job_id)}`, {
+        timeoutMs: 25000,
+      });
+      transientPollErrors = 0;
+      onProgress?.({
+        phase: job.stage || 'indexing',
+        progressPct: job.progress_pct ?? 20,
+        processedPassages: job.processed_passages ?? 0,
+        totalPassages: job.total_passages ?? 0,
+        stageLabel: job.stage_label || `Indexing ${filename}…`,
+      });
+    } catch (err) {
+      transientPollErrors += 1;
+      if (err?.status === 401 || err?.status === 404 || transientPollErrors >= 4) {
+        throw err;
+      }
+      await sleepMs(1000);
+    }
+  }
+
+  if (job?.status === 'failed') {
+    const err = new Error(job.message || 'Could not index the uploaded PDF or TXT file.');
+    err.errorType = job.error_type || 'indexing_error';
+    throw err;
+  }
+  if (!job?.document) {
+    throw new Error('Upload completed without indexed document metadata. Please retry.');
+  }
+  return job.document;
+}
+
 export async function uploadPastedNotes({ filename, text }) {
   return apiJson('/api/upload-text', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ filename, text }),
     timeoutMs: UPLOAD_TIMEOUT_MS,
+    retryOnWake: true,
   });
 }
 
@@ -657,7 +946,9 @@ export async function loginStudent({ email, password }) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
+    retryOnWake: true,
   });
+  if (res?.session_token) setSessionToken(res.session_token);
   if (res?.csrf_token) setCsrfToken(res.csrf_token);
   if (res?.user?.default_workspace_id) {
     setWorkspaceId(res.user.default_workspace_id);
@@ -670,7 +961,9 @@ export async function registerStudent({ email, password, displayName = '' }) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, display_name: displayName }),
+    retryOnWake: true,
   });
+  if (res?.session_token) setSessionToken(res.session_token);
   if (res?.csrf_token) setCsrfToken(res.csrf_token);
   if (res?.user?.default_workspace_id) {
     setWorkspaceId(res.user.default_workspace_id);
@@ -684,6 +977,7 @@ export async function loginDemoStudent({ email }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
   });
+  if (res?.session_token) setSessionToken(res.session_token);
   if (res?.csrf_token) setCsrfToken(res.csrf_token);
   if (res?.user?.default_workspace_id) {
     setWorkspaceId(res.user.default_workspace_id);
@@ -695,6 +989,7 @@ export async function logoutStudent() {
   try {
     return await apiJson('/api/auth/logout', { method: 'POST' });
   } finally {
+    setSessionToken('');
     setCsrfToken('');
     resetWorkspaceId();
   }

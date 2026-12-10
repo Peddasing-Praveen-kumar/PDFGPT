@@ -34,6 +34,8 @@ _PRIVATE_USE_ANY_RE = re.compile(r"[\ue000-\uf8ff]+")
 
 def _normalize_newlines(text: str) -> str:
     cleaned = text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
+    # Replace lone UTF-16 surrogates from malformed PDF font CMaps so JSON/SQLite UTF-8 never crashes.
+    cleaned = cleaned.encode("utf-8", errors="replace").decode("utf-8")
     cleaned = _PRIVATE_USE_BULLET_RE.sub("- ", cleaned)
     return _PRIVATE_USE_ANY_RE.sub(" ", cleaned)
 

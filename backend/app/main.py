@@ -84,6 +84,7 @@ from .models import (
     TutorRequest,
     TutorResponse,
     TutorSessionEventRequest,
+    UploadJobStatus,
     VisualGenerateRequest,
     VisualSpecResponse,
 )
@@ -95,6 +96,8 @@ from .security import (
     RateLimitExceededError,
     SlidingWindowRateLimiter,
     UploadTooLargeError,
+    sanitize_filename,
+    validate_upload_content,
     validate_workspace_id,
 )
 from .storage import SQLiteStorage
@@ -146,6 +149,61 @@ def _error_response(status_code: int, error_type: str, message: str) -> JSONResp
 _authorized_workspace_var: ContextVar[Optional[str]] = ContextVar("_authorized_workspace_var", default=None)
 
 
+class _UploadJobManager:
+    """Thread-safe coordinator for non-blocking background PDF/TXT parsing and vector indexing."""
+
+    def __init__(self, *, max_retained_jobs: int = 120) -> None:
+        self._lock = threading.Lock()
+        self._jobs: dict[str, dict[str, Any]] = {}
+        self._max_retained = max(4, int(max_retained_jobs))
+
+    def _prune_locked(self) -> None:
+        if len(self._jobs) <= self._max_retained:
+            return
+        now_mono = time.monotonic()
+        removable = [
+            jid
+            for jid, entry in self._jobs.items()
+            if entry["status"].status in ("ready", "failed")
+            or (now_mono - float(entry.get("created_at_mono", now_mono))) > 3600.0
+        ]
+        while len(self._jobs) > self._max_retained and removable:
+            self._jobs.pop(removable.pop(0), None)
+
+    def create(self, *, workspace_id: str, filename: str) -> UploadJobStatus:
+        job_id = f"upj_{uuid.uuid4().hex[:12]}"
+        status = UploadJobStatus(
+            job_id=job_id,
+            filename=filename,
+            status="running",
+            stage="queued",
+            stage_label="Queued for parsing and vector indexing…",
+            progress_pct=5,
+        )
+        with self._lock:
+            self._jobs[job_id] = {
+                "workspace_id": workspace_id,
+                "created_at_mono": time.monotonic(),
+                "status": status,
+            }
+            self._prune_locked()
+        return status
+
+    def update(self, job_id: str, **updates: Any) -> None:
+        with self._lock:
+            entry = self._jobs.get(job_id)
+            if entry is None:
+                return
+            entry["status"] = entry["status"].model_copy(update=updates)
+
+    def get(self, job_id: str, *, workspace_id: str) -> Optional[UploadJobStatus]:
+        with self._lock:
+            entry = self._jobs.get(job_id)
+            if entry is None or entry.get("workspace_id") != workspace_id:
+                return None
+            return entry["status"]
+
+
 def create_app(
     *,
     settings: Optional[Settings] = None,
@@ -191,10 +249,13 @@ def create_app(
         max_concurrency=cfg.groq_max_concurrency,
     )
     job_manager = GenerationJobManager()
+    upload_jobs = _UploadJobManager(max_retained_jobs=120)
     gen_executor = ThreadPoolExecutor(
         max_workers=min(12, max(4, cfg.groq_max_concurrency * 2)),
         thread_name_prefix="gen_job",
     )
+    # Cap concurrent heavyweight PDF indexing jobs to protect small RAM containers against OOM.
+    upload_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="upload_job")
     fresh_service = FreshGenerationService(embedder=embedder)
 
     @asynccontextmanager
@@ -220,6 +281,7 @@ def create_app(
 
             threading.Thread(target=_bg_warmup, daemon=True).start()
         yield
+        upload_executor.shutdown(wait=False, cancel_futures=True)
         gen_executor.shutdown(wait=False, cancel_futures=True)
         provider_runtime.close()
 
@@ -229,16 +291,8 @@ def create_app(
         lifespan=lifespan,
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=cfg.allowed_origins,
-        allow_origin_regex=r"https://.*\.vercel\.app",
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["X-Request-Id"],
-    )
-
+    # Register HTTP context/auth middleware BEFORE CORSMiddleware so Starlette runs CORSMiddleware
+    # outermost and attaches Access-Control-Allow-Origin even on 401/403/500 responses.
     @app.middleware("http")
     async def _attach_provider_context(request: Request, call_next):
         req_id = (request.headers.get("X-Request-Id") or "").strip()[:48] or f"req_{uuid.uuid4().hex[:10]}"
@@ -283,6 +337,14 @@ def create_app(
             resp = _error_response(exc.status_code, "invalid_request", str(exc.detail))
             resp.headers["X-Request-Id"] = req_id
             return resp
+        except Exception:
+            resp = _error_response(
+                500,
+                "internal_server_error",
+                "An unexpected server error occurred while handling your request. Please retry.",
+            )
+            resp.headers["X-Request-Id"] = req_id
+            return resp
         finally:
             if tok_ws is not None:
                 _authorized_workspace_var.reset(tok_ws)
@@ -290,6 +352,16 @@ def create_app(
             current_provider_runtime.reset(tok_rt)
         response.headers["X-Request-Id"] = req_id
         return response
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.allowed_origins,
+        allow_origin_regex=r"https://.*\.vercel\.app",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-Id"],
+    )
 
     app.state.settings = cfg
     app.state.note_store = note_store
@@ -438,16 +510,7 @@ def create_app(
             content={"deleted": True, "doc_id": doc_id, "active_document": active.model_dump() if active else None},
         )
 
-    @app.post("/api/upload", response_model=DocumentMetadata)
-    async def upload_handout(
-        request: Request,
-        file: UploadFile = File(...),
-        x_workspace_id: Optional[str] = Header(default=None),
-    ) -> DocumentMetadata | JSONResponse:
-        rl = _check_rate_limit(request, "upload")
-        if rl is not None:
-            return rl
-
+    async def _read_validated_upload(file: UploadFile) -> tuple[str, bytes] | JSONResponse:
         filename = (file.filename or "").strip() or "workshop_notes.txt"
         max_upload_bytes = max(1, int(cfg.max_upload_mb)) * 1024 * 1024
         chunks: list[bytes] = []
@@ -471,6 +534,39 @@ def create_app(
                 "no_readable_text",
                 "The uploaded file is empty. Upload a text-based PDF or TXT file, or paste your notes.",
             )
+        return filename, raw_bytes
+
+    def _map_upload_exception(exc: Exception) -> JSONResponse:
+        if isinstance(exc, UploadTooLargeError):
+            return _error_response(413, "upload_too_large", str(exc))
+        if isinstance(exc, InvalidUploadContentError):
+            return _error_response(400, "invalid_file_content", str(exc))
+        if isinstance(exc, UnsupportedFileTypeError):
+            return _error_response(400, "unsupported_file", str(exc))
+        if isinstance(exc, NoReadableTextError):
+            return _error_response(422, "no_readable_text", str(exc))
+        if isinstance(exc, DocumentParseError):
+            return _error_response(422, "document_parse_error", str(exc))
+        return _error_response(
+            500,
+            "indexing_error",
+            f"Failed to index the uploaded notes ({exc}). Previous notes, if any, remain active.",
+        )
+
+    @app.post("/api/upload", response_model=DocumentMetadata)
+    async def upload_handout(
+        request: Request,
+        file: UploadFile = File(...),
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> DocumentMetadata | JSONResponse:
+        rl = _check_rate_limit(request, "upload")
+        if rl is not None:
+            return rl
+
+        parsed = await _read_validated_upload(file)
+        if isinstance(parsed, JSONResponse):
+            return parsed
+        filename, raw_bytes = parsed
 
         try:
             return await run_in_threadpool(
@@ -479,22 +575,115 @@ def create_app(
                 raw_bytes=raw_bytes,
                 workspace_id=_ws(x_workspace_id),
             )
-        except UploadTooLargeError as exc:
-            return _error_response(413, "upload_too_large", str(exc))
-        except InvalidUploadContentError as exc:
-            return _error_response(400, "invalid_file_content", str(exc))
-        except UnsupportedFileTypeError as exc:
-            return _error_response(400, "unsupported_file", str(exc))
-        except NoReadableTextError as exc:
-            return _error_response(422, "no_readable_text", str(exc))
-        except DocumentParseError as exc:
-            return _error_response(422, "document_parse_error", str(exc))
         except Exception as exc:
-            return _error_response(
-                500,
-                "indexing_error",
-                f"Failed to index the uploaded notes ({exc}). Previous notes, if any, remain active.",
-            )
+            return _map_upload_exception(exc)
+
+    @app.post("/api/upload/jobs", status_code=202, response_model=UploadJobStatus)
+    async def start_upload_job(
+        request: Request,
+        file: UploadFile = File(...),
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> UploadJobStatus | JSONResponse:
+        rl = _check_rate_limit(request, "upload")
+        if rl is not None:
+            return rl
+
+        parsed = await _read_validated_upload(file)
+        if isinstance(parsed, JSONResponse):
+            return parsed
+        raw_filename, raw_bytes = parsed
+        safe_name = sanitize_filename(raw_filename, fallback="workshop_notes.txt")
+        max_upload_bytes = max(1, int(cfg.max_upload_mb)) * 1024 * 1024
+        try:
+            validate_upload_content(safe_name, raw_bytes, max_upload_bytes)
+            lower_name = safe_name.lower().strip()
+            if not (lower_name.endswith(".pdf") or lower_name.endswith(".txt")):
+                raise UnsupportedFileTypeError(
+                    "Only text-based PDF (.pdf) and plain text (.txt) files are supported. You can also paste your notes directly."
+                )
+        except Exception as exc:
+            return _map_upload_exception(exc)
+
+        ws = _ws(x_workspace_id)
+        job = upload_jobs.create(workspace_id=ws, filename=safe_name)
+
+        def _worker() -> None:
+            def _on_stage(stage: str, done: int, total: int) -> None:
+                if stage == "parsing":
+                    upload_jobs.update(
+                        job.job_id,
+                        stage="parsing",
+                        stage_label=f"Extracting text passages from {safe_name}…",
+                        progress_pct=12,
+                    )
+                elif stage == "indexing":
+                    pct = 18 + int((done / max(1, total)) * 72) if total > 0 else 20
+                    upload_jobs.update(
+                        job.job_id,
+                        stage="indexing",
+                        stage_label=(
+                            f"Indexing passages ({done}/{total}) into FAISS & BM25…"
+                            if total > 0
+                            else "Building semantic vector index…"
+                        ),
+                        progress_pct=min(92, pct),
+                        processed_passages=done,
+                        total_passages=total,
+                    )
+                elif stage == "saving":
+                    upload_jobs.update(
+                        job.job_id,
+                        stage="saving",
+                        stage_label="Finalizing document index…",
+                        progress_pct=96,
+                        processed_passages=done,
+                        total_passages=total,
+                    )
+
+            try:
+                doc_meta = note_store.replace_with_file(
+                    filename=raw_filename,
+                    raw_bytes=raw_bytes,
+                    workspace_id=ws,
+                    stage_callback=_on_stage,
+                )
+                upload_jobs.update(
+                    job.job_id,
+                    status="ready",
+                    stage="ready",
+                    stage_label=f"Indexed {doc_meta.passage_count} passages cleanly.",
+                    progress_pct=100,
+                    processed_passages=doc_meta.passage_count,
+                    total_passages=doc_meta.passage_count,
+                    document=doc_meta,
+                )
+            except Exception as exc:
+                err_resp = _map_upload_exception(exc)
+                try:
+                    err_body = json.loads(err_resp.body.decode("utf-8"))
+                except Exception:
+                    err_body = {}
+                upload_jobs.update(
+                    job.job_id,
+                    status="failed",
+                    stage="failed",
+                    stage_label="Upload failed.",
+                    error_type=err_resp.headers.get("X-Error-Type") or err_body.get("error_type") or "indexing_error",
+                    message=err_body.get("message") or str(exc),
+                )
+
+        upload_executor.submit(_worker)
+        return job
+
+    @app.get("/api/upload/jobs/{job_id}", response_model=UploadJobStatus)
+    def get_upload_job_status(
+        job_id: str,
+        x_workspace_id: Optional[str] = Header(default=None),
+    ) -> UploadJobStatus | JSONResponse:
+        status_obj = upload_jobs.get(job_id, workspace_id=_ws(x_workspace_id))
+        if status_obj is None:
+            return _error_response(404, "upload_job_not_found", "Upload indexing job was not found.")
+        return status_obj
 
     @app.post("/api/upload-text", response_model=DocumentMetadata)
     def upload_pasted_notes(
@@ -2028,6 +2217,7 @@ def create_app(
             return {
                 "authenticated": True,
                 "user": user,
+                "session_token": sess["session_token"],
                 "csrf_token": sess["csrf_token"],
                 "expires_at": sess["expires_at"],
             }
@@ -2050,6 +2240,7 @@ def create_app(
             return {
                 "authenticated": True,
                 "user": user,
+                "session_token": sess["session_token"],
                 "csrf_token": sess["csrf_token"],
                 "expires_at": sess["expires_at"],
             }
@@ -2072,6 +2263,7 @@ def create_app(
             return {
                 "authenticated": True,
                 "user": user,
+                "session_token": sess["session_token"],
                 "csrf_token": sess["csrf_token"],
                 "expires_at": sess["expires_at"],
             }

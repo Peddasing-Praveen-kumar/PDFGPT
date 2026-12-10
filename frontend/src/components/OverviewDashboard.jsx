@@ -31,6 +31,7 @@ export default function OverviewDashboard({
   documents,
   analyticsData,
   analyticsLoading = false,
+  isUploading = false,
   userName = '',
   onNavigate,
   onSelectStudioTab,
@@ -122,9 +123,12 @@ export default function OverviewDashboard({
 
   const totalDonutUnits = donutSegments.reduce((acc, s) => acc + s.count, 0);
 
+  const hasIndexedContent = Boolean(activeDoc) || docCount > 0;
   const weakTopic =
     (analytics?.topic_performance || []).find((tp) => Number(tp.quiz_avg_pct) < 75) || null;
-  const adaptiveAction = analytics?.adaptive_actions?.[0] || null;
+  const rawAdaptiveAction = analytics?.adaptive_actions?.[0] || null;
+  const adaptiveAction =
+    rawAdaptiveAction && rawAdaptiveAction.rule_id !== 'empty_workspace' ? rawAdaptiveAction : null;
   const recentDocs = documents.slice(0, 4);
 
   return (
@@ -353,7 +357,7 @@ export default function OverviewDashboard({
           </div>
 
           <div className="mini-action-row">
-            {weakTopic || adaptiveAction || latestRecovery ? (
+            {hasIndexedContent && (weakTopic || adaptiveAction || latestRecovery) ? (
               <LiquidWaveButton
                 size="sm"
                 initialLabel={latestRecovery ? 'Continue Plan' : 'Open Action'}
@@ -393,11 +397,21 @@ export default function OverviewDashboard({
                   size="sm"
                   initialLabel="Upload PDF/TXT"
                   hoverLabel="Add Notes"
+                  loadingLabel="Indexing…"
+                  loading={isUploading}
+                  disabled={isUploading}
                   icon={<Upload size={14} />}
                   onClick={onTriggerUpload}
                 />
                 {onOpenPasteModal && (
-                  <PaperGlassButton type="button" size="sm" variant="secondary" icon={<ClipboardPaste size={14} />} onClick={onOpenPasteModal}>
+                  <PaperGlassButton
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    icon={<ClipboardPaste size={14} />}
+                    onClick={onOpenPasteModal}
+                    disabled={isUploading}
+                  >
                     <span>Paste Notes</span>
                   </PaperGlassButton>
                 )}

@@ -485,3 +485,114 @@ def test_fresh_generation_locks_bounded_and_cache_prune(tmp_path):
     assert db.get_external_cache("expired_1") is None
     assert db.get_external_cache("fresh_1") == {"items": [1]}
     db.close()
+
+
+def test_cors_headers_preserved_on_auth_errors_and_bearer_fallback(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.auth import AuthService
+    from app.config import get_settings
+    from app.main import create_app
+    from app.vector_store import ActiveNoteStore
+    from tests.conftest import DeterministicTestEmbedder, build_minimal_pdf
+
+    db = SQLiteStorage(str(tmp_path / "cors_auth.db"))
+    store = ActiveNoteStore(DeterministicTestEmbedder(), max_passage_chars=400, storage=db)
+    auth = AuthService(storage=db, auth_required=True, allow_demo_login=False)
+    app = create_app(settings=get_settings(), store=store, storage=db, auth_service=auth)
+    client = TestClient(app)
+
+    origin = "https://pdfgpt-oep1.vercel.app"
+    # 1. Unauthenticated upload & analytics must still include CORS headers so browser never masks 401 as network failure
+    r_up = client.post(
+        "/api/upload",
+        headers={"Origin": origin},
+        files={"file": ("sample.pdf", build_minimal_pdf([["Fact 1"]]), "application/pdf")},
+    )
+    assert r_up.status_code == 401
+    assert r_up.headers.get("access-control-allow-origin") == origin
+    assert r_up.headers.get("access-control-allow-credentials") == "true"
+
+    r_an = client.get("/api/analytics", headers={"Origin": origin})
+    assert r_an.status_code == 401
+    assert r_an.headers.get("access-control-allow-origin") == origin
+
+    # 2. Simulate cross-origin cookie-blocked browser using Bearer session_token fallback
+    reg = client.post(
+        "/api/auth/register",
+        headers={"Origin": origin},
+        json={"email": "bearer_user@uni.edu", "password": "BearerPass123", "display_name": "Bearer"},
+    )
+    assert reg.status_code == 200
+    tok = reg.json().get("session_token")
+    ws_id = reg.json()["user"]["default_workspace_id"]
+    assert tok
+    client.cookies.clear()
+
+    up_ok = client.post(
+        "/api/upload",
+        headers={"Origin": origin, "Authorization": f"Bearer {tok}", "X-Workspace-Id": ws_id},
+        files={"file": ("bearer_notes.pdf", build_minimal_pdf([["TCP congestion control uses AIMD."]]), "application/pdf")},
+    )
+    assert up_ok.status_code == 200
+    assert up_ok.json()["filename"] == "bearer_notes.pdf"
+    assert client.get("/api/documents", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
+    db.close()
+
+
+def test_async_upload_job_isolation_and_surrogate_pdf_resilience(tmp_path):
+    import time as _time
+    from fastapi.testclient import TestClient
+
+    from app.auth import AuthService
+    from app.config import get_settings
+    from app.main import create_app
+    from app.parser import _normalize_newlines
+    from app.vector_store import ActiveNoteStore
+    from tests.conftest import DeterministicTestEmbedder, build_minimal_pdf
+
+    # Lone UTF-16 surrogates from malformed PDF font CMaps must sanitize cleanly before JSON/SQLite writes
+    dirty = "Normal text \ud83d lone surrogate tail"
+    cleaned = _normalize_newlines(dirty)
+    cleaned.encode("utf-8")  # Must not raise UnicodeEncodeError
+    assert "Normal text" in cleaned
+
+    db = SQLiteStorage(str(tmp_path / "upload_jobs.db"))
+    store = ActiveNoteStore(DeterministicTestEmbedder(), max_passage_chars=400, storage=db)
+    auth = AuthService(storage=db, auth_required=True, allow_demo_login=False)
+    app = create_app(settings=get_settings(), store=store, storage=db, auth_service=auth)
+
+    c1 = TestClient(app)
+    c2 = TestClient(app)
+    reg1 = c1.post("/api/auth/register", json={"email": "u1@uni.edu", "password": "UserOne123", "display_name": "U1"}).json()
+    reg2 = c2.post("/api/auth/register", json={"email": "u2@uni.edu", "password": "UserTwo123", "display_name": "U2"}).json()
+    h1 = {"Authorization": f"Bearer {reg1['session_token']}", "X-CSRF-Token": reg1["csrf_token"]}
+    h2 = {"Authorization": f"Bearer {reg2['session_token']}", "X-CSRF-Token": reg2["csrf_token"]}
+
+    # Verify PDF with binary preamble offset before %PDF- (within 4 KB) succeeds cleanly via /api/upload/jobs
+    padded_pdf = (b"\x00" * 1500) + build_minimal_pdf([["Page 1: Quicksort average complexity is O(n log n)."], ["Page 2: Merge sort guarantees O(n log n) worst case."]])
+    job_res = c1.post(
+        "/api/upload/jobs",
+        headers=h1,
+        files={"file": ("LECTURE.PDF", padded_pdf, "application/pdf")},
+    )
+    assert job_res.status_code == 202
+    job_id = job_res.json()["job_id"]
+
+    # User 2 MUST NOT inspect User 1's upload job
+    assert c2.get(f"/api/upload/jobs/{job_id}", headers=h2).status_code == 404
+
+    final_job = None
+    for _ in range(50):
+        poll = c1.get(f"/api/upload/jobs/{job_id}", headers=h1)
+        assert poll.status_code == 200
+        final_job = poll.json()
+        if final_job["status"] != "running":
+            break
+        _time.sleep(0.05)
+
+    assert final_job is not None and final_job["status"] == "ready"
+    assert final_job["progress_pct"] == 100
+    assert final_job["document"]["filename"] == "LECTURE.PDF"
+    assert final_job["document"]["passage_count"] == 2
+    db.close()

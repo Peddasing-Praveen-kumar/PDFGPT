@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import gc
 import os
 import threading
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Literal, Optional, Protocol
+from typing import Callable, Literal, Optional, Protocol
 
 import faiss
 import numpy as np
@@ -96,8 +97,8 @@ class SentenceTransformerEmbedder:
             so = ort.SessionOptions()
             so.intra_op_num_threads = 1
             so.inter_op_num_threads = 1
-            so.enable_cpu_mem_arena = False
-            so.enable_mem_pattern = False
+            so.enable_cpu_mem_arena = True
+            so.enable_mem_pattern = True
             sess = ort.InferenceSession(onnx_path, sess_options=so, providers=["CPUExecutionProvider"])
             tok = Tokenizer.from_file(tok_path)
             tok.enable_truncation(max_length=256)
@@ -145,9 +146,12 @@ class SentenceTransformerEmbedder:
         assert self._onnx_session is not None
         assert self._onnx_tokenizer is not None
         batch_size = 16
+        # Sort by character length so short chunks are not padded to a long outlier's length.
+        order = sorted(range(len(texts)), key=lambda idx: len(texts[idx])) if len(texts) > batch_size else list(range(len(texts)))
+        ordered_texts = [texts[idx] for idx in order]
         batches: list[np.ndarray] = []
-        for start in range(0, len(texts), batch_size):
-            batch_texts = texts[start : start + batch_size]
+        for start in range(0, len(ordered_texts), batch_size):
+            batch_texts = ordered_texts[start : start + batch_size]
             encodings = self._onnx_tokenizer.encode_batch(batch_texts)
             input_ids = np.array([e.ids for e in encodings], dtype=np.int64)
             attention_mask = np.array([e.attention_mask for e in encodings], dtype=np.int64)
@@ -166,6 +170,11 @@ class SentenceTransformerEmbedder:
             batches.append(normalized)
 
         out = np.vstack(batches) if len(batches) > 1 else batches[0]
+        if order != list(range(len(texts))):
+            restored = np.empty_like(out)
+            for pos, orig_idx in enumerate(order):
+                restored[orig_idx] = out[pos]
+            out = restored
         return np.ascontiguousarray(out, dtype=np.float32)
 
     def encode(self, texts: list[str]) -> np.ndarray:
@@ -395,19 +404,39 @@ class ActiveNoteStore:
         index.add(np.ascontiguousarray(vectors, dtype=np.float32))
         return index
 
-    def _get_or_compute_embeddings(self, content_hash: str, passages: list[Passage]) -> np.ndarray:
+    def _get_or_compute_embeddings(
+        self,
+        content_hash: str,
+        passages: list[Passage],
+        progress_callback: Optional[Callable[[int, int], None]] = None,
+    ) -> np.ndarray:
         model_key = self._model_cache_key()
         cached = self._storage.get_cached_embeddings(content_hash, model_key)
+        total = len(passages)
         if (
             cached is not None
-            and cached.shape[0] == len(passages)
+            and cached.shape[0] == total
             and np.all(np.isfinite(cached))
         ):
+            if progress_callback is not None:
+                progress_callback(total, total)
             return cached
 
         texts = [p.text for p in passages]
-        vectors = self._embedder.encode(texts)
-        if vectors.ndim != 2 or vectors.shape[0] != len(passages) or not np.all(np.isfinite(vectors)):
+        if progress_callback is not None and total > 32:
+            slice_size = 32
+            slices: list[np.ndarray] = []
+            for start in range(0, total, slice_size):
+                sub_texts = texts[start : start + slice_size]
+                part = self._embedder.encode(sub_texts)
+                slices.append(part)
+                progress_callback(min(total, start + len(sub_texts)), total)
+            vectors = np.ascontiguousarray(np.vstack(slices), dtype=np.float32)
+        else:
+            vectors = self._embedder.encode(texts)
+            if progress_callback is not None:
+                progress_callback(total, total)
+        if vectors.ndim != 2 or vectors.shape[0] != total or not np.all(np.isfinite(vectors)):
             raise RuntimeError("Embedding shape or value mismatch while indexing workshop notes.")
         self._storage.save_cached_embeddings(content_hash, model_key, vectors)
         return vectors
@@ -438,14 +467,18 @@ class ActiveNoteStore:
         filename: str,
         raw_bytes: bytes,
         workspace_id: str = "default",
+        stage_callback: Optional[Callable[[str, int, int], None]] = None,
     ) -> DocumentMetadata:
         safe_name = sanitize_filename(filename, fallback="workshop_notes.txt")
         validate_upload_content(safe_name, raw_bytes, self._max_upload_bytes)
 
         content_hash = compute_content_hash(raw_bytes)
+        size_bytes = len(raw_bytes)
         existing_dup = self._storage.find_by_hash(workspace_id, content_hash)
         next_version = self._storage.count_versions_for_filename(workspace_id, safe_name) + 1
 
+        if stage_callback is not None:
+            stage_callback("parsing", 0, 0)
         doc_id = uuid.uuid4().hex[:12]
         passages, source_type, page_count, paragraph_count = parse_uploaded_file(
             doc_id=doc_id,
@@ -455,9 +488,24 @@ class ActiveNoteStore:
             version=next_version,
             enable_ocr=self._enable_ocr,
         )
+        del raw_bytes
+
+        total_passages = len(passages)
+        if stage_callback is not None:
+            stage_callback("indexing", 0, total_passages)
 
         # Build FAISS & BM25 completely before mutating active state (atomic replacement guarantee!).
-        vectors = self._get_or_compute_embeddings(content_hash, passages)
+        vectors = self._get_or_compute_embeddings(
+            content_hash,
+            passages,
+            progress_callback=(
+                (lambda done, tot: stage_callback("indexing", done, tot))
+                if stage_callback is not None
+                else None
+            ),
+        )
+        if stage_callback is not None:
+            stage_callback("saving", total_passages, total_passages)
         index = self._build_faiss_index(vectors)
         bm25 = BM25Index(passages)
         ocr_used = any(p.ocr_extracted for p in passages)
@@ -475,7 +523,7 @@ class ActiveNoteStore:
             paragraph_count=paragraph_count,
             uploaded_at=datetime.now(timezone.utc).isoformat(),
             content_hash=content_hash,
-            size_bytes=len(raw_bytes),
+            size_bytes=size_bytes,
             version=next_version,
             duplicate_of=existing_dup.filename if existing_dup else None,
             ocr_used=ocr_used,
@@ -492,6 +540,8 @@ class ActiveNoteStore:
             self._active_id[workspace_id] = doc_id
             self._evict_if_needed_locked(protect_workspace=workspace_id)
 
+        if total_passages > 200:
+            gc.collect()
         return meta
 
     def replace_with_pasted_text(

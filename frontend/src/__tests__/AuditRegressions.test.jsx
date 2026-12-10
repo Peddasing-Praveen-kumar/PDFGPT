@@ -12,8 +12,16 @@ import QuizLabView from '../components/QuizLabView';
 import RecoveryView from '../components/RecoveryView';
 import FloatingNav from '../components/bento/FloatingNav';
 import StudioSubNav from '../components/bento/StudioSubNav';
+import OverviewDashboard from '../components/OverviewDashboard';
 import { MotionProvider } from '../components/motion/MotionEngine';
-import { fetchHealth, uploadHandoutFile } from '../api';
+import {
+  fetchHealth,
+  getSessionToken,
+  setAuthExpiredHandler,
+  setSessionToken,
+  uploadHandoutFile,
+  uploadHandoutFileResilient,
+} from '../api';
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -650,5 +658,130 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     render(<App />);
     expect(await screen.findByTestId('login-view', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(healthCalls).toBeGreaterThanOrEqual(2);
+  });
+
+  test('uploadHandoutFileResilient recovers from cold-start 502 and completes background upload job', async () => {
+    let jobStarts = 0;
+    let jobPolls = 0;
+    const progressEvents = [];
+
+    const fetchMock = vi.fn(async (url) => {
+      const sUrl = String(url);
+      if (sUrl.endsWith('/api/upload/jobs')) {
+        jobStarts += 1;
+        if (jobStarts === 1) {
+          return new Response('Bad Gateway', { status: 502 });
+        }
+        return jsonResponse(
+          {
+            job_id: 'upj_123',
+            filename: 'notes.pdf',
+            status: 'running',
+            stage: 'parsing',
+            stage_label: 'Extracting passages…',
+            progress_pct: 12,
+          },
+          202
+        );
+      }
+      if (sUrl.endsWith('/api/health')) {
+        return jsonResponse({ status: 'ok', groq_key_configured: true });
+      }
+      if (sUrl.endsWith('/api/auth/me')) {
+        return jsonResponse({ authenticated: true, auth_required: true });
+      }
+      if (sUrl.endsWith('/api/upload/jobs/upj_123')) {
+        jobPolls += 1;
+        if (jobPolls === 1) {
+          return jsonResponse({
+            job_id: 'upj_123',
+            filename: 'notes.pdf',
+            status: 'running',
+            stage: 'indexing',
+            stage_label: 'Indexing passages (10/20)…',
+            progress_pct: 55,
+          });
+        }
+        return jsonResponse({
+          job_id: 'upj_123',
+          filename: 'notes.pdf',
+          status: 'ready',
+          stage: 'ready',
+          stage_label: 'Indexed 20 passages cleanly.',
+          progress_pct: 100,
+          document: { doc_id: 'doc_up1', filename: 'notes.pdf', passage_count: 20, status: 'ready' },
+        });
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pdfFile = new File(['%PDF-1.4\nsample'], 'notes.pdf', { type: 'application/pdf' });
+    const doc = await uploadHandoutFileResilient(pdfFile, {
+      forceResilient: true,
+      onProgress: (info) => progressEvents.push(info),
+    });
+    expect(doc.doc_id).toBe('doc_up1');
+    expect(jobStarts).toBe(2);
+    expect(jobPolls).toBe(2);
+    expect(progressEvents.some((e) => e.phase === 'waking')).toBe(true);
+    expect(progressEvents.some((e) => e.progressPct === 55)).toBe(true);
+  });
+
+  test('OverviewDashboard preserves Upload PDF/TXT CTA on empty workspace even after analytics returns empty_workspace', () => {
+    const onTriggerUpload = vi.fn();
+    render(
+      <MotionProvider>
+        <OverviewDashboard
+          activeDoc={null}
+          documents={[]}
+          analyticsData={{
+            documents_count: 0,
+            passages_count: 0,
+            recovery_sessions_count: 0,
+            recovery_completion_pct: 0,
+            flashcards_reviewed: 0,
+            flashcards_total: 0,
+            adaptive_actions: [
+              {
+                rule_id: 'empty_workspace',
+                action: 'Upload or paste your first workshop handout',
+                reason: 'Triggered because your document library currently has 0 indexed handouts.',
+                target_view: 'documents',
+              },
+            ],
+          }}
+          userName="Tester"
+          onNavigate={vi.fn()}
+          onSelectStudioTab={vi.fn()}
+          onTriggerUpload={onTriggerUpload}
+          onOpenPasteModal={vi.fn()}
+        />
+      </MotionProvider>
+    );
+
+    const uploadBtn = screen.getByRole('button', { name: /Upload PDF\/TXT/i });
+    fireEvent.click(uploadBtn);
+    expect(onTriggerUpload).toHaveBeenCalledTimes(1);
+  });
+
+  test('401 session_expired clears bearer session token and notifies authExpiredHandler', async () => {
+    const onExpired = vi.fn();
+    setAuthExpiredHandler(onExpired);
+    setSessionToken('stale_bearer_tok_123');
+    expect(getSessionToken()).toBe('stale_bearer_tok_123');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jsonResponse({ error_type: 'session_expired', message: 'Your sign-in session expired.' }, 401)
+      )
+    );
+
+    const sampleFile = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+    await expect(uploadHandoutFile(sampleFile)).rejects.toThrow(/expired/i);
+    expect(getSessionToken()).toBe('');
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    setAuthExpiredHandler(null);
   });
 });

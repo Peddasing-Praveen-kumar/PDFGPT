@@ -55,6 +55,7 @@ export default function DocumentsView({
   onUploadFile,
   onOpenPasteModal,
   isUploading,
+  uploadProgress = null,
   onDocumentsChanged,
   onOpenChat,
   onNavigate,
@@ -264,9 +265,23 @@ export default function DocumentsView({
         </header>
 
         {isUploading && (
-          <div className="progress-banner">
-            <span>Parsing and indexing handout into FAISS &amp; BM25…</span>
-            <div className="indeterminate-bar" />
+          <div className="progress-banner" role="status" aria-live="polite">
+            <div className="global-upload-progress-row" style={{ width: '100%' }}>
+              <span>{uploadProgress?.stageLabel || 'Parsing and indexing handout into FAISS & BM25…'}</span>
+              {uploadProgress?.progressPct ? (
+                <strong className="mono-num">{Math.round(uploadProgress.progressPct)}%</strong>
+              ) : null}
+            </div>
+            {uploadProgress?.progressPct ? (
+              <div className="global-upload-progress-track">
+                <div
+                  className="global-upload-progress-fill"
+                  style={{ width: `${Math.max(8, Math.min(100, Number(uploadProgress.progressPct) || 10))}%` }}
+                />
+              </div>
+            ) : (
+              <div className="indeterminate-bar" />
+            )}
           </div>
         )}
 

@@ -107,6 +107,7 @@ function LoginRetroStage() {
 
 export default function LoginView({
   onAuthSuccess,
+  sessionNotice = null,
 }) {
   const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
@@ -236,6 +237,17 @@ export default function LoginView({
           </div>
 
           <form onSubmit={handleSubmit} className="login-form" noValidate>
+            {sessionNotice && !error && (
+              <div
+                className="info-banner"
+                role="status"
+                aria-live="polite"
+                data-testid="login-session-notice"
+              >
+                <AlertCircle size={15} />
+                <span>{sessionNotice}</span>
+              </div>
+            )}
             {mode === 'register' && (
               <label className="login-field-group login-stagger-item" style={{ '--login-step': 1.5 }} htmlFor="login-name">
                 <span>Full name</span>

@@ -78,7 +78,7 @@ def validate_upload_content(filename: str, raw_bytes: bytes, max_bytes: int) -> 
 
     lower = filename.lower().strip()
     if lower.endswith(".pdf"):
-        head = raw_bytes[:1024]
+        head = raw_bytes[:4096]
         if b"%PDF-" not in head:
             raise InvalidUploadContentError(
                 "This file does not appear to be a valid PDF (missing %PDF header). Please upload a valid text-based PDF or TXT file."
