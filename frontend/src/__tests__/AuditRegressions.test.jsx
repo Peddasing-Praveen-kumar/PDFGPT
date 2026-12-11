@@ -784,4 +784,61 @@ describe('Audit Regression Suite: Workspace State Preservation & Timer Safety', 
     expect(onExpired).toHaveBeenCalledTimes(1);
     setAuthExpiredHandler(null);
   });
+
+  test('signing out from Insights unmounts AnalyticsView cleanly before revoking session (no trailing 401 analytics fetch)', async () => {
+    let signedOut = false;
+    const unauthAnalyticsCalls = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init = {}) => {
+        const sUrl = String(url);
+        if (sUrl.endsWith('/api/health')) {
+          return jsonResponse({
+            status: 'ok',
+            groq_key_configured: true,
+            active_document: { doc_id: 'd1', filename: 'notes.pdf', passage_count: 1, passages: [] },
+            features: { auth_available: true, auth_required: true, demo_login_enabled: false },
+          });
+        }
+        if (sUrl.endsWith('/api/auth/me')) {
+          return jsonResponse(
+            signedOut
+              ? { authenticated: false, auth_required: true, demo_login_enabled: false, user: null }
+              : {
+                  authenticated: true,
+                  auth_required: true,
+                  demo_login_enabled: false,
+                  csrf_token: 'c1',
+                  user: { user_id: 'u1', display_name: 'Signout Tester', default_workspace_id: 'ws_u1' },
+                }
+          );
+        }
+        if (sUrl.endsWith('/api/auth/logout') && init.method === 'POST') {
+          signedOut = true;
+          return jsonResponse({ logged_out: true });
+        }
+        if (sUrl.endsWith('/api/analytics')) {
+          if (signedOut) {
+            unauthAnalyticsCalls.push(sUrl);
+            return jsonResponse({ error_type: 'authentication_required', message: 'Sign in required' }, 401);
+          }
+          return jsonResponse({ documents_count: 1, passages_count: 1, flashcards_total: 0, flashcards_reviewed: 0, weekly_activity: [] });
+        }
+        if (sUrl.includes('/api/documents')) return jsonResponse([{ doc_id: 'd1', filename: 'notes.pdf', passage_count: 1, is_active: true }]);
+        if (sUrl.includes('/api/conversations')) return jsonResponse([]);
+        if (sUrl.includes('/api/models')) return jsonResponse({ default_model: 'openai/gpt-oss-20b', available_models: [] });
+        return jsonResponse({});
+      })
+    );
+
+    window.history.replaceState({}, '', '?view=analytics');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: /Learning Analytics/i }, { timeout: 5000 })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('nav-signout-btn'));
+    expect(await screen.findByTestId('login-view', {}, { timeout: 5000 })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(unauthAnalyticsCalls).toHaveLength(0);
+  });
 });

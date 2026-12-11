@@ -655,11 +655,7 @@ function AppWorkspace() {
 
   const handleSignOut = async () => {
     resetInFlightChat();
-    try {
-      await logoutStudent();
-    } catch {
-      // Clear local session state cleanly even if network fails
-    }
+    setLoginSessionNotice(null);
     if (typeof window !== 'undefined') {
       try {
         window.sessionStorage?.removeItem('workshop_ai_local_guest');
@@ -681,6 +677,13 @@ function AppWorkspace() {
     analyticsReqIdRef.current += 1;
     activeWorkspaceKeyRef.current = 'logged_out';
     setAnalyticsCache({ data: null, workspaceKey: 'logged_out', loading: false });
+    // Switch out of protected workspace views synchronously before revoking tokens so unmounted views never re-fetch 401.
+    setActiveView('login');
+    try {
+      await logoutStudent();
+    } catch {
+      // Clear local session state cleanly even if network fails
+    }
     const me = await fetchAuthMe().catch(() => null);
     if (me) {
       setAuthMeta({
@@ -690,7 +693,6 @@ function AppWorkspace() {
         demo_accounts: me.demo_accounts || [],
       });
     }
-    setActiveView('login');
   };
 
   const handleDocumentReady = (docMeta) => {

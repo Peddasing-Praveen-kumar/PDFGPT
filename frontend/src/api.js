@@ -301,7 +301,7 @@ function nextRequestId(prefix = 'req') {
 }
 
 export async function fetchHealth() {
-  return apiJson('/api/health', { timeoutMs: 22000 });
+  return apiJson('/api/health', { timeoutMs: 35000 });
 }
 
 export async function fetchModels(refresh = false) {
